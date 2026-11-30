@@ -8,17 +8,21 @@ The consignment detail page at `/inspection/{reference}` is described in [Consig
 
 `GET /inspection/{reference}` is handled by `consignmentController` in the home controller. It uses the same `requirePhaUser` guard as `/inspections` and `/account` (see [Routes](routes.md#mock-sign-in)): 403 when `authMode` is not `mock` (even for an existing PHA session), redirect to `/mock-auth` without a session user, and 403 without the `PHA` role or a `portId`. It throws a 404 when `buildInspectionConsignmentViewModel(portId, reference)` returns `null` (no consignment with that reference for the port), and otherwise renders `inspection/consignment` with `pageTitle` `Consignment <reference>`, `basePath`, `user` and `consignment`.
 
+Two sub-pages use the same guard and view model lookup, and both return 404 for an unknown reference:
+
+- `GET /inspection/{reference}/history` (`notificationHistoryController`) renders `inspection/notification-history` with `pageTitle` `Notification history`. The template shows the reference caption, a "Notification history" heading and a back link to the consignment; it has no other content yet.
+- `GET /inspection/{reference}/evidence/catch-certificate/{id}` (`evidenceController`) renders `inspection/evidence` with `pageTitle` set to the evidence type. It returns 404 unless `{id}` is one of the consignment's catch certificate references. The template shows the evidence type caption, the id as the heading and a back link to the consignment; it has no other content yet.
+
 The view model is the dashboard row from `mapConsignmentForView` plus:
 
 - Summary fields: `port` (the seed `port`, otherwise `Dover` for port `DOVER` and `Felixstowe` for any other), `importerEori`, `declaredWeight`, `productDescription` (distinct species joined with commas), `vesselName`, `imoNumber`, `containerNumber` and `exportingCountry`.
 - `showDocumentInsightsWarning` is true when the consignment has risk flags. `documentInsightsWarningText` is the seed `warningText`, then `riskNotes`, then the risk flag labels joined with commas. `consignment.njk` shows them in a warning panel above "Recent changes".
-- `evidenceRows`: one row each for catch certificates, processing statements, Non-Manipulation Documents (NMD) and additional documents. Each row has `type`, `count`, `status` (`Provided` or `Not provided`), `statusClass`, `details` and generated `references` of the form `<CC|PS|NMD|DOC>-<country code>-<consignment number>-<nn>`. The country code comes from a fixed lookup, with `XX` for unknown countries.
+- `evidenceRows`: one row each for catch certificates, processing statements, Non-Manipulation Documents (NMD) and additional documents. Each row has `type`, `evidenceType` (singular name), `typeId` (`catch-certificate`, `processing-statement`, `nmd` or `additional`), `count`, `status` (`Provided` or `Not provided`), `statusClass`, `details` and `references`. Each reference is an object with an `id` of the form `<CC|PS|NMD|DOC>-<country code>-<consignment number>-<nn>`; catch certificate references also have an `href` to `/inspection/<reference>/evidence/catch-certificate/<id>`. The country code comes from a fixed lookup, with `XX` for unknown countries.
 - `commodityWeightComparison`: `null` without a commodity summary, otherwise commodity and species counts, total weight and per-commodity groups. Weights on the notification come from the seed; the catch certificate, processing statement and NMD weights are always `Not available`.
 - `recentChange`: the first entry of `recentChanges` (label, description, actor, timestamp, `completionCertificate`), otherwise the status label with `completedAt` when set.
 
-The [consignment.njk](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/consignment.njk) view uses the `consignment-overview` and `inspection-action-form` components described in [Views and templates](views-and-templates.md#components). Two parts are still in progress:
+The [consignment.njk](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/consignment.njk) view uses the `consignment-overview` and `inspection-action-form` components described in [Views and templates](views-and-templates.md#components). The "View previous changes" link goes to the history page above. One part is still in progress:
 
-- The "View previous changes" link (`/inspection/<reference>/history`) is shown, but no history route exists yet, so it returns 404.
 - The action form includes the CSRF `crumb`, but its Submit button is disabled with the hint "Recording inspection actions is not available yet." because no `POST /inspection/<reference>/action` route exists.
 
 ## Modules

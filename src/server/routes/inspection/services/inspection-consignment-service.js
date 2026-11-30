@@ -2,10 +2,30 @@ import { mockConsignmentSummariesApi } from '../mock-api/consignment-summaries-a
 import { mapConsignmentForView } from './inspection-dashboard-display.js'
 
 const EVIDENCE_TYPES = [
-  { type: 'Catch certificates', countKey: 'catchCertificateCount' },
-  { type: 'Processing statements', countKey: 'processingStatementCount' },
-  { type: 'Non-Manipulation Document (NMD)', countKey: 'nmdCount' },
-  { type: 'Additional documents', countKey: 'additionalDocumentCount' }
+  {
+    type: 'Catch certificates',
+    evidenceType: 'Catch certificate',
+    typeId: 'catch-certificate',
+    countKey: 'catchCertificateCount'
+  },
+  {
+    type: 'Processing statements',
+    evidenceType: 'Processing statement',
+    typeId: 'processing-statement',
+    countKey: 'processingStatementCount'
+  },
+  {
+    type: 'Non-Manipulation Document (NMD)',
+    evidenceType: 'Non-Manipulation Document (NMD)',
+    typeId: 'nmd',
+    countKey: 'nmdCount'
+  },
+  {
+    type: 'Additional documents',
+    evidenceType: 'Additional document',
+    typeId: 'additional',
+    countKey: 'additionalDocumentCount'
+  }
 ]
 
 const NOT_AVAILABLE = 'Not available'
@@ -39,7 +59,7 @@ const getDocumentReferences = (consignment, prefix, count) => {
 }
 
 const buildEvidenceRows = (consignment) =>
-  EVIDENCE_TYPES.map(({ type, countKey }, index) => {
+  EVIDENCE_TYPES.map(({ type, evidenceType, typeId, countKey }, index) => {
     const count = consignment[countKey] ?? 0
     const references =
       count > 0
@@ -51,11 +71,18 @@ const buildEvidenceRows = (consignment) =>
         : []
     return {
       type,
+      evidenceType,
+      typeId,
       count,
       status: count > 0 ? 'Provided' : 'Not provided',
       statusClass: count > 0 ? 'govuk-tag--green' : 'govuk-tag--grey',
       details: count > 0 ? references.join(', ') : 'None supplied',
-      references
+      references: references.map((id) => ({
+        id,
+        ...(typeId === 'catch-certificate' && {
+          href: `/inspection/${encodeURIComponent(consignment.reference)}/evidence/${typeId}/${encodeURIComponent(id)}`
+        })
+      }))
     }
   })
 

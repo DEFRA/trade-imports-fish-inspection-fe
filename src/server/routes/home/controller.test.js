@@ -492,6 +492,63 @@ describe('#homeController', () => {
     ).toHaveLength(0)
   })
 
+  test('opens notification history from the previous changes link', async () => {
+    const overview = await getDashboardAs(
+      'felixstowe-test',
+      '/inspection/GB-IUU-2026-11002'
+    )
+    const $overview = cheerio.load(overview.payload)
+    const historyHref = $overview(
+      '.inspection-overview__recent-change a.govuk-link'
+    ).attr('href')
+    const response = await getDashboardAs('felixstowe-test', historyHref)
+    const $ = cheerio.load(response.payload)
+
+    expect(historyHref).toBe('/inspection/GB-IUU-2026-11002/history')
+    expect(response.statusCode).toBe(200)
+    expect($('h1').text()).toBe('Notification history')
+  })
+
+  test('opens evidence details from a supplied document reference', async () => {
+    const overview = await getDashboardAs(
+      'felixstowe-test',
+      '/inspection/GB-IUU-2026-11002'
+    )
+    const $overview = cheerio.load(overview.payload)
+    const evidenceLinks = $overview('#evidence-heading')
+      .parent()
+      .find('a.govuk-link')
+    const evidenceLink = evidenceLinks.first()
+    const evidenceHref = evidenceLink.attr('href')
+    const evidenceId = evidenceLink.text()
+    const response = await getDashboardAs('felixstowe-test', evidenceHref)
+    const $ = cheerio.load(response.payload)
+
+    expect(response.statusCode).toBe(200)
+    expect($('.govuk-caption-l').text()).toBe('Catch certificate')
+    expect($('h1').text()).toBe(evidenceId)
+    expect($('.govuk-back-link').attr('href')).toBe(
+      '/inspection/GB-IUU-2026-11002'
+    )
+    evidenceLinks.each((_, link) => {
+      expect($overview(link).attr('href')).toContain(
+        '/evidence/catch-certificate/'
+      )
+    })
+
+    const unknownEvidence = await getDashboardAs(
+      'felixstowe-test',
+      '/inspection/GB-IUU-2026-11002/evidence/catch-certificate/not-supplied'
+    )
+    expect(unknownEvidence.statusCode).toBe(404)
+
+    const outOfScopeEvidence = await getDashboardAs(
+      'felixstowe-test',
+      '/inspection/GB-IUU-2026-11002/evidence/processing-statement/not-supplied'
+    )
+    expect(outOfScopeEvidence.statusCode).toBe(404)
+  })
+
   test('keeps the inspection action form CSRF-ready but unavailable to submit', async () => {
     const response = await getDashboardAs(
       'felixstowe-test',

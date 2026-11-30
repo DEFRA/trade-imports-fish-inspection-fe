@@ -1,0 +1,16 @@
+{% extends 'layouts/page.njk' %}
+{% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+
+{% block beforeContent %}
+{{ super() }}
+{{ govukBackLink({ text: "Back", href: basePath + "/inspection/" + consignment.reference }) }}
+{% endblock %}
+
+{% block content %}
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <span class="govuk-caption-l">{{ consignment.reference }}</span>
+    <h1 class="govuk-heading-xl">Notification history</h1>
+  </div>
+</div>
+{% endblock %}

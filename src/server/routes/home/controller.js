@@ -74,6 +74,52 @@ export const consignmentController = {
   })
 }
 
+export const notificationHistoryController = {
+  handler: requirePhaUser((request, h, user) => {
+    const consignment = buildInspectionConsignmentViewModel(
+      user.portId,
+      request.params.reference
+    )
+    if (!consignment) {
+      throw Boom.notFound()
+    }
+
+    return h.view('inspection/notification-history', {
+      pageTitle: 'Notification history',
+      basePath: '',
+      user,
+      consignment
+    })
+  })
+}
+
+export const evidenceController = {
+  handler: requirePhaUser((request, h, user) => {
+    const consignment = buildInspectionConsignmentViewModel(
+      user.portId,
+      request.params.reference
+    )
+    const evidence = consignment?.evidenceRows.find(
+      (row) =>
+        row.typeId === 'catch-certificate' &&
+        row.references.some((reference) => reference.id === request.params.id)
+    )
+
+    if (!evidence) {
+      throw Boom.notFound()
+    }
+
+    return h.view('inspection/evidence', {
+      pageTitle: evidence.evidenceType,
+      basePath: '',
+      user,
+      consignment,
+      evidenceType: evidence.evidenceType,
+      evidenceId: request.params.id
+    })
+  })
+}
+
 export const accountController = {
   handler: requirePhaUser((_request, h, user) => {
     return h.view('inspection/account', {

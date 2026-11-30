@@ -13,7 +13,12 @@ describe('inspection consignment view model', () => {
       count: 1,
       status: 'Provided',
       details: 'CC-ES-21002-01',
-      references: ['CC-ES-21002-01']
+      references: [
+        {
+          id: 'CC-ES-21002-01',
+          href: '/inspection/GB-IUU-2026-21002/evidence/catch-certificate/CC-ES-21002-01'
+        }
+      ]
     })
   })
 
@@ -29,5 +34,19 @@ describe('inspection consignment view model', () => {
       details: 'None supplied',
       references: []
     })
+  })
+
+  test('does not link references for evidence types outside this ticket', () => {
+    const consignment = buildInspectionConsignmentViewModel(
+      'FELIXSTOWE',
+      'GB-IUU-2026-11003',
+      new Date('2026-11-18T12:00:00.000Z')
+    )
+    const processingStatement = consignment.evidenceRows.find(
+      (row) => row.typeId === 'processing-statement'
+    )
+
+    expect(processingStatement.references.length).toBeGreaterThan(0)
+    expect(processingStatement.references[0]).not.toHaveProperty('href')
   })
 })
