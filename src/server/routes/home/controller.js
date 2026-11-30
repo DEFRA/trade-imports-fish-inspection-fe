@@ -44,12 +44,16 @@ function requirePhaUser(handler) {
 
 export const homeController = {
   handler: requirePhaUser((request, h, user) => {
+    const query = request.query['clear-filters']
+      ? { tab: request.query.tab }
+      : request.query
+
     return h.view('inspection/dashboard/index', {
       pageTitle: 'Dashboard',
       basePath: '',
       user,
       ...buildInspectionDashboardViewModel(user.portId, {
-        query: request.query
+        query
       })
     })
   })

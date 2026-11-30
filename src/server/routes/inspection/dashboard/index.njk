@@ -51,16 +51,14 @@
 {% endmacro %}
 
 {% macro renderFilterPanel(tabId, filters, filterOptions, activeFilterChips) %}
-  <form method="get" action="{{ basePath }}/inspections#active-results" class="govuk-!-margin-bottom-4" aria-label="Search and filter consignments">
-    <input type="hidden" name="tab" value="active">
+  <form method="get" action="{{ basePath }}/inspections#{{ tabId }}" class="govuk-!-margin-bottom-4" aria-label="Search and filter consignments" data-inspection-sort-form>
+    <input type="hidden" name="tab" value="{{ tabId }}">
     {% for quickFilter in filters.quickFilters %}
-      {% if quickFilter != 'completed-today' %}
+      {% if quickFilter != 'completed-today' or tabId == 'completed' %}
         <input type="hidden" name="quick-filter" value="{{ quickFilter }}">
       {% endif %}
     {% endfor %}
-    <input type="hidden" name="sort-by" value="{{ filters.sortBy }}">
-    <input type="hidden" name="sort-order" value="{{ filters.sortOrder }}">
-    <h3 class="govuk-heading-l govuk-!-margin-bottom-3">Search and filter consignments</h3>
+    <h3 class="govuk-heading-l govuk-!-margin-bottom-3">Search, filter and sort consignments</h3>
     <div class="inspection-dashboard__filter-panel">
       <fieldset class="govuk-fieldset govuk-!-margin-bottom-4">
         <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
@@ -90,7 +88,7 @@
         <div class="govuk-hint govuk-!-margin-top-2 govuk-!-margin-bottom-0" id="{{ tabId }}-search-hint">Search using all or part of a notification reference or importer name.</div>
         <div class="govuk-visually-hidden" data-search-status-for="{{ tabId }}-search" role="status" aria-live="polite"></div>
       </fieldset>
-
+      <hr class="govuk-section-break govuk-section-break--visible govuk-!-margin-top-5 govuk-!-margin-bottom-5">
       <fieldset class="govuk-fieldset">
         <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
           <h4 class="govuk-fieldset__heading">Filter</h4>
@@ -140,49 +138,39 @@
           </div>
         </div>
       </fieldset>
+      <hr class="govuk-section-break govuk-section-break--visible govuk-!-margin-top-5 govuk-!-margin-bottom-5">
+      <fieldset class="govuk-fieldset govuk-!-margin-bottom-4">
+        <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
+          <h4 class="govuk-fieldset__heading">Sort</h4>
+        </legend>
+        <div class="inspection-dashboard__sort-grid">
+          <div class="govuk-form-group govuk-!-margin-bottom-0">
+            <label class="govuk-label" for="{{ tabId }}-sort-by">Sort by</label>
+            <select class="govuk-select" id="{{ tabId }}-sort-by" name="sort-by">
+              {% for option in filterOptions.sortOptions %}
+                <option value="{{ option.value }}" {% if option.value == filters.sortBy %}selected{% endif %}>{{ option.text }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="govuk-form-group govuk-!-margin-bottom-0">
+            <label class="govuk-label" for="{{ tabId }}-sort-order">Sort direction</label>
+            <select class="govuk-select" id="{{ tabId }}-sort-order" name="sort-order">
+              {% for option in filterOptions.sortOrderOptions %}
+                <option value="{{ option.value }}" {% if option.value == filters.sortOrder %}selected{% endif %}>{{ option.text }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </fieldset>
+      <hr class="govuk-section-break govuk-section-break--visible govuk-!-margin-top-5 govuk-!-margin-bottom-5">
       <div class="govuk-button-group govuk-!-margin-bottom-0">
-        <button type="submit" class="govuk-button govuk-!-margin-bottom-0" data-module="govuk-button">Apply filters</button>
-        <a href="{{ basePath }}/inspections?tab=active#active" class="govuk-link">Clear filters</a>
+        <button type="submit" class="govuk-button govuk-!-margin-bottom-0" data-module="govuk-button">Apply</button>
+        <button type="submit" name="clear-filters" value="true" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0">Clear all</button>
       </div>
     </div>
   </form>
 
   {{ renderActiveFilterChips(activeFilterChips, tabId) }}
-
-  <form method="get" action="{{ basePath }}/inspections#{{ tabId }}" aria-label="Sort consignments" data-inspection-sort-form>
-    <input type="hidden" name="tab" value="{{ tabId }}">
-    {% for quickFilter in filters.quickFilters %}
-      <input type="hidden" name="quick-filter" value="{{ quickFilter }}">
-    {% endfor %}
-    <input type="hidden" name="search" value="{{ filters.search }}">
-    <input type="hidden" name="filter-importer" value="{{ filters.importer }}">
-    <input type="hidden" name="filter-status" value="{{ filters.status }}">
-    <input type="hidden" name="filter-origin" value="{{ filters.origin }}">
-    <input type="hidden" name="filter-risk-indicator" value="{{ filters.riskIndicator }}">
-    <input type="hidden" name="filter-arrival-from" value="{{ filters.arrivalFrom }}">
-    <input type="hidden" name="filter-arrival-to" value="{{ filters.arrivalTo }}">
-    <div class="inspection-dashboard__sort-grid">
-      <div class="govuk-form-group govuk-!-margin-bottom-0">
-        <label class="govuk-label" for="{{ tabId }}-sort-by">Sort by</label>
-        <select class="govuk-select" id="{{ tabId }}-sort-by" name="sort-by">
-          {% for option in filterOptions.sortOptions %}
-            <option value="{{ option.value }}" {% if option.value == filters.sortBy %}selected{% endif %}>{{ option.text }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="govuk-form-group govuk-!-margin-bottom-0">
-        <label class="govuk-label" for="{{ tabId }}-sort-order">Sort direction</label>
-        <select class="govuk-select" id="{{ tabId }}-sort-order" name="sort-order">
-          {% for option in filterOptions.sortOrderOptions %}
-            <option value="{{ option.value }}" {% if option.value == filters.sortOrder %}selected{% endif %}>{{ option.text }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="inspection-dashboard__sort-submit">
-        <button type="submit" class="govuk-button govuk-!-margin-bottom-0" data-module="govuk-button">Apply sort</button>
-      </div>
-    </div>
-  </form>
 {% endmacro %}
 
 {% macro renderConsignmentsTable(tabData, tabLabel) %}
