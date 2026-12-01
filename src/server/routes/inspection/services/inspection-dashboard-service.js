@@ -138,9 +138,11 @@ const toArrivalMinutes = (arrivalTime) => {
     return Number.POSITIVE_INFINITY
   }
 
+  const HOURS_PER_HALF_DAY = 12
   const [, hours, minutes, meridiem] = match
   const hours24 =
-    (Number(hours) % 12) + (meridiem.toLowerCase() === 'pm' ? 12 : 0)
+    (Number(hours) % HOURS_PER_HALF_DAY) +
+    (meridiem.toLowerCase() === 'pm' ? HOURS_PER_HALF_DAY : 0)
   return hours24 * 60 + Number(minutes)
 }
 
