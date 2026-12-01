@@ -372,6 +372,10 @@ const buildInspectionDashboardViewModel = (
   )
   const { activeConsignments, completedConsignments } =
     splitConsignmentsByStatus(consignments)
+  const completedDashboardFilters = {
+    ...filters,
+    status: ALL_FILTER_VALUE
+  }
   const active = buildTabViewModel(
     activeConsignments,
     filters,
@@ -381,7 +385,7 @@ const buildInspectionDashboardViewModel = (
   )
   const completed = buildTabViewModel(
     completedConsignments,
-    filters,
+    completedDashboardFilters,
     requestedPage,
     basePath,
     COMPLETED_TAB
@@ -394,13 +398,30 @@ const buildInspectionDashboardViewModel = (
   return {
     activeTab: filters.tab,
     dashboardFilters: filters,
+    completedDashboardFilters,
+    dashboardTabLinks: {
+      [ACTIVE_TAB]: buildDashboardHref(
+        basePath,
+        ACTIVE_TAB,
+        getFilterQuery(filters)
+      ),
+      [COMPLETED_TAB]: buildDashboardHref(
+        basePath,
+        COMPLETED_TAB,
+        getFilterQuery(completedDashboardFilters)
+      )
+    },
     filterOptions: buildDashboardFilterOptions(consignments),
     active,
     completed,
     summaryCards: getSummaryCards(consignments, filters, basePath),
     activeFilterChipsByTab: {
       [ACTIVE_TAB]: getActiveFilterChips(filters, basePath, ACTIVE_TAB),
-      [COMPLETED_TAB]: getActiveFilterChips(filters, basePath, COMPLETED_TAB)
+      [COMPLETED_TAB]: getActiveFilterChips(
+        completedDashboardFilters,
+        basePath,
+        COMPLETED_TAB
+      )
     },
     activeCount: activeConsignments.length,
     completedCount: completedConsignments.length,

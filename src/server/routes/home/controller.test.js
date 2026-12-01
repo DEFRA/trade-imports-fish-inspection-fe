@@ -351,6 +351,74 @@ describe('#homeController', () => {
     expect(completedForm.find('[name="quick-filter"]')).toHaveLength(0)
   })
 
+  test('redirects a completed-tab status filter to active while retaining other filters', async () => {
+    const response = await getDashboardAs(
+      'felixstowe-test',
+      '/inspections?tab=completed&filter-status=REQUIRES_DOCUMENT_CHECK&filter-origin=France'
+    )
+
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe(
+      '/inspections?filter-status=REQUIRES_DOCUMENT_CHECK&filter-origin=France&tab=active#active-results'
+    )
+
+    const dashboard = await getDashboardAs(
+      'felixstowe-test',
+      response.headers.location
+    )
+    const $ = cheerio.load(dashboard.payload)
+    const activeForm = $(
+      '#active form[aria-label="Search and filter consignments"]'
+    )
+
+    expect(dashboard.statusCode).toBe(200)
+    expect(
+      $('.govuk-tabs__list-item--selected a').attr('data-dashboard-href')
+    ).toContain('tab=active')
+    expect(activeForm.find('[name="filter-status"]').val()).toBe(
+      'REQUIRES_DOCUMENT_CHECK'
+    )
+    expect(activeForm.find('[name="filter-origin"]').val()).toBe('France')
+    expect(
+      $('#active .inspection-dashboard__status')
+        .map((_, element) => $(element).text().trim())
+        .get()
+        .every((status) => status === 'Requires document check')
+    ).toBe(true)
+  })
+
+  test('removes status from the completed-tab link while retaining other filters', async () => {
+    const response = await getDashboardAs(
+      'felixstowe-test',
+      '/inspections?tab=active&filter-status=IN_PROGRESS&filter-origin=France&search=North'
+    )
+    const $ = cheerio.load(response.payload)
+    const completedHref = new URL(
+      $('.govuk-tabs__tab[data-dashboard-href*="tab=completed"]').attr(
+        'data-dashboard-href'
+      ),
+      'http://example.test'
+    )
+
+    expect(completedHref.searchParams.get('tab')).toBe('completed')
+    expect(completedHref.searchParams.has('filter-status')).toBe(false)
+    expect(completedHref.searchParams.get('filter-origin')).toBe('France')
+    expect(completedHref.searchParams.get('search')).toBe('North')
+
+    const completedDashboard = await getDashboardAs(
+      'felixstowe-test',
+      `${completedHref.pathname}${completedHref.search}`
+    )
+    const completed = cheerio.load(completedDashboard.payload)
+    const completedForm = completed(
+      '#completed form[aria-label="Search and filter consignments"]'
+    )
+
+    expect(completedForm.find('[name="filter-status"]').val()).toBe('__all__')
+    expect(completedForm.find('[name="filter-origin"]').val()).toBe('France')
+    expect(completedForm.find('[name="search"]').val()).toBe('North')
+  })
+
   test('keeps each results count focusable and immediately before its results table', async () => {
     const response = await getDashboardAs(
       'felixstowe-test',

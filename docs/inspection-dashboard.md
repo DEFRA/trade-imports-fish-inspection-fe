@@ -33,7 +33,9 @@ The logic lives in `src/server/routes/inspection/services/`:
 | [inspection-consignment-service.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-consignment-service.js) | Builds the consignment detail view model (see [Consignment detail](#consignment-detail))    |
 | [inspection-dashboard-links.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-dashboard-links.js)         | Builds summary cards and active filter chips, including their `/inspections?...` links      |
 
-The [home controller](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/home/controller.js) calls `buildInspectionDashboardViewModel(user.portId, { query })` (where `query` is `request.query`, or only `{ tab }` when `clear-filters` is set) and renders `inspection/dashboard/index` with `pageTitle`, `basePath` (empty), `user` and the returned view model.
+The [home controller](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/home/controller.js) calls `buildInspectionDashboardViewModel(user.portId, { query })` (where `query` is `request.query`, or only `{ tab }` when `clear-filters` is set) and, unless redirecting (below), renders `inspection/dashboard/index` with `pageTitle`, `basePath` (empty), `user` and the returned view model.
+
+When `tab` is `completed` and the parsed `filter-status` is not all (including a legacy `quick-filter=in-progress`, which is converted to a status), the controller redirects to `/inspections?<other parameters>&tab=active#active-results`. The completed tab has no status filter, so the status-filtered view is shown on the active tab. Repeated parameters such as `quick-filter` are preserved.
 
 ## Query parameters
 
@@ -55,6 +57,7 @@ The [home controller](https://github.com/DEFRA/trade-imports-fish-inspection-fe/
 - Consignments come from `mockConsignmentSummariesApi.listConsignmentSummaries(portId, today)`, which builds them from the seed data described in [Seed data](#seed-data). Only seeds whose `portId` matches (default `FELIXSTOWE`) and whose `notificationStatus` is `SUBMITTED` (the default) are returned.
 - Optional `statusOverrides` (keyed by reference) replace a consignment's status, label and tag class, and set `completedAt` when the override status is `COMPLETED`. The controller does not pass overrides.
 - Consignments with status `COMPLETED` go to the completed tab; all others go to the active tab.
+- The completed tab is built with `completedDashboardFilters`: the same filters but with `status` reset to all (`__all__`), because the status filter options exclude `COMPLETED`. The view model also returns `dashboardTabLinks` (`active` and `completed`), the dashboard links for each tab built from `dashboardFilters` and `completedDashboardFilters`. The template puts them in a `data-dashboard-href` attribute on each tab link, and the completed tab's filter form and chips use `completedDashboardFilters`.
 - The same filters and sort are applied to both tabs. Ties are broken by reference. `desc` reverses the sorted list.
 - Sorting by `estimated-arrival` orders by arrival date, then by `arrivalTime` within the same date (12-hour times such as `9:30 am`; a missing or unparseable time sorts after valid times), then by reference.
 - Each tab has `rows`, `totalCount`, `filteredTotalCount`, `filteredStart`, `filteredEnd` and `pagination`.

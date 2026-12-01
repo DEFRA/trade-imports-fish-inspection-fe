@@ -113,11 +113,12 @@ createAll(ErrorSummary)
 createAll(Radios)
 createAll(SkipLink)
 
-const getSelectedTab = () =>
-  document
+const getSelectedTab = () => {
+  const href = document
     .querySelector('.govuk-tabs__list-item--selected .govuk-tabs__tab')
     ?.getAttribute('href')
-    .slice(1)
+  return href?.split('#').pop()
+}
 
 const hashId = window.location.hash.slice(1)
 const hashTarget = document.getElementById(hashId)
@@ -170,8 +171,23 @@ const updateSummaryCards = (tab) => {
 }
 
 document.querySelectorAll('.govuk-tabs__tab').forEach((tabLink) => {
-  tabLink.addEventListener('click', () => {
-    updateSummaryCards(tabLink.getAttribute('href').slice(1))
+  tabLink.addEventListener('click', (event) => {
+    const targetTab = tabLink.getAttribute('href').split('#').pop()
+    const dashboardHref = tabLink.getAttribute('data-dashboard-href')
+    if (dashboardHref) {
+      const currentUrl = new URL(window.location.href)
+      const targetUrl = new URL(dashboardHref, currentUrl)
+      if (
+        targetUrl.pathname !== currentUrl.pathname ||
+        targetUrl.search !== currentUrl.search
+      ) {
+        event.preventDefault()
+        window.location.assign(dashboardHref)
+        return
+      }
+    }
+
+    updateSummaryCards(targetTab)
   })
 })
 

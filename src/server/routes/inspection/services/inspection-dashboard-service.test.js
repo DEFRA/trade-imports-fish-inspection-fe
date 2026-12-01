@@ -93,6 +93,37 @@ describe('inspection dashboard view model', () => {
     )
   })
 
+  test('clears status from the completed queue while retaining its other filters', () => {
+    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+      today,
+      query: {
+        tab: 'active',
+        'filter-status': 'IN_PROGRESS',
+        'filter-origin': 'Ghana'
+      }
+    })
+
+    expect(dashboard.activeTab).toBe('active')
+    expect(dashboard.active.rows.length).toBeGreaterThan(0)
+    expect(
+      dashboard.active.rows.every(
+        ({ statusLabel, originCountry }) =>
+          statusLabel === 'In progress' && originCountry === 'Ghana'
+      )
+    ).toBe(true)
+    expect(dashboard.completedDashboardFilters).toMatchObject({
+      status: '__all__',
+      origin: 'Ghana'
+    })
+    expect(dashboard.completed.rows.length).toBeGreaterThan(0)
+    expect(
+      dashboard.completed.rows.every(
+        ({ statusLabel, originCountry }) =>
+          statusLabel === 'Completed' && originCountry === 'Ghana'
+      )
+    ).toBe(true)
+  })
+
   test.each([
     ['importer', 'importer'],
     ['status', 'statusLabel']
