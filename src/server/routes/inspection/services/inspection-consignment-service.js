@@ -18,12 +18,19 @@ const COUNTRY_CODES = {
   Ghana: 'GH',
   Iceland: 'IS',
   India: 'IN',
+  Indonesia: 'ID',
+  Mauritius: 'MU',
   Morocco: 'MA',
+  Namibia: 'NA',
   Norway: 'NO',
   Peru: 'PE',
   Portugal: 'PT',
+  Senegal: 'SN',
   Seychelles: 'SC',
-  Spain: 'ES'
+  'South Korea': 'KR',
+  Spain: 'ES',
+  Thailand: 'TH',
+  Vietnam: 'VN'
 }
 
 const getDocumentReferences = (consignment, prefix, count) => {
