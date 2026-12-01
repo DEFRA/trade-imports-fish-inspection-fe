@@ -136,8 +136,14 @@ if (resultsTab) {
   window.addEventListener(
     'pageshow',
     () => {
-      hashTarget.focus({ preventScroll: true })
-      hashTarget.scrollIntoView({ block: 'start' })
+      // Screen readers such as VoiceOver move to the top of the page once load completes,
+      // so wait until then before moving focus.
+      setTimeout(() => {
+        // Batch rows are not focusable for most screen readers, so focus their first link.
+        const focusTarget = hashTarget.querySelector?.('a[href]') ?? hashTarget
+        hashTarget.scrollIntoView({ block: 'start' })
+        focusTarget.focus({ preventScroll: true })
+      }, 100)
     },
     { once: true }
   )

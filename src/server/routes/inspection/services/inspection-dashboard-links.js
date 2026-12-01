@@ -123,7 +123,12 @@ const getActiveFilterChips = (filters, basePath, tab) => {
   const addChip = (key, label, resetValue = '') => {
     chips.push({
       label,
-      href: buildDashboardHref(basePath, tab, { ...query, [key]: resetValue })
+      href: buildDashboardHref(
+        basePath,
+        tab,
+        { ...query, [key]: resetValue },
+        `${tab}-results`
+      )
     })
   }
 

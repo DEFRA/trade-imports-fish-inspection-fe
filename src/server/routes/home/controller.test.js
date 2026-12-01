@@ -323,7 +323,7 @@ describe('#homeController', () => {
       const form = $(
         `#${tab} form[aria-label="Search and filter consignments"]`
       )
-      expect(form.attr('action')).toBe(`/inspections#${tab}`)
+      expect(form.attr('action')).toBe(`/inspections#${tab}-results`)
       expect(form.find('[name="tab"]').val()).toBe(tab)
       expect(form.find('[value="completed-today"]')).toHaveLength(
         tab === 'completed' ? 1 : 0
@@ -441,12 +441,6 @@ describe('#homeController', () => {
     expect($secondPage('#active-results').text()).toMatch(
       /Showing\s+20\s+of\s+\d+\s+results/
     )
-    const showLessHref = $secondPage('#active a:contains("Show less")').attr(
-      'href'
-    )
-    expect(showLessHref).toContain('search=GB-IUU-2026-110')
-    expect(showLessHref).toContain('page=1#active-first-batch')
-    expect($firstPage('#active a:contains("Show less")')).toHaveLength(0)
   })
 
   test('opens a scoped consignment overview from its reference', async () => {

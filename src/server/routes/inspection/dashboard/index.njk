@@ -51,7 +51,7 @@
 {% endmacro %}
 
 {% macro renderFilterPanel(tabId, filters, filterOptions, activeFilterChips) %}
-  <form method="get" action="{{ basePath }}/inspections#{{ tabId }}" class="govuk-!-margin-bottom-4" aria-label="Search and filter consignments" data-inspection-sort-form>
+  <form method="get" action="{{ basePath }}/inspections#{{ tabId }}-results" class="govuk-!-margin-bottom-4" aria-label="Search and filter consignments" data-inspection-sort-form>
     <input type="hidden" name="tab" value="{{ tabId }}">
     {% for quickFilter in filters.quickFilters %}
       {% if quickFilter != 'completed-today' or tabId == 'completed' %}
@@ -314,14 +314,9 @@
       {% endif %}
     </tbody>
   </table>
-  {% if tabData.pagination.nextHref or tabData.pagination.showLessHref %}
+  {% if tabData.pagination.nextHref %}
     <div class="govuk-button-group">
-      {% if tabData.pagination.nextHref %}
-        <a class="govuk-button govuk-button--secondary" href="{{ tabData.pagination.nextHref }}">Show more</a>
-      {% endif %}
-      {% if tabData.pagination.showLessHref %}
-        <a class="govuk-link" href="{{ tabData.pagination.showLessHref }}">Show less</a>
-      {% endif %}
+      <a class="govuk-button govuk-button--secondary" href="{{ tabData.pagination.nextHref }}">Show more</a>
     </div>
   {% endif %}
 {% endmacro %}

@@ -142,7 +142,11 @@ describe('application browser initialization', () => {
         '',
         `#${tab}`
       )
+      vi.useFakeTimers()
       windowListeners.get('pageshow')()
+      expect(count.focus).not.toHaveBeenCalled()
+      vi.runAllTimers()
+      vi.useRealTimers()
       expect(count.focus).toHaveBeenCalledOnce()
       expect(count.scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
     }
@@ -151,9 +155,11 @@ describe('application browser initialization', () => {
   test.each(['active', 'completed'])(
     'normalizes %s pagination fragments to their tab and focuses the batch',
     async (tab) => {
+      const link = { focus: vi.fn() }
       const row = {
         dataset: { resultsTab: tab },
         focus: vi.fn(),
+        querySelector: vi.fn(() => link),
         scrollIntoView: vi.fn()
       }
       const { windowListeners } = await initializeApplication({
@@ -166,9 +172,13 @@ describe('application browser initialization', () => {
         '',
         `#${tab}`
       )
+      vi.useFakeTimers()
       windowListeners.get('pageshow')()
-      expect(row.focus).toHaveBeenCalledWith({ preventScroll: true })
+      vi.runAllTimers()
+      vi.useRealTimers()
       expect(row.scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+      expect(link.focus).toHaveBeenCalledWith({ preventScroll: true })
+      expect(row.focus).not.toHaveBeenCalled()
     }
   )
 

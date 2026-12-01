@@ -130,9 +130,37 @@ const filterConsignments = (consignments, filters) =>
     consignmentMatchesFilters(consignment, filters)
   )
 
+const ARRIVAL_TIME_PATTERN = /^(\d{1,2}):(\d{2})\s*([ap]m)$/i
+
+const toArrivalMinutes = (arrivalTime) => {
+  const match = ARRIVAL_TIME_PATTERN.exec(String(arrivalTime ?? '').trim())
+  if (!match) {
+    return Number.POSITIVE_INFINITY
+  }
+
+  const [, hours, minutes, meridiem] = match
+  const hours24 =
+    (Number(hours) % 12) + (meridiem.toLowerCase() === 'pm' ? 12 : 0)
+  return hours24 * 60 + Number(minutes)
+}
+
+const compareArrivalTimes = (first, second) => {
+  const firstMinutes = toArrivalMinutes(first)
+  const secondMinutes = toArrivalMinutes(second)
+  if (firstMinutes === secondMinutes) {
+    return 0
+  }
+
+  return firstMinutes < secondMinutes ? -1 : 1
+}
+
 const compareBySortField = (first, second, sortBy) => {
   if (sortBy === DEFAULT_SORT_BY) {
-    return first.estimatedArrival.getTime() - second.estimatedArrival.getTime()
+    const dateResult =
+      first.estimatedArrival.getTime() - second.estimatedArrival.getTime()
+    return dateResult !== 0
+      ? dateResult
+      : compareArrivalTimes(first.arrivalTime, second.arrivalTime)
   }
 
   if (sortBy === 'importer') {
@@ -246,15 +274,6 @@ const buildTabViewModel = (
               tabId,
               { ...getFilterQuery(filters), page: String(currentPage + 1) },
               `${tabId}-next-batch`
-            )
-          : '',
-      showLessHref:
-        currentPage > 1
-          ? buildDashboardHref(
-              basePath,
-              tabId,
-              { ...getFilterQuery(filters), page: '1' },
-              `${tabId}-first-batch`
             )
           : ''
     }
