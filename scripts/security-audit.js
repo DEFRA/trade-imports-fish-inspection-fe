@@ -33,7 +33,7 @@ export const findBlockingCriticalAdvisories = (audit) =>
     )
     .map((advisory) => `${advisory.name}: ${advisory.title} (${advisory.url})`)
 
-const main = () => {
+export const main = () => {
   const audit = JSON.parse(runNpmAudit())
   if (audit.error) {
     console.error(
