@@ -92,10 +92,10 @@ The combined export is ordered as follows:
 
 - Selected quick filters are combined with AND. A quick filter that has a status (`awaiting-inspection`, `completed-today`) is dropped when the `filter-status` value is set to a different status.
 - The `in-progress` group uses the status filter form field instead of a quick filter (`useFormStatus`): its card is active when `filter-status` is `IN_PROGRESS`, and its link sets or removes `filter-status`. A legacy `quick-filter=in-progress` is converted to that status when `filter-status` is absent and is not kept as a quick filter.
-- Each other summary card links to the dashboard with its key toggled. The `awaiting-inspection` and `mismatches-flagged` cards have the `action` modifier.
+- An inactive summary card links to the dashboard with only its own selection (`quick-filter=<key>`, or `filter-status=IN_PROGRESS` for `in-progress`) plus `tab`. Applying it therefore clears any previous quick filters, search, filters and sort. The `awaiting-inspection` and `mismatches-flagged` cards have the `action` modifier.
 - A card's count covers its group's tab (or the selected tab when the group has none, as for `mismatches-flagged`). An inactive card links to its group's tab (or the selected tab); an active card stays on the selected tab.
-- The `mismatches-flagged` card also has `tabVariants` with a count and link for each tab; client JavaScript swaps the card's count and link when the tab changes.
-- An active card links to the same view with its filter removed and shows "Remove filter" instead of "Apply filter".
+- Active cards and the `mismatches-flagged` card (active or not) also have `tabVariants` with a count and link for each tab; other inactive cards have none. Client JavaScript swaps the card's count and link when the tab changes.
+- An active card links to the same view with only its own filter removed (the other current filters and sort are kept) and shows "Remove filter" instead of "Apply filter".
 - Active filter chips are built per tab and each chip's link removes that one filter. Quick filter chips are labelled "View: <label>".
 - The status filter options exclude `COMPLETED`.
 

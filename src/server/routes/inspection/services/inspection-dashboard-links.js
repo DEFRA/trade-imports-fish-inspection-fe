@@ -105,7 +105,7 @@ const buildSummaryCard = (consignments, filters, basePath, group) => {
       : '',
     active,
     tabVariants:
-      group.key === MISMATCHES_FLAGGED_FILTER
+      active || group.key === MISMATCHES_FLAGGED_FILTER
         ? buildTabVariants(consignments, group, hrefForTab)
         : [],
     href: hrefForTab(tab)

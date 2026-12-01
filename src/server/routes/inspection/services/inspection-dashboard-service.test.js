@@ -187,6 +187,25 @@ describe('inspection dashboard view model', () => {
     ).toBe(false)
   })
 
+  test('provides tab-specific remove links for active summary filters', () => {
+    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+      today,
+      basePath: '/trade',
+      query: {
+        tab: 'active',
+        'quick-filter': 'awaiting-inspection'
+      }
+    })
+    const filterCard = dashboard.summaryCards.find(
+      ({ key }) => key === 'awaiting-inspection'
+    )
+
+    expect(filterCard.tabVariants.map(({ href }) => href)).toEqual([
+      '/trade/inspections?tab=active#active',
+      '/trade/inspections?tab=completed#completed'
+    ])
+  })
+
   test.each([
     ['in-progress', 'active', 'filter-status=IN_PROGRESS'],
     ['awaiting-inspection', 'active', 'quick-filter=awaiting-inspection'],
