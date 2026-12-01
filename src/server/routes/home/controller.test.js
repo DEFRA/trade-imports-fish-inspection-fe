@@ -288,7 +288,7 @@ describe('#homeController', () => {
     expect($('nav a[href="/"]')).toHaveLength(0)
   })
 
-  test('sort controls have a separate form with the applied filters', async () => {
+  test('sort controls share the filter form and its apply button', async () => {
     const response = await getDashboardAs(
       'felixstowe-test',
       '/inspections?tab=active&search=GB-IUU-2026-11002&filter-status=SUBMITTED'
@@ -297,20 +297,23 @@ describe('#homeController', () => {
     const sortForm = $('[data-inspection-sort-form]').first()
 
     expect(response.statusCode).toBe(200)
+    expect($('[data-inspection-sort-form]')).toHaveLength(2)
     expect(sortForm.find('select[name="sort-by"]')).toHaveLength(1)
     expect(sortForm.find('select[name="sort-order"]')).toHaveLength(1)
-    expect(sortForm.find('button[type="submit"]').text()).toContain(
-      'Apply sort'
-    )
+    expect(sortForm.find('button[type="submit"]').text()).toContain('Apply')
+    expect(
+      sortForm
+        .find('button')
+        .filter((_, button) => $(button).text().includes('Apply'))
+    ).toHaveLength(1)
+    expect(sortForm.text()).toContain('Sort')
     expect(sortForm.find('input[name="search"]').attr('value')).toBe(
       'GB-IUU-2026-11002'
     )
-    expect(sortForm.find('input[name="filter-status"]').attr('value')).toBe(
-      'SUBMITTED'
-    )
+    expect(sortForm.find('select[name="filter-status"]')).toHaveLength(1)
   })
 
-  test('both filter panels search and clear on Active, but sort on their own tab', async () => {
+  test('each filter panel applies search, filters, and sorting on its own tab', async () => {
     const response = await getDashboardAs(
       'felixstowe-test',
       '/inspections?tab=completed&quick-filter=completed-today'
@@ -320,17 +323,32 @@ describe('#homeController', () => {
       const form = $(
         `#${tab} form[aria-label="Search and filter consignments"]`
       )
-      expect(form.attr('action')).toBe('/inspections#active-results')
-      expect(form.find('[name="tab"]').val()).toBe('active')
-      expect(form.find('[value="completed-today"]')).toHaveLength(0)
-      expect(form.find('option[value="COMPLETED"]')).toHaveLength(0)
-      expect(form.find('a:contains("Clear filters")').attr('href')).toBe(
-        '/inspections?tab=active#active'
+      expect(form.attr('action')).toBe(`/inspections#${tab}`)
+      expect(form.find('[name="tab"]').val()).toBe(tab)
+      expect(form.find('[value="completed-today"]')).toHaveLength(
+        tab === 'completed' ? 1 : 0
       )
-      const sort = $(`#${tab} [data-inspection-sort-form]`)
-      expect(sort.attr('action')).toBe(`/inspections#${tab}`)
-      expect(sort.find('[name="quick-filter"]').val()).toBe('completed-today')
+      expect(form.find('option[value="COMPLETED"]')).toHaveLength(0)
+      expect(
+        form.find('button[name="clear-filters"][value="true"]').text()
+      ).toContain('Clear all')
+      expect(form.find('[name="sort-by"]')).toHaveLength(1)
+      expect(form.find('[name="sort-order"]')).toHaveLength(1)
     }
+
+    const clearedResponse = await getDashboardAs(
+      'felixstowe-test',
+      '/inspections?tab=completed&clear-filters=true&search=GB-IUU-2026-11002&quick-filter=completed-today'
+    )
+    const cleared = cheerio.load(clearedResponse.payload)
+    const completedForm = cleared(
+      '#completed form[aria-label="Search and filter consignments"]'
+    )
+
+    expect(clearedResponse.statusCode).toBe(200)
+    expect(completedForm.find('[name="tab"]').val()).toBe('completed')
+    expect(completedForm.find('[name="search"]').val()).toBe('')
+    expect(completedForm.find('[name="quick-filter"]')).toHaveLength(0)
   })
 
   test('keeps each results count focusable and immediately before its results table', async () => {

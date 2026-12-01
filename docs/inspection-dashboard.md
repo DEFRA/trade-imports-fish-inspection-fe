@@ -37,7 +37,7 @@ The logic lives in `src/server/routes/inspection/services/`:
 | [inspection-consignment-service.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-consignment-service.js) | Builds the consignment detail view model (see [Consignment detail](#consignment-detail))    |
 | [inspection-dashboard-links.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-dashboard-links.js)         | Builds summary cards and active filter chips, including their `/inspections?...` links      |
 
-The [home controller](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/home/controller.js) calls `buildInspectionDashboardViewModel(user.portId, { query: request.query })` and renders `inspection/dashboard/index` with `pageTitle`, `basePath` (empty), `user` and the returned view model.
+The [home controller](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/home/controller.js) calls `buildInspectionDashboardViewModel(user.portId, { query })` (where `query` is `request.query`, or only `{ tab }` when `clear-filters` is set) and renders `inspection/dashboard/index` with `pageTitle`, `basePath` (empty), `user` and the returned view model.
 
 ## Query parameters
 
@@ -52,6 +52,7 @@ The [home controller](https://github.com/DEFRA/trade-imports-fish-inspection-fe/
 | `sort-by`                                           | `estimated-arrival` (default), `importer`, `status` or `reference`; other values use the default                           |
 | `sort-order`                                        | `asc` (default) or `desc`; other values use the default                                                                    |
 | `page`                                              | Positive integer number of 10-row batches to show on each tab; see [Data and tabs](#data-and-tabs)                         |
+| `clear-filters`                                     | When set, the controller drops every other parameter except `tab` before building the view model                           |
 
 ## Data and tabs
 
@@ -102,7 +103,7 @@ The combined export is ordered as follows:
 
 ## Links and anchors
 
-Dashboard links (cards and chips) always include `tab` and end with a fragment. Inactive cards use `#<tab>-results`, so the page focuses the results heading; active cards and chips use `#<tab>`. The search form submits to `/inspections#active-results`, and each tab's sort form submits to `/inspections#<tab>` using its "Apply sort" button. "Show more" and "Show less" links use the `#<tab>-next-batch` and `#<tab>-first-batch` fragments described in [Data and tabs](#data-and-tabs).
+Dashboard links (cards and chips) always include `tab` and end with a fragment. Inactive cards use `#<tab>-results`, so the page focuses the results heading; active cards and chips use `#<tab>`. Each tab has one "Search, filter and sort consignments" form (search, filters and sort) that submits by GET to `/inspections#<tab>` with its "Apply" button. The form also carries hidden `tab` and selected `quick-filter` inputs (`completed-today` only on the completed tab). Its "Clear all" button is a submit button that sends `clear-filters=true`, so the controller keeps only `tab`; quick filters, search, filters and sort are reset (see [Query parameters](#query-parameters)). The search field (`name="search"`, `type="search"`) is rendered inside a `data-inspection-search` wrapper with a submit (magnifier) button, a "Clear search" button, a suggestions list and a hidden `data-search-options` block listing the reference and importer name options. The clear button and suggestions list are `hidden` in the markup, and no script in `src/client` currently handles them, so they stay hidden. "Show more" and "Show less" links use the `#<tab>-next-batch` and `#<tab>-first-batch` fragments described in [Data and tabs](#data-and-tabs).
 
 ## Row display
 
