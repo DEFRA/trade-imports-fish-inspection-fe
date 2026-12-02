@@ -1,7 +1,5 @@
 # Client assets
 
-The browser code and styles are built with Vite into `.public/`. The build is configured in [vite.config.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/vite.config.js).
-
 ## Build
 
 - `npm run build:frontend` runs `vite build`.
