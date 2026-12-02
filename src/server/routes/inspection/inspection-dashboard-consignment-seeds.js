@@ -13,7 +13,7 @@ import {
   STATUS_CHANGE_HASH_MULTIPLIER
 } from './inspection-dashboard-consignment-seed-generator-controls.js'
 import { STATUS_LABELS } from './services/inspection-dashboard-constants.js'
-import felixstoweConsignmentSeeds from './inspection-dashboard-consignment-seeds-felixstowe.js'
+import felixstoweConsignmentSeeds from './felixstoweConsignmentSeeds.js'
 import {
   ATLANTIC_SEAFOODS,
   ATLANTIC_TUNA_IMPORTS,

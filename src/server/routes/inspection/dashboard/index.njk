@@ -51,7 +51,7 @@
 {% endmacro %}
 
 {% macro renderFilterPanel(tabId, filters, filterOptions, activeFilterChips) %}
-  <form method="get" action="{{ basePath }}/inspections#{{ tabId }}" class="govuk-!-margin-bottom-4" aria-label="Search and filter consignments" data-inspection-sort-form>
+  <form method="get" action="{{ basePath }}/inspections#{{ tabId }}-results" class="govuk-!-margin-bottom-4" aria-label="Search and filter consignments" data-inspection-sort-form>
     <input type="hidden" name="tab" value="{{ tabId }}">
     {% for quickFilter in filters.quickFilters %}
       {% if quickFilter != 'completed-today' or tabId == 'completed' %}
@@ -314,14 +314,9 @@
       {% endif %}
     </tbody>
   </table>
-  {% if tabData.pagination.nextHref or tabData.pagination.showLessHref %}
+  {% if tabData.pagination.nextHref %}
     <div class="govuk-button-group">
-      {% if tabData.pagination.nextHref %}
-        <a class="govuk-button govuk-button--secondary" href="{{ tabData.pagination.nextHref }}">Show more</a>
-      {% endif %}
-      {% if tabData.pagination.showLessHref %}
-        <a class="govuk-link" href="{{ tabData.pagination.showLessHref }}">Show less</a>
-      {% endif %}
+      <a class="govuk-button govuk-button--secondary" href="{{ tabData.pagination.nextHref }}">Show more</a>
     </div>
   {% endif %}
 {% endmacro %}
@@ -342,10 +337,10 @@
       <h2 class="govuk-tabs__title">Inspection work queue</h2>
       <ul class="govuk-tabs__list">
         <li class="govuk-tabs__list-item {% if activeTab == 'active' %}govuk-tabs__list-item--selected{% endif %}">
-          <a class="govuk-tabs__tab" href="#active">Active ({{ activeCount }})</a>
+          <a class="govuk-tabs__tab" href="#active" data-dashboard-href="{{ dashboardTabLinks.active }}">Active ({{ activeCount }})</a>
         </li>
         <li class="govuk-tabs__list-item {% if activeTab == 'completed' %}govuk-tabs__list-item--selected{% endif %}">
-          <a class="govuk-tabs__tab" href="#completed">Completed ({{ completedCount }})</a>
+          <a class="govuk-tabs__tab" href="#completed" data-dashboard-href="{{ dashboardTabLinks.completed }}">Completed ({{ completedCount }})</a>
         </li>
       </ul>
 
@@ -355,7 +350,7 @@
       </div>
 
       <div class="govuk-tabs__panel {% if activeTab != 'completed' %}govuk-tabs__panel--hidden{% endif %}" id="completed">
-        {{ renderFilterPanel('completed', dashboardFilters, filterOptions) }}
+        {{ renderFilterPanel('completed', completedDashboardFilters, filterOptions) }}
         {{ renderActiveFilterChips(activeFilterChipsByTab.completed, 'completed') }}
         {{ renderConsignmentsTable(completed, 'Completed') }}
       </div>

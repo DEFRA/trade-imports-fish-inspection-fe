@@ -1,6 +1,6 @@
 // Seed values use document references, species labels, product codes and origin examples
 // from the supplied "FES Data Dictionary 01-06 v1.xlsx" workbook.
-import detailedFelixstoweConsignmentSeeds from './inspection-dashboard-consignment-seeds-felixstowe-detailed.js'
+import detailedFelixstoweConsignmentSeeds from './detailedFelixstoweConsignmentSeeds.js'
 import {
   ATLANTIC_SEAFOODS,
   ATLANTIC_TUNA_IMPORTS,

@@ -54,5 +54,5 @@ Because the frontend container runs in production mode, it serves prebuilt asset
 
 - `npm run lint` runs `lint:js` (ESLint) and `lint:scss` (Stylelint).
 - `npm run format` and `npm run format:check` run Prettier on `src` and common config files.
-- `npm run security-audit` runs `npm audit --audit-level=critical`.
+- `npm run security-audit` runs `scripts/security-audit.js`, which fails on critical advisories from `npm audit --json`, and also fails if the audit report contains an error. Advisories listed in `ALLOWED_ADVISORIES` in that script are ignored. Currently it ignores the `cross-spawn` advisory GHSA-ghv9-86vm-4v8m until the package is updated, so remove that entry after the update.
 - `npm run git:pre-commit-hook` runs audit, format check, lint, and tests together.

@@ -105,7 +105,7 @@ const buildSummaryCard = (consignments, filters, basePath, group) => {
       : '',
     active,
     tabVariants:
-      group.key === MISMATCHES_FLAGGED_FILTER
+      active || group.key === MISMATCHES_FLAGGED_FILTER
         ? buildTabVariants(consignments, group, hrefForTab)
         : [],
     href: hrefForTab(tab)
@@ -123,7 +123,12 @@ const getActiveFilterChips = (filters, basePath, tab) => {
   const addChip = (key, label, resetValue = '') => {
     chips.push({
       label,
-      href: buildDashboardHref(basePath, tab, { ...query, [key]: resetValue })
+      href: buildDashboardHref(
+        basePath,
+        tab,
+        { ...query, [key]: resetValue },
+        `${tab}-results`
+      )
     })
   }
 

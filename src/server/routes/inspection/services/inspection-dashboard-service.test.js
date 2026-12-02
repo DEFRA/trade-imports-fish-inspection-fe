@@ -85,12 +85,43 @@ describe('inspection dashboard view model', () => {
     const searchChip = dashboard.activeFilterChipsByTab.active[0]
     expect(searchChip.href).toContain('/trade/inspections?')
     expect(searchChip.href).toContain('tab=active')
-    expect(searchChip.href).toContain('#active')
+    expect(searchChip.href).toContain('#active-results')
     const searchChipUrl = new URL(searchChip.href, 'http://example.test')
     expect(searchChipUrl.searchParams.has('search')).toBe(false)
     expect(searchChipUrl.searchParams.get('filter-status')).toBe(
       'REQUIRES_DOCUMENT_CHECK'
     )
+  })
+
+  test('clears status from the completed queue while retaining its other filters', () => {
+    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+      today,
+      query: {
+        tab: 'active',
+        'filter-status': 'IN_PROGRESS',
+        'filter-origin': 'Ghana'
+      }
+    })
+
+    expect(dashboard.activeTab).toBe('active')
+    expect(dashboard.active.rows.length).toBeGreaterThan(0)
+    expect(
+      dashboard.active.rows.every(
+        ({ statusLabel, originCountry }) =>
+          statusLabel === 'In progress' && originCountry === 'Ghana'
+      )
+    ).toBe(true)
+    expect(dashboard.completedDashboardFilters).toMatchObject({
+      status: '__all__',
+      origin: 'Ghana'
+    })
+    expect(dashboard.completed.rows.length).toBeGreaterThan(0)
+    expect(
+      dashboard.completed.rows.every(
+        ({ statusLabel, originCountry }) =>
+          statusLabel === 'Completed' && originCountry === 'Ghana'
+      )
+    ).toBe(true)
   })
 
   test.each([
@@ -110,6 +141,39 @@ describe('inspection dashboard view model', () => {
         currentGroup === previousGroup ? undefined : currentGroup
       )
       previousGroup = currentGroup
+    }
+  })
+
+  test('orders arrivals on the same day by time of day', () => {
+    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+      today,
+      query: { tab: 'active' }
+    })
+    const toMinutes = (display) => {
+      const match = /^(\d+):(\d+)(am|pm)$/.exec(display)
+      if (!match) {
+        return Number.POSITIVE_INFINITY
+      }
+      const [, hours, minutes, meridiem] = match
+      return (
+        (Number(hours) % 12) * 60 +
+        Number(minutes) +
+        (meridiem === 'pm' ? 720 : 0)
+      )
+    }
+    const sameDayPairs = dashboard.active.rows
+      .slice(1)
+      .map((row, index) => [dashboard.active.rows[index], row])
+      .filter(
+        ([previous, row]) =>
+          previous.estimatedArrivalIsoDate === row.estimatedArrivalIsoDate
+      )
+
+    expect(sameDayPairs.length).toBeGreaterThan(0)
+    for (const [previous, row] of sameDayPairs) {
+      expect(
+        toMinutes(previous.estimatedArrivalTimeDisplay)
+      ).toBeLessThanOrEqual(toMinutes(row.estimatedArrivalTimeDisplay))
     }
   })
 
@@ -152,6 +216,25 @@ describe('inspection dashboard view model', () => {
         'quick-filter'
       )
     ).toBe(false)
+  })
+
+  test('provides tab-specific remove links for active summary filters', () => {
+    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+      today,
+      basePath: '/trade',
+      query: {
+        tab: 'active',
+        'quick-filter': 'awaiting-inspection'
+      }
+    })
+    const filterCard = dashboard.summaryCards.find(
+      ({ key }) => key === 'awaiting-inspection'
+    )
+
+    expect(filterCard.tabVariants.map(({ href }) => href)).toEqual([
+      '/trade/inspections?tab=active#active',
+      '/trade/inspections?tab=completed#completed'
+    ])
   })
 
   test.each([
@@ -400,9 +483,6 @@ describe('inspection dashboard view model', () => {
     )
     expect(nextPage.active.pagination.nextHref).toContain(
       'filter-arrival-from=2026-01-01'
-    )
-    expect(nextPage.active.pagination.showLessHref).toContain(
-      'page=1#active-first-batch'
     )
     expect(nextPage.active.pagination.nextHref).toContain('sort-by=reference')
     expect(nextPage.active.pagination.nextHref).toContain('sort-order=desc')
