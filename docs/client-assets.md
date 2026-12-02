@@ -1,5 +1,7 @@
 # Client assets
 
+The browser code and styles are built with Vite into `.public/`. The build is configured in [vite.config.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/vite.config.js).
+
 ## Build
 
 - `npm run build:frontend` runs `vite build`.
@@ -24,8 +26,6 @@ Vite settings:
 ## JavaScript
 
 [application.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/client/javascripts/application.js) initialises the cookie banner and the GOV.UK Frontend components `Button`, `Checkboxes`, `ErrorSummary`, `Radios`, `SkipLink`, and `Tabs`.
-
-**Note:** the import list in `application.js` currently contains duplicated `SkipLink` and `Tabs` lines without a separating comma, so the file as it stands is not valid JavaScript and would need correcting before the build can succeed.
 
 For each `.inspection-action-options` radio group in the action form, it shows the first three radio items (`VISIBLE_ACTION_OPTION_COUNT`) and moves the rest into a hidden container behind a "Show more options" button, with a "Show less" button inside. The container starts expanded when one of the extra options is checked. "Show more options" focuses the first extra option. "Show less" unchecks any selected extra option (dispatching a `change` event), collapses the container and refocuses "Show more options".
 
