@@ -1,5 +1,6 @@
 import { createServer } from '#/server/server.js'
 import { consignmentController, homeController } from './controller.js'
+import { buildInspectionConsignmentViewModel } from '../inspection/services/inspection-consignment-service.js'
 import * as cheerio from 'cheerio'
 
 // CDP Testing runs a production build without a service-specific auth override.
@@ -585,6 +586,15 @@ describe('#homeController', () => {
     expect($('.moj-timeline')).toHaveLength(0)
   })
 
+  test('returns not found for a history page without a matching consignment', async () => {
+    const response = await getDashboardAs(
+      'felixstowe-test',
+      '/inspection/GB-IUU-2026-21001/history'
+    )
+
+    expect(response.statusCode).toBe(404)
+  })
+
   test('links catch certificate references to a placeholder view', async () => {
     const overviewResponse = await getDashboardAs(
       'felixstowe-test',
@@ -616,6 +626,34 @@ describe('#homeController', () => {
     expect($('h1').text()).toBe(certificateReference)
     expect($('.govuk-caption-l').text()).toBe('Catch certificate')
     expect($('.govuk-summary-list')).toHaveLength(0)
+  })
+
+  test('uses the same evidence view for processing statement references', async () => {
+    const consignment = buildInspectionConsignmentViewModel(
+      'FELIXSTOWE',
+      'GB-IUU-2026-11003'
+    )
+    const evidenceReference = consignment.evidenceRows.find(
+      ({ type }) => type === 'Processing statements'
+    ).references[0]
+    const response = await getDashboardAs(
+      'felixstowe-test',
+      `/inspection/${consignment.reference}/evidence/${evidenceReference}`
+    )
+    const $ = cheerio.load(response.payload)
+
+    expect(response.statusCode).toBe(200)
+    expect($('h1').text()).toBe(evidenceReference)
+    expect($('.govuk-caption-l').text()).toBe('Processing statement')
+  })
+
+  test('returns not found for an evidence reference outside the consignment', async () => {
+    const response = await getDashboardAs(
+      'felixstowe-test',
+      '/inspection/GB-IUU-2026-11002/evidence/CC-ES-21002-01'
+    )
+
+    expect(response.statusCode).toBe(404)
   })
 
   test('keeps the inspection action form CSRF-ready but unavailable to submit', async () => {
