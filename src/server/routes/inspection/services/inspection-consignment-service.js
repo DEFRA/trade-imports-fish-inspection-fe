@@ -38,11 +38,15 @@ const getDocumentReferences = (consignment, prefix, count) => {
   const countryCode = COUNTRY_CODES[country] || 'XX'
   const consignmentNumber = consignment.reference.split('-').at(-1)
 
-  return Array.from(
-    { length: count },
-    (_, index) =>
-      `${prefix}-${countryCode}-${consignmentNumber}-${String(index + 1).padStart(2, '0')}`
-  )
+  return Array.from({ length: count }, (_, index) => {
+    const id = `${prefix}-${countryCode}-${consignmentNumber}-${String(index + 1).padStart(2, '0')}`
+    return {
+      id,
+      ...(prefix === 'CC' && {
+        href: `/inspection/${encodeURIComponent(consignment.reference)}/evidence/catch-certificate/${encodeURIComponent(id)}`
+      })
+    }
+  })
 }
 
 const buildEvidenceRows = (consignment) =>
@@ -61,7 +65,8 @@ const buildEvidenceRows = (consignment) =>
       count,
       status: count > 0 ? 'Provided' : 'Not provided',
       statusClass: count > 0 ? 'govuk-tag--green' : 'govuk-tag--grey',
-      details: count > 0 ? references.join(', ') : 'None supplied',
+      details:
+        count > 0 ? references.map(({ id }) => id).join(', ') : 'None supplied',
       references
     }
   })

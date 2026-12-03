@@ -106,7 +106,7 @@
 
     <section class="govuk-!-margin-bottom-8" aria-labelledby="evidence-heading">
       <h2 class="govuk-heading-m" id="evidence-heading">Evidence</h2>
-      {{ renderEvidenceSummaryList(consignment.evidenceRows, consignment.reference, basePath) }}
+      {{ renderEvidenceSummaryList(consignment.evidenceRows) }}
     </section>
 
     {{ renderInspectionActionForm('', consignment.reference, crumb, {}, {}) }}

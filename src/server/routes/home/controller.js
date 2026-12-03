@@ -109,7 +109,7 @@ export const consignmentController = {
   })
 }
 
-export const consignmentHistoryController = {
+export const notificationHistoryController = {
   handler: requirePhaUser((request, h, user) => {
     const consignment = buildInspectionConsignmentViewModel(
       user.portId,
@@ -119,7 +119,7 @@ export const consignmentHistoryController = {
       throw Boom.notFound()
     }
 
-    return h.view('inspection/history', {
+    return h.view('inspection/notification-history', {
       pageTitle: 'Notification history',
       basePath: '',
       user,
@@ -134,8 +134,10 @@ export const evidenceController = {
       user.portId,
       request.params.reference
     )
-    const evidence = consignment?.evidenceRows.find(({ references }) =>
-      references.includes(request.params.evidenceReference)
+    const evidence = consignment?.evidenceRows.find(
+      ({ type, references }) =>
+        type === 'Catch certificates' &&
+        references.some(({ id }) => id === request.params.id)
     )
 
     if (!evidence) {
@@ -143,12 +145,12 @@ export const evidenceController = {
     }
 
     return h.view('inspection/evidence', {
-      pageTitle: request.params.evidenceReference,
+      pageTitle: request.params.id,
       basePath: '',
       user,
       consignment,
       evidenceType: evidenceTypeLabels[evidence.type],
-      evidenceReference: request.params.evidenceReference
+      evidenceReference: request.params.id
     })
   })
 }

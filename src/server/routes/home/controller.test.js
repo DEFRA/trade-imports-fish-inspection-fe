@@ -1,6 +1,5 @@
 import { createServer } from '#/server/server.js'
 import { consignmentController, homeController } from './controller.js'
-import { buildInspectionConsignmentViewModel } from '../inspection/services/inspection-consignment-service.js'
 import * as cheerio from 'cheerio'
 
 // CDP Testing runs a production build without a service-specific auth override.
@@ -613,7 +612,7 @@ describe('#homeController', () => {
     const certificateReference = certificateLink.text()
 
     expect(certificateLink.attr('href')).toBe(
-      `/inspection/GB-IUU-2026-11002/evidence/${certificateReference}`
+      `/inspection/GB-IUU-2026-11002/evidence/catch-certificate/${certificateReference}`
     )
 
     const response = await getDashboardAs(
@@ -628,29 +627,10 @@ describe('#homeController', () => {
     expect($('.govuk-summary-list')).toHaveLength(0)
   })
 
-  test('uses the same evidence view for processing statement references', async () => {
-    const consignment = buildInspectionConsignmentViewModel(
-      'FELIXSTOWE',
-      'GB-IUU-2026-11003'
-    )
-    const evidenceReference = consignment.evidenceRows.find(
-      ({ type }) => type === 'Processing statements'
-    ).references[0]
-    const response = await getDashboardAs(
-      'felixstowe-test',
-      `/inspection/${consignment.reference}/evidence/${evidenceReference}`
-    )
-    const $ = cheerio.load(response.payload)
-
-    expect(response.statusCode).toBe(200)
-    expect($('h1').text()).toBe(evidenceReference)
-    expect($('.govuk-caption-l').text()).toBe('Processing statement')
-  })
-
   test('returns not found for an evidence reference outside the consignment', async () => {
     const response = await getDashboardAs(
       'felixstowe-test',
-      '/inspection/GB-IUU-2026-11002/evidence/CC-ES-21002-01'
+      '/inspection/GB-IUU-2026-11002/evidence/catch-certificate/CC-ES-21002-01'
     )
 
     expect(response.statusCode).toBe(404)

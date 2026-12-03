@@ -1,12 +1,16 @@
-{% macro renderEvidenceSummaryList(rows, consignmentReference, basePath) %}
+{% macro renderEvidenceSummaryList(rows) %}
   <dl class="govuk-summary-list">
     {% for row in rows %}
       <div class="govuk-summary-list__row">
         <dt class="govuk-summary-list__key">{{ row.type }} ({{ row.count }})</dt>
         <dd class="govuk-summary-list__value">
-          {% if row.type == 'Catch certificates' and row.references.length %}
+          {% if row.references.length %}
             {% for reference in row.references %}
-              <a class="govuk-link" href="{{ basePath }}/inspection/{{ consignmentReference }}/evidence/{{ reference }}">{{ reference }}</a>{% if not loop.last %}, {% endif %}
+              {% if reference.href %}
+                <a class="govuk-link" href="{{ reference.href }}">{{ reference.id }}</a>
+              {% else %}
+                {{ reference.id }}
+              {% endif %}{% if not loop.last %}, {% endif %}
             {% endfor %}
           {% else %}
             {{ row.details }}
