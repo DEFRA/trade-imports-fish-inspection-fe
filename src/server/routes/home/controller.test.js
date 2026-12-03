@@ -572,6 +572,52 @@ describe('#homeController', () => {
     ).toHaveLength(0)
   })
 
+  test('opens the notification history placeholder with only its heading and reference', async () => {
+    const response = await getDashboardAs(
+      'felixstowe-test',
+      '/inspection/GB-IUU-2026-11002/history'
+    )
+    const $ = cheerio.load(response.payload)
+
+    expect(response.statusCode).toBe(200)
+    expect($('h1').text()).toBe('Notification history')
+    expect($('.govuk-caption-l').text()).toBe('GB-IUU-2026-11002')
+    expect($('.moj-timeline')).toHaveLength(0)
+  })
+
+  test('links catch certificate references to a placeholder view', async () => {
+    const overviewResponse = await getDashboardAs(
+      'felixstowe-test',
+      '/inspection/GB-IUU-2026-11002'
+    )
+    const $overview = cheerio.load(overviewResponse.payload)
+    const certificateLink = $overview('.govuk-summary-list__row')
+      .filter((_, row) =>
+        $overview(row)
+          .find('.govuk-summary-list__key')
+          .text()
+          .includes('Catch certificates')
+      )
+      .find('a')
+      .first()
+    const certificateReference = certificateLink.text()
+
+    expect(certificateLink.attr('href')).toBe(
+      `/inspection/GB-IUU-2026-11002/evidence/${certificateReference}`
+    )
+
+    const response = await getDashboardAs(
+      'felixstowe-test',
+      certificateLink.attr('href')
+    )
+    const $ = cheerio.load(response.payload)
+
+    expect(response.statusCode).toBe(200)
+    expect($('h1').text()).toBe(certificateReference)
+    expect($('.govuk-caption-l').text()).toBe('Catch certificate')
+    expect($('.govuk-summary-list')).toHaveLength(0)
+  })
+
   test('keeps the inspection action form CSRF-ready but unavailable to submit', async () => {
     const response = await getDashboardAs(
       'felixstowe-test',

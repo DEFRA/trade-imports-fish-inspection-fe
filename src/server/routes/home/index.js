@@ -1,6 +1,8 @@
 import {
   homeController,
   consignmentController,
+  consignmentHistoryController,
+  evidenceController,
   accountController,
   signOutController,
   mockAuthController,
@@ -48,6 +50,16 @@ export const home = {
           method: 'GET',
           path: '/inspection/{reference}',
           ...consignmentController
+        },
+        {
+          method: 'GET',
+          path: '/inspection/{reference}/history',
+          ...consignmentHistoryController
+        },
+        {
+          method: 'GET',
+          path: '/inspection/{reference}/evidence/{evidenceReference}',
+          ...evidenceController
         },
         {
           method: 'GET',
