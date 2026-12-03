@@ -658,6 +658,15 @@ describe('application browser initialization', () => {
     expect(enter.preventDefault).toHaveBeenCalledOnce()
     expect(input.value).toBe('Frinsa Seafood')
     expect(input.form.requestSubmit).toHaveBeenCalledTimes(3)
+
+    input.value = 'sea'
+    listeners.get('input')()
+    expect(listbox.hidden).toBe(false)
+    const tab = pressKey('Tab')
+    expect(tab.preventDefault).not.toHaveBeenCalled()
+    expect(listbox.hidden).toBe(true)
+    expect(attributes.get('aria-expanded')).toBe('false')
+    expect(input.form.requestSubmit).toHaveBeenCalledTimes(3)
   })
 
   test('focuses the error summary when date validation fails', async () => {
