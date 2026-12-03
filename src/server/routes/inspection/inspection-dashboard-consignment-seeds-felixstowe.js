@@ -9,6 +9,8 @@ export const ATLANTIC_SEAFOODS = 'Atlantic Seafoods Ltd'
 export const NEW_ENGLAND_SEAFOOD_INTERNATIONAL =
   'New England Seafood International'
 
+const DETAILED_FELIXSTOWE_SEED_COUNT = 5
+
 const felixstoweConsignmentSeeds = [
   {
     id: 'consignment-11001',
@@ -470,6 +472,6 @@ const felixstoweConsignmentSeeds = [
 ]
 
 export const standardFelixstoweConsignmentSeeds =
-  felixstoweConsignmentSeeds.slice(5)
+  felixstoweConsignmentSeeds.slice(DETAILED_FELIXSTOWE_SEED_COUNT)
 
 export default felixstoweConsignmentSeeds
