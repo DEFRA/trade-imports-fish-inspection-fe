@@ -1,5 +1,8 @@
 import Boom from '@hapi/boom'
-import { buildInspectionDashboardViewModel } from '../inspection/services/inspection-dashboard-service.js'
+import {
+  ALL_FILTER_VALUE,
+  buildInspectionDashboardViewModel
+} from '../inspection/services/inspection-dashboard-service.js'
 import { buildInspectionConsignmentViewModel } from '../inspection/services/inspection-consignment-service.js'
 import { findMockUser, mockUsers } from '../inspection/mock-users.js'
 import { config } from '#/config/config.js'
@@ -44,13 +47,38 @@ function requirePhaUser(handler) {
 
 export const homeController = {
   handler: requirePhaUser((request, h, user) => {
+    const query = request.query['clear-filters']
+      ? { tab: request.query.tab }
+      : request.query
+    const dashboard = buildInspectionDashboardViewModel(user.portId, {
+      query
+    })
+
+    if (
+      query.tab === 'completed' &&
+      dashboard.dashboardFilters.status !== ALL_FILTER_VALUE
+    ) {
+      const redirectQuery = new URLSearchParams()
+      for (const [key, value] of Object.entries(query)) {
+        if (key === 'tab') {
+          continue
+        }
+        for (const item of Array.isArray(value) ? value : [value]) {
+          redirectQuery.append(key, item)
+        }
+      }
+      redirectQuery.set('tab', 'active')
+
+      return h.redirect(
+        `/inspections?${redirectQuery.toString()}#active-results`
+      )
+    }
+
     return h.view('inspection/dashboard/index', {
       pageTitle: 'Dashboard',
       basePath: '',
       user,
-      ...buildInspectionDashboardViewModel(user.portId, {
-        query: request.query
-      })
+      ...dashboard
     })
   })
 }

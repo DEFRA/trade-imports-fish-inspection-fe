@@ -139,6 +139,36 @@ describe('#mockConsignmentSummariesApi', () => {
     expect(api.listConsignmentSummaries('GRIMSBY')).toHaveLength(1)
   })
 
+  test('excludes draft notifications while including submitted and default-status notifications', async () => {
+    const submittedSeed = {
+      ...createSeed(),
+      id: 'consignment-submitted',
+      reference: 'GB-IUU-2026-submitted',
+      notificationStatus: 'SUBMITTED'
+    }
+    const draftSeed = {
+      ...createSeed(),
+      id: 'consignment-draft',
+      reference: 'GB-IUU-2026-draft',
+      notificationStatus: 'DRAFT'
+    }
+    const defaultStatusSeed = {
+      ...createSeed(),
+      id: 'consignment-default-status',
+      reference: 'GB-IUU-2026-default-status'
+    }
+    const api = await loadApiWithSeeds([
+      submittedSeed,
+      draftSeed,
+      defaultStatusSeed
+    ])
+
+    expect(api.listConsignmentSummaries(PORT_ID).map(({ id }) => id)).toEqual([
+      'consignment-submitted',
+      'consignment-default-status'
+    ])
+  })
+
   test.each([
     [null, 'Each consignment seed must be an object'],
     ['not-an-object', 'Each consignment seed must be an object']

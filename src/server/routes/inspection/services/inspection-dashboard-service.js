@@ -130,9 +130,39 @@ const filterConsignments = (consignments, filters) =>
     consignmentMatchesFilters(consignment, filters)
   )
 
+const ARRIVAL_TIME_PATTERN = /^(\d{1,2}):(\d{2})\s*([ap]m)$/i
+
+const toArrivalMinutes = (arrivalTime) => {
+  const match = ARRIVAL_TIME_PATTERN.exec(String(arrivalTime ?? '').trim())
+  if (!match) {
+    return Number.POSITIVE_INFINITY
+  }
+
+  const HOURS_PER_HALF_DAY = 12
+  const [, hours, minutes, meridiem] = match
+  const hours24 =
+    (Number(hours) % HOURS_PER_HALF_DAY) +
+    (meridiem.toLowerCase() === 'pm' ? HOURS_PER_HALF_DAY : 0)
+  return hours24 * 60 + Number(minutes)
+}
+
+const compareArrivalTimes = (first, second) => {
+  const firstMinutes = toArrivalMinutes(first)
+  const secondMinutes = toArrivalMinutes(second)
+  if (firstMinutes === secondMinutes) {
+    return 0
+  }
+
+  return firstMinutes < secondMinutes ? -1 : 1
+}
+
 const compareBySortField = (first, second, sortBy) => {
   if (sortBy === DEFAULT_SORT_BY) {
-    return first.estimatedArrival.getTime() - second.estimatedArrival.getTime()
+    const dateResult =
+      first.estimatedArrival.getTime() - second.estimatedArrival.getTime()
+    return dateResult !== 0
+      ? dateResult
+      : compareArrivalTimes(first.arrivalTime, second.arrivalTime)
   }
 
   if (sortBy === 'importer') {
@@ -247,15 +277,6 @@ const buildTabViewModel = (
               { ...getFilterQuery(filters), page: String(currentPage + 1) },
               `${tabId}-next-batch`
             )
-          : '',
-      showLessHref:
-        currentPage > 1
-          ? buildDashboardHref(
-              basePath,
-              tabId,
-              { ...getFilterQuery(filters), page: '1' },
-              `${tabId}-first-batch`
-            )
           : ''
     }
   }
@@ -351,6 +372,10 @@ const buildInspectionDashboardViewModel = (
   )
   const { activeConsignments, completedConsignments } =
     splitConsignmentsByStatus(consignments)
+  const completedDashboardFilters = {
+    ...filters,
+    status: ALL_FILTER_VALUE
+  }
   const active = buildTabViewModel(
     activeConsignments,
     filters,
@@ -360,7 +385,7 @@ const buildInspectionDashboardViewModel = (
   )
   const completed = buildTabViewModel(
     completedConsignments,
-    filters,
+    completedDashboardFilters,
     requestedPage,
     basePath,
     COMPLETED_TAB
@@ -373,13 +398,30 @@ const buildInspectionDashboardViewModel = (
   return {
     activeTab: filters.tab,
     dashboardFilters: filters,
+    completedDashboardFilters,
+    dashboardTabLinks: {
+      [ACTIVE_TAB]: buildDashboardHref(
+        basePath,
+        ACTIVE_TAB,
+        getFilterQuery(filters)
+      ),
+      [COMPLETED_TAB]: buildDashboardHref(
+        basePath,
+        COMPLETED_TAB,
+        getFilterQuery(completedDashboardFilters)
+      )
+    },
     filterOptions: buildDashboardFilterOptions(consignments),
     active,
     completed,
     summaryCards: getSummaryCards(consignments, filters, basePath),
     activeFilterChipsByTab: {
       [ACTIVE_TAB]: getActiveFilterChips(filters, basePath, ACTIVE_TAB),
-      [COMPLETED_TAB]: getActiveFilterChips(filters, basePath, COMPLETED_TAB)
+      [COMPLETED_TAB]: getActiveFilterChips(
+        completedDashboardFilters,
+        basePath,
+        COMPLETED_TAB
+      )
     },
     activeCount: activeConsignments.length,
     completedCount: completedConsignments.length,

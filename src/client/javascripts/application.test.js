@@ -22,6 +22,7 @@ const createElement = (tagName) => {
   return {
     tagName,
     attributes,
+    dataset: {},
     children: [],
     hidden: false,
     className: '',
@@ -52,16 +53,20 @@ const initializeApplication = async (browserElements = {}) => {
     tabs = [],
     selectedTab = null,
     hash = '#active',
+    search = '',
+    href = `http://example.test/inspections${search}${hash}`,
+    locationAssign = vi.fn(),
     resultsCounts = {}
   } = browserElements
   const windowListeners = new Map()
+  const replaceState = vi.fn()
 
   vi.stubGlobal('window', {
     addEventListener: vi.fn((event, listener) =>
       windowListeners.set(event, listener)
     ),
-    location: { hash },
-    history: { replaceState: vi.fn(), state: null }
+    location: { hash, search, href, assign: locationAssign },
+    history: { replaceState, state: null }
   })
   vi.stubGlobal('document', {
     createElement: vi.fn(createElement),
@@ -89,7 +94,9 @@ const initializeApplication = async (browserElements = {}) => {
   return {
     cookies,
     govukFrontend,
-    windowListeners
+    windowListeners,
+    locationAssign,
+    replaceState
   }
 }
 
@@ -142,7 +149,11 @@ describe('application browser initialization', () => {
         '',
         `#${tab}`
       )
+      vi.useFakeTimers()
       windowListeners.get('pageshow')()
+      expect(count.focus).not.toHaveBeenCalled()
+      vi.runAllTimers()
+      vi.useRealTimers()
       expect(count.focus).toHaveBeenCalledOnce()
       expect(count.scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
     }
@@ -151,9 +162,11 @@ describe('application browser initialization', () => {
   test.each(['active', 'completed'])(
     'normalizes %s pagination fragments to their tab and focuses the batch',
     async (tab) => {
+      const link = { focus: vi.fn() }
       const row = {
         dataset: { resultsTab: tab },
         focus: vi.fn(),
+        querySelector: vi.fn(() => link),
         scrollIntoView: vi.fn()
       }
       const { windowListeners } = await initializeApplication({
@@ -166,9 +179,13 @@ describe('application browser initialization', () => {
         '',
         `#${tab}`
       )
+      vi.useFakeTimers()
       windowListeners.get('pageshow')()
-      expect(row.focus).toHaveBeenCalledWith({ preventScroll: true })
+      vi.runAllTimers()
+      vi.useRealTimers()
       expect(row.scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+      expect(link.focus).toHaveBeenCalledWith({ preventScroll: true })
+      expect(row.focus).not.toHaveBeenCalled()
     }
   )
 
@@ -337,10 +354,12 @@ describe('application browser initialization', () => {
       })
     }
     const activeTab = {
+      dataset: {},
       addEventListener: vi.fn(),
       getAttribute: vi.fn(() => '#active')
     }
     const completedTab = {
+      dataset: {},
       addEventListener: vi.fn((event, listener) => {
         completedTab.clickListener = listener
       }),
@@ -366,6 +385,50 @@ describe('application browser initialization', () => {
     expect(link.setAttribute).toHaveBeenLastCalledWith(
       'href',
       '/inspections?tab=active#active'
+    )
+  })
+
+  test('reloads to the completed tab without status when a status filter is active', async () => {
+    const activeTab = createElement('a')
+    activeTab.setAttribute('href', '#active')
+    const completedTab = createElement('a')
+    completedTab.setAttribute('href', '#completed')
+    completedTab.dataset.dashboardHref =
+      '/inspections?tab=completed&filter-origin=France#completed'
+    const { locationAssign } = await initializeApplication({
+      tabs: [activeTab, completedTab],
+      selectedTab: activeTab,
+      search: '?tab=active&filter-status=IN_PROGRESS&filter-origin=France'
+    })
+    const event = { preventDefault: vi.fn() }
+
+    completedTab.listeners.get('click')(event)
+
+    expect(event.preventDefault).toHaveBeenCalledOnce()
+    expect(locationAssign).toHaveBeenCalledWith(
+      '/inspections?tab=completed&filter-origin=France#completed'
+    )
+  })
+
+  test('navigates to the completed tab while retaining non-status filters', async () => {
+    const activeTab = createElement('a')
+    activeTab.setAttribute('href', '#active')
+    const completedTab = createElement('a')
+    completedTab.setAttribute('href', '#completed')
+    completedTab.dataset.dashboardHref =
+      '/inspections?tab=completed&filter-origin=Canada#completed'
+    const { locationAssign } = await initializeApplication({
+      tabs: [activeTab, completedTab],
+      selectedTab: activeTab,
+      search: '?tab=active&filter-origin=Canada'
+    })
+    const event = { preventDefault: vi.fn() }
+
+    completedTab.listeners.get('click')(event)
+
+    expect(event.preventDefault).toHaveBeenCalledOnce()
+    expect(locationAssign).toHaveBeenCalledWith(
+      '/inspections?tab=completed&filter-origin=Canada#completed'
     )
   })
 
@@ -411,5 +474,19 @@ describe('application browser initialization', () => {
       'href',
       '/inspections?tab=completed#completed'
     )
+  })
+
+  test('initializes the tab from a selected link with a full URL', async () => {
+    const selectedTab = createElement('a')
+    selectedTab.setAttribute(
+      'href',
+      '/inspections?tab=completed&filter-origin=Canada#completed'
+    )
+    const { replaceState } = await initializeApplication({
+      hash: '',
+      selectedTab
+    })
+
+    expect(replaceState).toHaveBeenCalledWith(null, '', '#completed')
   })
 })

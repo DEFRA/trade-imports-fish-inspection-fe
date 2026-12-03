@@ -1,17 +1,120 @@
 // Seed values use document references, species labels, product codes and origin examples
 // from the supplied "FES Data Dictionary 01-06 v1.xlsx" workbook.
-import detailedFelixstoweConsignmentSeeds from './inspection-dashboard-consignment-seeds-felixstowe-detailed.js'
-import {
-  ATLANTIC_SEAFOODS,
-  ATLANTIC_TUNA_IMPORTS,
-  HARBOUR_CATCH_IMPORTS,
-  NEW_ENGLAND_SEAFOOD_INTERNATIONAL,
-  NEW_ENGLAND_SEAFOOD_INTERNATIONAL_LTD,
-  OCEAN_HARVEST_IMPORTS
-} from './inspection-dashboard-consignment-seed-values.js'
+export const NEW_ENGLAND_SEAFOOD_INTERNATIONAL_LTD =
+  'New England Seafood International Ltd'
+export const ATLANTIC_TUNA_IMPORTS = 'Atlantic Tuna Imports Ltd'
+export const HARBOUR_CATCH_IMPORTS = 'Harbour Catch Imports'
+export const OCEAN_HARVEST_IMPORTS = 'Ocean Harvest Imports'
+export const ATLANTIC_SEAFOODS = 'Atlantic Seafoods Ltd'
+export const NEW_ENGLAND_SEAFOOD_INTERNATIONAL =
+  'New England Seafood International'
+
+const DETAILED_FELIXSTOWE_SEED_COUNT = 5
 
 const felixstoweConsignmentSeeds = [
-  ...detailedFelixstoweConsignmentSeeds,
+  {
+    id: 'consignment-11001',
+    reference: 'GB-IUU-2026-11002',
+    importer: NEW_ENGLAND_SEAFOOD_INTERNATIONAL_LTD,
+    originCountry: 'France',
+    arrivalOffsetDays: -1,
+    arrivalTime: '9:00am',
+    commodityCodes: ['030343'],
+    species: 'Skipjack tuna (Katsuwonus pelamis)',
+    declaredWeightKg: 118000,
+    catchCertificateCount: 1,
+    processingStatementCount: 0,
+    nmdCount: 0,
+    additionalDocumentCount: 0,
+    status: 'REQUIRES_DOCUMENT_CHECK',
+    riskFlags: [
+      'WEIGHT_MISMATCH',
+      'MISSING_EVIDENCE',
+      'IMPORTER_DECLARATION_MISSING'
+    ],
+    riskNotes:
+      'Weight Reconciliation (Fail). Catch Certificate contains both Skipjack and Yellowfin tuna, and certified weight exceeds the declaration by 34,000 kg.'
+  },
+  {
+    id: 'consignment-11002',
+    reference: 'GB-IUU-2026-11003',
+    importer: NEW_ENGLAND_SEAFOOD_INTERNATIONAL_LTD,
+    originCountry: 'Spain, France, Seychelles and Chile',
+    arrivalOffsetDays: 105,
+    arrivalTime: '',
+    port: 'Grimsby',
+    containerNumber: 'MSCU1000030',
+    vesselName: 'Multiple vessels',
+    commodityCodes: ['030343'],
+    species: 'Skipjack Tuna (Katsuwonus pelamis)',
+    declaredWeightKg: 360000,
+    catchCertificateCount: 4,
+    processingStatementCount: 3,
+    nmdCount: 2,
+    additionalDocumentCount: 2,
+    status: 'REQUIRES_DOCUMENT_CHECK',
+    riskFlags: ['WEIGHT_MISMATCH', 'MISSING_EVIDENCE'],
+    riskNotes: '1 catch certificate not accounted for',
+    warningText:
+      'Possible discrepancy detected: 4 catch certificates were supplied but only 3 are referenced on the attached processing statement. Catch certificate SYC/SFA/10/2026-SW0454 (64,000 kg) is not represented in the processing evidence.',
+    assessmentSummary:
+      'The commodity, species and product code information supplied within the notification is consistent with the supporting documentary evidence. However, one Catch Certificate supplied by the importer is not referenced within the Processing Statement. This means that 64,000 kg of certified catch cannot currently be linked to the processing activity described in the accompanying documentation. Additional information should be requested from the importer to determine whether an updated Processing Statement or further supporting evidence exists for Catch Certificate SYC/SFA/10/2026-SW0454.'
+  },
+  {
+    id: 'consignment-11003',
+    reference: 'GB-IUU-2026-11001',
+    importer: NEW_ENGLAND_SEAFOOD_INTERNATIONAL_LTD,
+    originCountry: 'France',
+    arrivalOffsetDays: 4,
+    arrivalTime: '',
+    port: 'Grimsby',
+    containerNumber: 'MSCU1000333',
+    vesselName: 'BERNICA',
+    commodityCodes: ['030343'],
+    species: 'Skipjack Tuna (Katsuwonus pelamis)',
+    declaredWeightKg: 175564,
+    catchCertificateCount: 1,
+    processingStatementCount: 0,
+    nmdCount: 0,
+    additionalDocumentCount: 0,
+    status: 'REQUIRES_DOCUMENT_CHECK',
+    riskFlags: [],
+    riskNotes: ''
+  },
+  {
+    id: 'consignment-11004',
+    reference: 'GB-IUU-2026-11004',
+    importer: ATLANTIC_TUNA_IMPORTS,
+    originCountry: 'Spain',
+    arrivalOffsetDays: 5,
+    arrivalTime: '8:30am',
+    commodityCodes: ['03048720'],
+    species: 'Bluefin tuna loins',
+    declaredWeightKg: 9700,
+    catchCertificateCount: 2,
+    processingStatementCount: 1,
+    nmdCount: 1,
+    additionalDocumentCount: 1,
+    status: 'REQUIRES_DOCUMENT_CHECK',
+    riskFlags: ['IMPORTER_DECLARATION_MISSING']
+  },
+  {
+    id: 'consignment-11005',
+    reference: 'GB-IUU-2026-11005',
+    importer: HARBOUR_CATCH_IMPORTS,
+    originCountry: 'Ecuador',
+    arrivalOffsetDays: 6,
+    arrivalTime: '4:20pm',
+    commodityCodes: ['16041416'],
+    species: 'Skipjack tuna (SKJ)',
+    declaredWeightKg: 4200,
+    catchCertificateCount: 2,
+    processingStatementCount: 2,
+    nmdCount: 0,
+    additionalDocumentCount: 3,
+    status: 'REFERRED_TO_MMO',
+    riskFlags: ['TRANSPORT_INFORMATION_MISSING', 'MISSING_EVIDENCE']
+  },
   {
     id: 'consignment-11006',
     reference: 'GB-IUU-2026-11006',
@@ -367,5 +470,8 @@ const felixstoweConsignmentSeeds = [
     riskFlags: []
   }
 ]
+
+export const standardFelixstoweConsignmentSeeds =
+  felixstoweConsignmentSeeds.slice(DETAILED_FELIXSTOWE_SEED_COUNT)
 
 export default felixstoweConsignmentSeeds

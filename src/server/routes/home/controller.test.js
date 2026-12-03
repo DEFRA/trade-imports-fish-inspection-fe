@@ -288,7 +288,7 @@ describe('#homeController', () => {
     expect($('nav a[href="/"]')).toHaveLength(0)
   })
 
-  test('sort controls have a separate form with the applied filters', async () => {
+  test('sort controls share the filter form and its apply button', async () => {
     const response = await getDashboardAs(
       'felixstowe-test',
       '/inspections?tab=active&search=GB-IUU-2026-11002&filter-status=SUBMITTED'
@@ -297,20 +297,23 @@ describe('#homeController', () => {
     const sortForm = $('[data-inspection-sort-form]').first()
 
     expect(response.statusCode).toBe(200)
+    expect($('[data-inspection-sort-form]')).toHaveLength(2)
     expect(sortForm.find('select[name="sort-by"]')).toHaveLength(1)
     expect(sortForm.find('select[name="sort-order"]')).toHaveLength(1)
-    expect(sortForm.find('button[type="submit"]').text()).toContain(
-      'Apply sort'
-    )
+    expect(sortForm.find('button[type="submit"]').text()).toContain('Apply')
+    expect(
+      sortForm
+        .find('button')
+        .filter((_, button) => $(button).text().includes('Apply'))
+    ).toHaveLength(1)
+    expect(sortForm.text()).toContain('Sort')
     expect(sortForm.find('input[name="search"]').attr('value')).toBe(
       'GB-IUU-2026-11002'
     )
-    expect(sortForm.find('input[name="filter-status"]').attr('value')).toBe(
-      'SUBMITTED'
-    )
+    expect(sortForm.find('select[name="filter-status"]')).toHaveLength(1)
   })
 
-  test('both filter panels search and clear on Active, but sort on their own tab', async () => {
+  test('each filter panel applies search, filters, and sorting on its own tab', async () => {
     const response = await getDashboardAs(
       'felixstowe-test',
       '/inspections?tab=completed&quick-filter=completed-today'
@@ -320,17 +323,100 @@ describe('#homeController', () => {
       const form = $(
         `#${tab} form[aria-label="Search and filter consignments"]`
       )
-      expect(form.attr('action')).toBe('/inspections#active-results')
-      expect(form.find('[name="tab"]').val()).toBe('active')
-      expect(form.find('[value="completed-today"]')).toHaveLength(0)
-      expect(form.find('option[value="COMPLETED"]')).toHaveLength(0)
-      expect(form.find('a:contains("Clear filters")').attr('href')).toBe(
-        '/inspections?tab=active#active'
+      expect(form.attr('action')).toBe(`/inspections#${tab}-results`)
+      expect(form.find('[name="tab"]').val()).toBe(tab)
+      expect(form.find('[value="completed-today"]')).toHaveLength(
+        tab === 'completed' ? 1 : 0
       )
-      const sort = $(`#${tab} [data-inspection-sort-form]`)
-      expect(sort.attr('action')).toBe(`/inspections#${tab}`)
-      expect(sort.find('[name="quick-filter"]').val()).toBe('completed-today')
+      expect(form.find('option[value="COMPLETED"]')).toHaveLength(0)
+      expect(
+        form.find('button[name="clear-filters"][value="true"]').text()
+      ).toContain('Clear all')
+      expect(form.find('[name="sort-by"]')).toHaveLength(1)
+      expect(form.find('[name="sort-order"]')).toHaveLength(1)
     }
+
+    const clearedResponse = await getDashboardAs(
+      'felixstowe-test',
+      '/inspections?tab=completed&clear-filters=true&search=GB-IUU-2026-11002&quick-filter=completed-today'
+    )
+    const cleared = cheerio.load(clearedResponse.payload)
+    const completedForm = cleared(
+      '#completed form[aria-label="Search and filter consignments"]'
+    )
+
+    expect(clearedResponse.statusCode).toBe(200)
+    expect(completedForm.find('[name="tab"]').val()).toBe('completed')
+    expect(completedForm.find('[name="search"]').val()).toBe('')
+    expect(completedForm.find('[name="quick-filter"]')).toHaveLength(0)
+  })
+
+  test('redirects a completed-tab status filter to active while retaining other filters', async () => {
+    const response = await getDashboardAs(
+      'felixstowe-test',
+      '/inspections?tab=completed&filter-status=REQUIRES_DOCUMENT_CHECK&filter-origin=France'
+    )
+
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe(
+      '/inspections?filter-status=REQUIRES_DOCUMENT_CHECK&filter-origin=France&tab=active#active-results'
+    )
+
+    const dashboard = await getDashboardAs(
+      'felixstowe-test',
+      response.headers.location
+    )
+    const $ = cheerio.load(dashboard.payload)
+    const activeForm = $(
+      '#active form[aria-label="Search and filter consignments"]'
+    )
+
+    expect(dashboard.statusCode).toBe(200)
+    expect(
+      $('.govuk-tabs__list-item--selected a').attr('data-dashboard-href')
+    ).toContain('tab=active')
+    expect(activeForm.find('[name="filter-status"]').val()).toBe(
+      'REQUIRES_DOCUMENT_CHECK'
+    )
+    expect(activeForm.find('[name="filter-origin"]').val()).toBe('France')
+    expect(
+      $('#active .inspection-dashboard__status')
+        .map((_, element) => $(element).text().trim())
+        .get()
+        .every((status) => status === 'Requires document check')
+    ).toBe(true)
+  })
+
+  test('removes status from the completed-tab link while retaining other filters', async () => {
+    const response = await getDashboardAs(
+      'felixstowe-test',
+      '/inspections?tab=active&filter-status=IN_PROGRESS&filter-origin=France&search=North'
+    )
+    const $ = cheerio.load(response.payload)
+    const completedHref = new URL(
+      $('.govuk-tabs__tab[data-dashboard-href*="tab=completed"]').attr(
+        'data-dashboard-href'
+      ),
+      'http://example.test'
+    )
+
+    expect(completedHref.searchParams.get('tab')).toBe('completed')
+    expect(completedHref.searchParams.has('filter-status')).toBe(false)
+    expect(completedHref.searchParams.get('filter-origin')).toBe('France')
+    expect(completedHref.searchParams.get('search')).toBe('North')
+
+    const completedDashboard = await getDashboardAs(
+      'felixstowe-test',
+      `${completedHref.pathname}${completedHref.search}`
+    )
+    const completed = cheerio.load(completedDashboard.payload)
+    const completedForm = completed(
+      '#completed form[aria-label="Search and filter consignments"]'
+    )
+
+    expect(completedForm.find('[name="filter-status"]').val()).toBe('__all__')
+    expect(completedForm.find('[name="filter-origin"]').val()).toBe('France')
+    expect(completedForm.find('[name="search"]').val()).toBe('North')
   })
 
   test('keeps each results count focusable and immediately before its results table', async () => {
@@ -423,12 +509,6 @@ describe('#homeController', () => {
     expect($secondPage('#active-results').text()).toMatch(
       /Showing\s+20\s+of\s+\d+\s+results/
     )
-    const showLessHref = $secondPage('#active a:contains("Show less")').attr(
-      'href'
-    )
-    expect(showLessHref).toContain('search=GB-IUU-2026-110')
-    expect(showLessHref).toContain('page=1#active-first-batch')
-    expect($firstPage('#active a:contains("Show less")')).toHaveLength(0)
   })
 
   test('opens a scoped consignment overview from its reference', async () => {
