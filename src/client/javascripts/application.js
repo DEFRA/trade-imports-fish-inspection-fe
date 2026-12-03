@@ -173,7 +173,7 @@ const updateSummaryCards = (tab) => {
 document.querySelectorAll('.govuk-tabs__tab').forEach((tabLink) => {
   tabLink.addEventListener('click', (event) => {
     const targetTab = tabLink.getAttribute('href').split('#').pop()
-    const dashboardHref = tabLink.getAttribute('data-dashboard-href')
+    const dashboardHref = tabLink.dataset.dashboardHref
     if (dashboardHref) {
       const currentUrl = new URL(window.location.href)
       const targetUrl = new URL(dashboardHref, currentUrl)

@@ -469,4 +469,7 @@ const felixstoweConsignmentSeeds = [
   }
 ]
 
+export const standardFelixstoweConsignmentSeeds =
+  felixstoweConsignmentSeeds.slice(5)
+
 export default felixstoweConsignmentSeeds

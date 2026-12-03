@@ -22,6 +22,7 @@ const createElement = (tagName) => {
   return {
     tagName,
     attributes,
+    dataset: {},
     children: [],
     hidden: false,
     className: '',
@@ -353,10 +354,12 @@ describe('application browser initialization', () => {
       })
     }
     const activeTab = {
+      dataset: {},
       addEventListener: vi.fn(),
       getAttribute: vi.fn(() => '#active')
     }
     const completedTab = {
+      dataset: {},
       addEventListener: vi.fn((event, listener) => {
         completedTab.clickListener = listener
       }),
@@ -390,10 +393,8 @@ describe('application browser initialization', () => {
     activeTab.setAttribute('href', '#active')
     const completedTab = createElement('a')
     completedTab.setAttribute('href', '#completed')
-    completedTab.setAttribute(
-      'data-dashboard-href',
+    completedTab.dataset.dashboardHref =
       '/inspections?tab=completed&filter-origin=France#completed'
-    )
     const { locationAssign } = await initializeApplication({
       tabs: [activeTab, completedTab],
       selectedTab: activeTab,
@@ -414,10 +415,8 @@ describe('application browser initialization', () => {
     activeTab.setAttribute('href', '#active')
     const completedTab = createElement('a')
     completedTab.setAttribute('href', '#completed')
-    completedTab.setAttribute(
-      'data-dashboard-href',
+    completedTab.dataset.dashboardHref =
       '/inspections?tab=completed&filter-origin=Canada#completed'
-    )
     const { locationAssign } = await initializeApplication({
       tabs: [activeTab, completedTab],
       selectedTab: activeTab,
