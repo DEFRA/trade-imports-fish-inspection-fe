@@ -18,7 +18,8 @@ The view model is the dashboard row from `mapConsignmentForView` plus:
 
 The [consignment.njk](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/consignment.njk) view uses the `consignment-overview` and `inspection-action-form` components described in [Views and templates](views-and-templates.md#components). Two parts are still in progress:
 
-- The "View previous changes" link (`/inspection/<reference>/history`) is shown, but no history route exists yet, so it returns 404.
+- The "View previous changes" link opens a placeholder at `/inspection/<reference>/history` (`notificationHistoryController`, view `inspection/notification-history`, `pageTitle` "Notification history") with the consignment reference caption and a "Notification history" heading. It uses the same guard and returns 404 for an unknown consignment. The history timeline is not implemented.
+- Catch certificate references in the evidence section link to the generic evidence placeholder at `/inspection/<reference>/evidence/catch-certificate/<id>` (`evidenceController`, view `inspection/evidence`). Catch certificate references carry this URL in the view model; other evidence references have no `href` and remain unlinked. The controller returns 404 unless the reference belongs to a catch certificate on that consignment. The placeholder shows only the "Catch certificate" caption and reference heading; evidence details are not implemented.
 - The action form includes the CSRF `crumb`, but its Submit button is disabled with the hint "Recording inspection actions is not available yet." because no `POST /inspection/<reference>/action` route exists.
 
 ## Modules
