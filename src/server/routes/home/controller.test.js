@@ -610,6 +610,24 @@ describe('#homeController', () => {
     expect($('.govuk-back-link').attr('href')).toBe(
       '/inspection/GB-IUU-2026-11002'
     )
+    expect($('body').text()).toContain('Certificate status')
+    expect($('body').text()).toContain('Processing status')
+    expect($('body').text()).toContain('Validation status')
+    expect($('body').text()).toContain('PENDRUC')
+    expect($('body').text()).toContain('Yellowfin tuna')
+    expect($('body').text()).toContain('Return to consignment overview')
+    const originalDocumentHref = $('a')
+      .filter((_, link) => $(link).text().includes('View original document'))
+      .attr('href')
+    expect(originalDocumentHref).toBe(`${evidenceHref}/original`)
+    const originalDocument = await getDashboardAs(
+      'felixstowe-test',
+      originalDocumentHref
+    )
+    expect(originalDocument.statusCode).toBe(200)
+    expect(originalDocument.headers['content-type']).toContain(
+      'application/pdf'
+    )
     evidenceLinks.each((_, link) => {
       expect($overview(link).attr('href')).toContain(
         '/evidence/catch-certificate/'
@@ -627,6 +645,80 @@ describe('#homeController', () => {
       '/inspection/GB-IUU-2026-11002/evidence/processing-statement/not-supplied'
     )
     expect(outOfScopeEvidence.statusCode).toBe(404)
+  })
+
+  test('shows certificate-specific evidence and originals for all supplied certificates', async () => {
+    const overview = await getDashboardAs(
+      'felixstowe-test',
+      '/inspection/GB-IUU-2026-11003'
+    )
+    const $overview = cheerio.load(overview.payload)
+    const evidenceLinks = $overview('#evidence-heading')
+      .parent()
+      .find('a.govuk-link')
+      .toArray()
+      .filter((link) =>
+        $overview(link).attr('href').includes('/evidence/catch-certificate/')
+      )
+
+    expect(evidenceLinks).toHaveLength(4)
+
+    const pages = await Promise.all(
+      evidenceLinks.map(async (link) => {
+        const href = $overview(link).attr('href')
+        const page = await getDashboardAs('felixstowe-test', href)
+        const $page = cheerio.load(page.payload)
+        const originalHref = $page('a')
+          .filter((_, item) =>
+            $page(item).text().includes('View original document')
+          )
+          .attr('href')
+        const original = await getDashboardAs('felixstowe-test', originalHref)
+
+        return {
+          statusCode: page.statusCode,
+          text: $page('body').text(),
+          originalStatusCode: original.statusCode,
+          previousHref: $page('.govuk-pagination__prev a').attr('href'),
+          nextHref: $page('.govuk-pagination__next a').attr('href'),
+          paginationText: $page('.govuk-pagination').text()
+        }
+      })
+    )
+
+    expect(pages.map((page) => page.statusCode)).toEqual([200, 200, 200, 200])
+    expect(pages.map((page) => page.originalStatusCode)).toEqual([
+      200, 200, 200, 200
+    ])
+    expect(
+      pages.map(({ previousHref, nextHref }) => [previousHref, nextHref])
+    ).toEqual([
+      [
+        undefined,
+        '/inspection/GB-IUU-2026-11003/evidence/catch-certificate/CC-ES-11003-02'
+      ],
+      [
+        '/inspection/GB-IUU-2026-11003/evidence/catch-certificate/CC-ES-11003-01',
+        '/inspection/GB-IUU-2026-11003/evidence/catch-certificate/CC-ES-11003-03'
+      ],
+      [
+        '/inspection/GB-IUU-2026-11003/evidence/catch-certificate/CC-ES-11003-02',
+        '/inspection/GB-IUU-2026-11003/evidence/catch-certificate/CC-ES-11003-04'
+      ],
+      [
+        '/inspection/GB-IUU-2026-11003/evidence/catch-certificate/CC-ES-11003-03',
+        undefined
+      ]
+    ])
+    expect(pages[1].paginationText).toContain('Previous')
+    expect(pages[1].paginationText).toContain('CC-ES-11003-01')
+    expect(pages[1].paginationText).toContain('Next')
+    expect(pages[1].paginationText).toContain('CC-ES-11003-03')
+    expect(pages[0].text).toContain('ELAI ALAI')
+    expect(pages[1].text).toContain('BERNICA')
+    expect(pages[2].text).toContain('Not referenced in processing statement')
+    expect(pages[2].text).toContain('OCEAN VOYAGER')
+    expect(pages[3].text).toContain('PACIFIC DAWN')
   })
 
   test('keeps the inspection action form CSRF-ready but unavailable to submit', async () => {

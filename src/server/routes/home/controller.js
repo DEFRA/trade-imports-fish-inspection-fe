@@ -1,4 +1,5 @@
 import Boom from '@hapi/boom'
+import path from 'node:path'
 import {
   ALL_FILTER_VALUE,
   buildInspectionDashboardViewModel
@@ -137,14 +138,64 @@ export const evidenceController = {
       throw Boom.notFound()
     }
 
+    const certificateIndex = evidence.references.findIndex(
+      (reference) => reference.id === request.params.id
+    )
+    const certificate = evidence.references[certificateIndex].certificate
+    const paginationLink = (reference, text) => ({
+      href: reference.href,
+      text,
+      labelText: `${evidence.evidenceType}: ${reference.id}`
+    })
+    const documentPagination = {
+      previous:
+        certificateIndex > 0
+          ? paginationLink(
+              evidence.references[certificateIndex - 1],
+              'Previous'
+            )
+          : null,
+      next:
+        certificateIndex < evidence.references.length - 1
+          ? paginationLink(evidence.references[certificateIndex + 1], 'Next')
+          : null
+    }
+
     return h.view('inspection/evidence', {
-      pageTitle: evidence.evidenceType,
+      pageTitle: `Catch certificate ${request.params.id}`,
       basePath: '',
       user,
       consignment,
       evidenceType: evidence.evidenceType,
-      evidenceId: request.params.id
+      certificate,
+      documentPagination
     })
+  })
+}
+
+export const originalEvidenceController = {
+  handler: requirePhaUser((request, h, user) => {
+    const consignment = buildInspectionConsignmentViewModel(
+      user.portId,
+      request.params.reference
+    )
+    const certificate = consignment?.evidenceRows
+      .find((row) => row.typeId === 'catch-certificate')
+      ?.references.find(
+        (reference) => reference.id === request.params.id
+      )?.certificate
+
+    if (!certificate?.sourceFile) {
+      throw Boom.notFound()
+    }
+
+    const filePath = path.resolve(
+      config.get('root'),
+      'src/server/routes/inspection/sample-documents',
+      certificate.sourceFile
+    )
+
+    return h.file(filePath, { confine: false, mode: 'inline' })
   })
 }
 

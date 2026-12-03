@@ -1,4 +1,11 @@
+import { existsSync } from 'node:fs'
+import path from 'node:path'
 import { buildInspectionConsignmentViewModel } from './inspection-consignment-service.js'
+import { mockConsignmentSummariesApi } from '../mock-api/consignment-summaries-api.js'
+
+const sampleDocumentsPath = path.resolve(
+  'src/server/routes/inspection/sample-documents'
+)
 
 describe('inspection consignment view model', () => {
   test('shows document references including the exporting country code', () => {
@@ -48,5 +55,29 @@ describe('inspection consignment view model', () => {
 
     expect(processingStatement.references.length).toBeGreaterThan(0)
     expect(processingStatement.references[0]).not.toHaveProperty('href')
+  })
+
+  test('provides an original PDF for every seeded catch certificate', () => {
+    const certificates = ['FELIXSTOWE', 'DOVER'].flatMap((portId) =>
+      mockConsignmentSummariesApi
+        .listConsignmentSummaries(portId)
+        .flatMap(({ reference }) => {
+          const consignment = buildInspectionConsignmentViewModel(
+            portId,
+            reference
+          )
+          return consignment.evidenceRows
+            .find((row) => row.typeId === 'catch-certificate')
+            .references.map(({ certificate }) => certificate)
+        })
+    )
+
+    expect(certificates.length).toBeGreaterThan(0)
+    for (const certificate of certificates) {
+      expect(certificate.sourceFile).toBe(`${certificate.reference}.pdf`)
+      expect(
+        existsSync(path.join(sampleDocumentsPath, certificate.sourceFile))
+      ).toBe(true)
+    }
   })
 })

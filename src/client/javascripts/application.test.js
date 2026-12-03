@@ -58,16 +58,27 @@ const initializeApplication = async (browserElements = {}) => {
     resultsCounts = {}
   } = browserElements
   const windowListeners = new Map()
+  const documentListeners = new Map()
   const replaceState = vi.fn()
+  const sessionStorage = {
+    getItem: vi.fn(() => null),
+    setItem: vi.fn(),
+    removeItem: vi.fn()
+  }
 
   vi.stubGlobal('window', {
     addEventListener: vi.fn((event, listener) =>
       windowListeners.set(event, listener)
     ),
     location: { hash, search, href, assign: locationAssign },
-    history: { replaceState, state: null }
+    history: { replaceState, state: null },
+    scrollY: 240
   })
+  vi.stubGlobal('sessionStorage', sessionStorage)
   vi.stubGlobal('document', {
+    addEventListener: vi.fn((event, listener) =>
+      documentListeners.set(event, listener)
+    ),
     createElement: vi.fn(createElement),
     getElementById: vi.fn((id) => goodsRows[id] ?? resultsCounts[id]),
     querySelector: vi.fn(() => selectedTab),
@@ -94,8 +105,10 @@ const initializeApplication = async (browserElements = {}) => {
     cookies,
     govukFrontend,
     windowListeners,
+    documentListeners,
     locationAssign,
-    replaceState
+    replaceState,
+    sessionStorage
   }
 }
 
@@ -194,10 +207,17 @@ describe('application browser initialization', () => {
     }
     await initializeApplication({ hash: '', selectedTab })
 
-    expect(window.history.replaceState).toHaveBeenCalledWith(
+    expect(window.history.replaceState).toHaveBeenNthCalledWith(
+      1,
       null,
       '',
       '#completed'
+    )
+    expect(window.history.replaceState).toHaveBeenNthCalledWith(
+      2,
+      null,
+      '',
+      'http://example.test/inspections'
     )
   })
 
@@ -394,16 +414,26 @@ describe('application browser initialization', () => {
       'data-dashboard-href',
       '/inspections?tab=completed&filter-origin=France#completed'
     )
-    const { locationAssign } = await initializeApplication({
-      tabs: [activeTab, completedTab],
-      selectedTab: activeTab,
-      search: '?tab=active&filter-status=IN_PROGRESS&filter-origin=France'
-    })
-    const event = { preventDefault: vi.fn() }
+    const { locationAssign, documentListeners, sessionStorage } =
+      await initializeApplication({
+        tabs: [activeTab, completedTab],
+        selectedTab: activeTab,
+        search: '?tab=active&filter-status=IN_PROGRESS&filter-origin=France'
+      })
+    const event = {
+      preventDefault: vi.fn(),
+      stopImmediatePropagation: vi.fn(),
+      target: { closest: () => completedTab }
+    }
 
-    completedTab.listeners.get('click')(event)
+    documentListeners.get('click')(event)
 
     expect(event.preventDefault).toHaveBeenCalledOnce()
+    expect(event.stopImmediatePropagation).toHaveBeenCalledOnce()
+    expect(sessionStorage.setItem).toHaveBeenCalledWith(
+      'inspection-dashboard-tab-scroll-y',
+      '240'
+    )
     expect(locationAssign).toHaveBeenCalledWith(
       '/inspections?tab=completed&filter-origin=France#completed'
     )
@@ -418,14 +448,18 @@ describe('application browser initialization', () => {
       'data-dashboard-href',
       '/inspections?tab=completed&filter-origin=Canada#completed'
     )
-    const { locationAssign } = await initializeApplication({
+    const { locationAssign, documentListeners } = await initializeApplication({
       tabs: [activeTab, completedTab],
       selectedTab: activeTab,
       search: '?tab=active&filter-origin=Canada'
     })
-    const event = { preventDefault: vi.fn() }
+    const event = {
+      preventDefault: vi.fn(),
+      stopImmediatePropagation: vi.fn(),
+      target: { closest: () => completedTab }
+    }
 
-    completedTab.listeners.get('click')(event)
+    documentListeners.get('click')(event)
 
     expect(event.preventDefault).toHaveBeenCalledOnce()
     expect(locationAssign).toHaveBeenCalledWith(

@@ -11,6 +11,7 @@ import cookies from './cookies.js'
 
 const ARIA_CONTROLS = 'aria-controls'
 const ARIA_EXPANDED = 'aria-expanded'
+const TAB_SCROLL_KEY = 'inspection-dashboard-tab-scroll-y'
 const VISIBLE_ACTION_OPTION_COUNT = 3
 
 cookies.init()
@@ -125,6 +126,17 @@ const hashTarget = document.getElementById(hashId)
 const resultsTab = hashTarget?.dataset.resultsTab
 const serverTab = getSelectedTab()
 
+const savedTabScrollY = sessionStorage.getItem(TAB_SCROLL_KEY)
+if (savedTabScrollY !== null) {
+  sessionStorage.removeItem(TAB_SCROLL_KEY)
+  // The browser scrolls to the tab fragment after load, so restore the position after that.
+  window.addEventListener(
+    'load',
+    () => setTimeout(() => window.scrollTo(0, Number(savedTabScrollY)), 0),
+    { once: true }
+  )
+}
+
 // GOV.UK Tabs selects a panel by its hash and falls back to the first tab otherwise.
 // Apply and pagination targets map to their tab; with no fragment, use the server-selected tab.
 const initialTab = resultsTab || (!hashId && serverTab)
@@ -132,6 +144,13 @@ if (initialTab) {
   window.history.replaceState(window.history.state, '', `#${initialTab}`)
 }
 createAll(Tabs)
+
+if (initialTab) {
+  // Remove the fragment once Tabs has read it, so loading or navigating back does not scroll to the panel.
+  const cleanUrl = new URL(window.location.href)
+  cleanUrl.hash = ''
+  window.history.replaceState(window.history.state, '', cleanUrl.href)
+}
 
 if (resultsTab) {
   window.addEventListener(
@@ -170,24 +189,36 @@ const updateSummaryCards = (tab) => {
     })
 }
 
-document.querySelectorAll('.govuk-tabs__tab').forEach((tabLink) => {
-  tabLink.addEventListener('click', (event) => {
-    const targetTab = tabLink.getAttribute('href').split('#').pop()
-    const dashboardHref = tabLink.getAttribute('data-dashboard-href')
-    if (dashboardHref) {
-      const currentUrl = new URL(window.location.href)
-      const targetUrl = new URL(dashboardHref, currentUrl)
-      if (
-        targetUrl.pathname !== currentUrl.pathname ||
-        targetUrl.search !== currentUrl.search
-      ) {
-        event.preventDefault()
-        window.location.assign(dashboardHref)
-        return
-      }
+document.addEventListener(
+  'click',
+  (event) => {
+    const tabLink = event.target.closest?.('.govuk-tabs__tab')
+    const dashboardHref = tabLink?.getAttribute('data-dashboard-href')
+    if (!dashboardHref) {
+      return
     }
 
-    updateSummaryCards(targetTab)
+    const currentUrl = new URL(window.location.href)
+    const targetUrl = new URL(dashboardHref, currentUrl)
+    if (
+      targetUrl.pathname === currentUrl.pathname &&
+      targetUrl.search === currentUrl.search
+    ) {
+      return
+    }
+
+    // Stop Tabs writing its own history entry before the page navigates to the tab.
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    sessionStorage.setItem(TAB_SCROLL_KEY, String(window.scrollY))
+    window.location.assign(dashboardHref)
+  },
+  true
+)
+
+document.querySelectorAll('.govuk-tabs__tab').forEach((tabLink) => {
+  tabLink.addEventListener('click', () => {
+    updateSummaryCards(tabLink.getAttribute('href').split('#').pop())
   })
 })
 
