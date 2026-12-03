@@ -222,12 +222,14 @@ const updateSearchSuggestions = (search) => {
   search.activeOptionIndex = -1
   search.clearButton.hidden = !search.input.value
 
-  let statusText = ''
+  let statusText
   if (matches.length > 0) {
     const suggestionLabel = matches.length === 1 ? 'suggestion' : 'suggestions'
     statusText = `${matches.length} ${suggestionLabel} available.`
   } else if (term) {
     statusText = 'No suggestions available.'
+  } else {
+    statusText = ''
   }
   search.status.textContent = statusText
 }
@@ -263,6 +265,8 @@ const handleSearchKeydown = (search, event) => {
       }
       break
     case 'Escape':
+    case 'Tab':
+      // Tab must keep its default behaviour so focus moves on normally.
       closeSearchSuggestions(search)
       break
     default:
