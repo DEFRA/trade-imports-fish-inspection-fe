@@ -1,7 +1,8 @@
 import Boom from '@hapi/boom'
 import {
   ALL_FILTER_VALUE,
-  buildInspectionDashboardViewModel
+  buildInspectionDashboardViewModel,
+  getClearFiltersQuery
 } from '../inspection/services/inspection-dashboard-service.js'
 import { buildInspectionConsignmentViewModel } from '../inspection/services/inspection-consignment-service.js'
 import { findMockUser, mockUsers } from '../inspection/mock-users.js'
@@ -55,7 +56,7 @@ function requirePhaUser(handler) {
 export const homeController = {
   handler: requirePhaUser((request, h, user) => {
     const query = request.query['clear-filters']
-      ? { tab: request.query.tab }
+      ? getClearFiltersQuery(request.query)
       : request.query
     const dashboard = buildInspectionDashboardViewModel(user.portId, {
       query

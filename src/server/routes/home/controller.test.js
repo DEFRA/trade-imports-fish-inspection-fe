@@ -332,13 +332,18 @@ describe('#homeController', () => {
       expect(
         form.find('button[name="clear-filters"][value="true"]').text()
       ).toContain('Clear all')
+      expect(
+        form
+          .find('button[name="clear-filters"][value="true"]')
+          .attr('formnovalidate')
+      ).toBeDefined()
       expect(form.find('[name="sort-by"]')).toHaveLength(1)
       expect(form.find('[name="sort-order"]')).toHaveLength(1)
     }
 
     const clearedResponse = await getDashboardAs(
       'felixstowe-test',
-      '/inspections?tab=completed&clear-filters=true&search=GB-IUU-2026-11002&quick-filter=completed-today'
+      '/inspections?tab=completed&clear-filters=true&search=GB-IUU-2026-11002&quick-filter=completed-today&source=notification-link'
     )
     const cleared = cheerio.load(clearedResponse.payload)
     const completedForm = cleared(
@@ -349,6 +354,9 @@ describe('#homeController', () => {
     expect(completedForm.find('[name="tab"]').val()).toBe('completed')
     expect(completedForm.find('[name="search"]').val()).toBe('')
     expect(completedForm.find('[name="quick-filter"]')).toHaveLength(0)
+    expect(completedForm.find('[name="source"]').val()).toBe(
+      'notification-link'
+    )
   })
 
   test('redirects a completed-tab status filter to active while retaining other filters', async () => {
@@ -711,6 +719,147 @@ describe('#homeController', () => {
     expect(response.statusCode).toBe(404)
     expect($('h1').text()).toContain('404')
     expect(response.payload).toContain('Page not found')
+  })
+
+  test('search, filters, and sorting share one form and retain applied state', async () => {
+    const response = await getDashboardAs(
+      'felixstowe-test',
+      '/inspections?tab=active&search=frinsa&filter-status=IN_PROGRESS'
+    )
+    const $ = cheerio.load(response.payload)
+    const form = $('#active form[aria-label="Search and filter consignments"]')
+
+    expect(response.statusCode).toBe(200)
+    expect(form.find('input[name="search"]').val()).toBe('frinsa')
+    expect(form.find('select[name="filter-status"]').val()).toBe('IN_PROGRESS')
+    expect(form.find('select[name="filter-importer"]')).toHaveLength(1)
+    expect(form.find('select[name="sort-by"]')).toHaveLength(1)
+    expect(form.find('button[type="submit"]').text()).toContain('Apply')
+  })
+
+  test('rejects invalid arrival dates and renders a focusable error summary', async () => {
+    const response = await getDashboardAs(
+      'felixstowe-test',
+      '/inspections?search=frinsa&filter-arrival-from=2026-02-31'
+    )
+    const $ = cheerio.load(response.payload)
+    const errorSummary = $('[data-inspection-error-summary]')
+    const form = $('#active form[aria-label="Search and filter consignments"]')
+
+    expect(response.statusCode).toBe(200)
+    expect(form.find('input[name="search"]').val()).toBe('frinsa')
+    expect(form.find('input[name="filter-arrival-from"]').val()).toBe(
+      '2026-02-31'
+    )
+    expect(errorSummary).toHaveLength(1)
+    expect(errorSummary.attr('tabindex')).toBe('-1')
+    expect(errorSummary.next().hasClass('govuk-caption-l')).toBe(true)
+    expect(errorSummary.text()).toContain(
+      'Arrival date from must be a real date'
+    )
+    expect(
+      $('input[type="date"][name="filter-arrival-from"]')
+        .first()
+        .attr('aria-invalid')
+    ).toBe('true')
+    expect(
+      $('input[type="date"][name="filter-arrival-from"]')
+        .first()
+        .closest('.govuk-form-group')
+        .hasClass('govuk-form-group--error')
+    ).toBe(true)
+  })
+
+  test('summarizes reversed arrival dates above the dashboard and links to the to-date field', async () => {
+    const response = await getDashboardAs(
+      'felixstowe-test',
+      '/inspections?search=GB-IUU-2026-11002&filter-status=REQUIRES_DOCUMENT_CHECK&filter-arrival-from=2026-11-24&filter-arrival-to=2026-11-23'
+    )
+    const $ = cheerio.load(response.payload)
+    const errorSummary = $('[data-inspection-error-summary]')
+    const errorLink = errorSummary.find('a')
+    const form = $('#active form[aria-label="Search and filter consignments"]')
+
+    expect(response.statusCode).toBe(200)
+    expect(form.find('input[name="search"]').val()).toBe('GB-IUU-2026-11002')
+    expect(form.find('select[name="filter-status"]').val()).toBe(
+      'REQUIRES_DOCUMENT_CHECK'
+    )
+    expect(form.find('input[name="filter-arrival-from"]').val()).toBe(
+      '2026-11-24'
+    )
+    expect(form.find('input[name="filter-arrival-to"]').val()).toBe(
+      '2026-11-23'
+    )
+    expect($('#active .inspection-dashboard__reference')).toHaveLength(0)
+    expect($('#active table')).toHaveLength(0)
+    expect($('#active').text()).not.toContain('Showing')
+    expect($('#active [data-search-option]').length).toBeGreaterThan(1)
+    expect($('#active').text()).not.toContain(
+      'No notifications match your search and filters.'
+    )
+    expect(
+      $('#active .inspection-dashboard__active-filters-heading').text()
+    ).toBe('Active filters and sorting')
+    expect($('#active').text()).not.toContain('Sorted by')
+    expect($('#active .inspection-dashboard__filter-chip')).toHaveLength(4)
+    expect(errorLink.attr('href')).toBe('#active-filter-arrival-to')
+    expect(errorLink.text()).toBe(
+      'Arrival date to must be the same as or after arrival date from'
+    )
+    expect(
+      $('input[type="date"][name="filter-arrival-to"]')
+        .first()
+        .attr('aria-invalid')
+    ).toBe('true')
+    expect(
+      $('input[type="date"][name="filter-arrival-to"]')
+        .first()
+        .attr('aria-describedby')
+    ).toBe('active-filter-arrival-to-error')
+    expect(
+      $('input[type="date"][name="filter-arrival-to"]')
+        .first()
+        .closest('.govuk-form-group')
+        .hasClass('govuk-form-group--error')
+    ).toBe(true)
+
+    const searchResponse = await getDashboardAs(
+      'felixstowe-test',
+      '/inspections?tab=active&search=GB-IUU-2026-11002&filter-status=REQUIRES_DOCUMENT_CHECK'
+    )
+    const searchPage = cheerio.load(searchResponse.payload)
+    expect(searchResponse.statusCode).toBe(200)
+    expect(searchPage('[data-inspection-error-summary]')).toHaveLength(0)
+    expect(searchPage('.inspection-dashboard__reference').text()).toContain(
+      'GB-IUU-2026-11002'
+    )
+    expect(
+      searchPage(
+        'form[aria-label="Search and filter consignments"] input[name="search"]'
+      ).val()
+    ).toBe('GB-IUU-2026-11002')
+  })
+
+  test('shows the active filters heading only when filters are applied', async () => {
+    const unfiltered = cheerio.load(
+      (await getDashboardAs('felixstowe-test', '/inspections')).payload
+    )
+    const filtered = cheerio.load(
+      (
+        await getDashboardAs(
+          'felixstowe-test',
+          '/inspections?filter-status=IN_PROGRESS'
+        )
+      ).payload
+    )
+
+    expect(
+      unfiltered('.inspection-dashboard__active-filters-heading')
+    ).toHaveLength(0)
+    expect(
+      filtered('#active .inspection-dashboard__active-filters-heading')
+    ).toHaveLength(1)
   })
 
   test('shows only submitted notifications and scoped counts for another PHA', async () => {

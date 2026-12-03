@@ -12,7 +12,8 @@
         <p class="govuk-body-s govuk-!-margin-bottom-1">{{ card.label }}</p>
         <p class="govuk-heading-l govuk-!-margin-bottom-1 inspection-dashboard__summary-value" data-summary-count>{{ card.count }}</p>
         <a class="govuk-link" href="{{ card.href }}" data-summary-link{% if card.active %} aria-current="true"{% endif %}>
-          {% if card.active %}Remove filter{% else %}Apply filter{% endif %}<span class="govuk-visually-hidden">: {{ card.label }}</span>
+          {% if card.active %}Remove filter{% else %}Apply filter{% endif %}
+          <span class="govuk-visually-hidden">: {{ card.label }}</span>
         </a>
       </section>
     {% endfor %}
@@ -21,7 +22,7 @@
 
 {% macro renderActiveFilterChips(chips, tabId) %}
   {% if chips.length %}
-    <div class="inspection-dashboard__active-filters" aria-labelledby="{{ tabId }}-active-filters-heading">
+    <div class="inspection-dashboard__active-filters" role="group" aria-labelledby="{{ tabId }}-active-filters-heading">
       <h2 class="govuk-heading-s inspection-dashboard__active-filters-heading" id="{{ tabId }}-active-filters-heading">Active filters and sorting</h2>
       <ul class="govuk-list inspection-dashboard__active-filter-list">
         {% for chip in chips %}
@@ -50,9 +51,12 @@
   {% endfor %}
 {% endmacro %}
 
-{% macro renderFilterPanel(tabId, filters, filterOptions, activeFilterChips) %}
+{% macro renderFilterPanel(tabId, filters, filterOptions, activeFilterChips, validationErrorsByField, suggestionOptions) %}
   <form method="get" action="{{ basePath }}/inspections#{{ tabId }}-results" class="govuk-!-margin-bottom-4" aria-label="Search and filter consignments" data-inspection-sort-form>
     <input type="hidden" name="tab" value="{{ tabId }}">
+    {% for parameter in filters.unrelatedQueryEntries %}
+      <input type="hidden" name="{{ parameter.name }}" value="{{ parameter.value }}">
+    {% endfor %}
     {% for quickFilter in filters.quickFilters %}
       {% if quickFilter != 'completed-today' or tabId == 'completed' %}
         <input type="hidden" name="quick-filter" value="{{ quickFilter }}">
@@ -68,7 +72,7 @@
         <div class="inspection-search" data-inspection-search>
           <div class="inspection-search__bar">
             <div class="inspection-search__input-wrapper">
-              <input class="govuk-input inspection-search__input" id="{{ tabId }}-search" name="search" type="search" autocomplete="off" value="{{ filters.search }}" aria-describedby="{{ tabId }}-search-hint">
+              <input class="govuk-input inspection-search__input" id="{{ tabId }}-search" name="search" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="{{ tabId }}-search-suggestions" value="{{ filters.search }}" aria-describedby="{{ tabId }}-search-hint">
               <button class="inspection-search__clear" type="button" aria-label="Clear search" hidden><span aria-hidden="true">&times;</span></button>
             </div>
             <button class="inspection-search__submit" type="submit" aria-label="Search">
@@ -77,16 +81,13 @@
           </div>
           <ul class="inspection-search__suggestions" id="{{ tabId }}-search-suggestions" role="listbox" aria-label="Search suggestions" hidden></ul>
           <div hidden data-search-options>
-              {% for reference in filterOptions.referenceOptions %}
-                <span>{{ reference }}</span>
-              {% endfor %}
-              {% for importer in filterOptions.importerNameOptions %}
-                <span>{{ importer }}</span>
+              {% for option in suggestionOptions %}
+                <span data-search-option>{{ option }}</span>
               {% endfor %}
           </div>
+          <div class="govuk-visually-hidden" data-search-status role="status" aria-live="polite"></div>
         </div>
         <div class="govuk-hint govuk-!-margin-top-2 govuk-!-margin-bottom-0" id="{{ tabId }}-search-hint">Search using all or part of a notification reference or importer name.</div>
-        <div class="govuk-visually-hidden" data-search-status-for="{{ tabId }}-search" role="status" aria-live="polite"></div>
       </fieldset>
       <hr class="govuk-section-break govuk-section-break--visible govuk-!-margin-top-5 govuk-!-margin-bottom-5">
       <fieldset class="govuk-fieldset">
@@ -94,6 +95,16 @@
           <h4 class="govuk-fieldset__heading">Filter</h4>
         </legend>
         <div class="inspection-dashboard__filter-grid">
+          <div class="govuk-form-group govuk-!-margin-bottom-3">
+            <label class="govuk-label" for="{{ tabId }}-filter-importer">
+              Importer
+            </label>
+            <select class="govuk-select" id="{{ tabId }}-filter-importer" name="filter-importer">
+              {% for option in filterOptions.importerOptions %}
+                <option value="{{ option.value }}" {% if option.value == filters.importer %}selected{% endif %}>{{ option.text }}</option>
+              {% endfor %}
+            </select>
+          </div>
           <div class="govuk-form-group govuk-!-margin-bottom-3">
             <label class="govuk-label" for="{{ tabId }}-filter-status">
               Status
@@ -124,17 +135,19 @@
               {% endfor %}
             </select>
           </div>
-          <div class="govuk-form-group govuk-!-margin-bottom-3">
+          <div class="govuk-form-group{% if validationErrorsByField['filter-arrival-from'] %} govuk-form-group--error{% endif %} govuk-!-margin-bottom-3">
             <label class="govuk-label" for="{{ tabId }}-filter-arrival-from">
               Arrival date from
             </label>
-            <input class="govuk-input" id="{{ tabId }}-filter-arrival-from" name="filter-arrival-from" type="date" value="{{ filters.arrivalFrom }}">
+            {% if validationErrorsByField['filter-arrival-from'] %}<p class="govuk-error-message" id="{{ tabId }}-filter-arrival-from-error"><span class="govuk-visually-hidden">Error:</span> {{ validationErrorsByField['filter-arrival-from'] }}</p>{% endif %}
+            <input class="govuk-input{% if validationErrorsByField['filter-arrival-from'] %} govuk-input--error{% endif %}" id="{{ tabId }}-filter-arrival-from" name="filter-arrival-from" type="date" value="{{ filters.arrivalFrom }}" {% if validationErrorsByField['filter-arrival-from'] %}aria-invalid="true" aria-describedby="{{ tabId }}-filter-arrival-from-error"{% endif %}>
           </div>
-          <div class="govuk-form-group govuk-!-margin-bottom-3">
+          <div class="govuk-form-group{% if validationErrorsByField['filter-arrival-to'] %} govuk-form-group--error{% endif %} govuk-!-margin-bottom-3">
             <label class="govuk-label" for="{{ tabId }}-filter-arrival-to">
               Arrival date to
             </label>
-            <input class="govuk-input" id="{{ tabId }}-filter-arrival-to" name="filter-arrival-to" type="date" value="{{ filters.arrivalTo }}">
+            {% if validationErrorsByField['filter-arrival-to'] %}<p class="govuk-error-message" id="{{ tabId }}-filter-arrival-to-error"><span class="govuk-visually-hidden">Error:</span> {{ validationErrorsByField['filter-arrival-to'] }}</p>{% endif %}
+            <input class="govuk-input{% if validationErrorsByField['filter-arrival-to'] %} govuk-input--error{% endif %}" id="{{ tabId }}-filter-arrival-to" name="filter-arrival-to" type="date" value="{{ filters.arrivalTo }}" {% if validationErrorsByField['filter-arrival-to'] %}aria-invalid="true" aria-describedby="{{ tabId }}-filter-arrival-to-error"{% endif %}>
           </div>
         </div>
       </fieldset>
@@ -165,25 +178,28 @@
       <hr class="govuk-section-break govuk-section-break--visible govuk-!-margin-top-5 govuk-!-margin-bottom-5">
       <div class="govuk-button-group govuk-!-margin-bottom-0">
         <button type="submit" class="govuk-button govuk-!-margin-bottom-0" data-module="govuk-button">Apply</button>
-        <button type="submit" name="clear-filters" value="true" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0">Clear all</button>
+        <button type="submit" name="clear-filters" value="true" formnovalidate class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0">Clear all</button>
       </div>
-    </div>
-  </form>
+    </form>
+  </div>
 
   {{ renderActiveFilterChips(activeFilterChips, tabId) }}
 {% endmacro %}
 
 {% macro renderConsignmentsTable(tabData, tabLabel) %}
-  <div role="status" aria-live="polite" aria-atomic="true">
-    <h2 class="govuk-body govuk-!-margin-bottom-4" id="{{ tabLabel | lower }}-results"
-      data-results-tab="{{ tabLabel | lower }}" tabindex="-1">
-      {% if tabData.filteredEnd < tabData.filteredTotalCount %}
-        Showing <strong>{{ tabData.filteredEnd }}</strong> of <strong>{{ tabData.filteredTotalCount }}</strong> results
-      {% else %}
-        Showing <strong>{{ tabData.filteredTotalCount }}</strong> {% if tabData.filteredTotalCount == 1 %}result{% else %}results{% endif %}
-      {% endif %}
-    </h2>
-  </div>
+  {% if not tabData.resultsSuppressed %}
+    <div role="status" aria-live="polite" aria-atomic="true">
+      <h2 class="govuk-body govuk-!-margin-bottom-4" id="{{ tabLabel | lower }}-results"
+        data-results-tab="{{ tabLabel | lower }}" tabindex="-1">
+        {% if tabData.filteredEnd < tabData.filteredTotalCount %}
+          Showing <strong>{{ tabData.filteredEnd }}</strong> of <strong>{{ tabData.filteredTotalCount }}</strong> results
+        {% else %}
+          Showing <strong>{{ tabData.filteredTotalCount }}</strong> {% if tabData.filteredTotalCount == 1 %}result{% else %}results{% endif %}
+        {% endif %}
+      </h2>
+    </div>
+  {% endif %}
+  {% if not tabData.resultsSuppressed %}
   <table class="govuk-table inspection-dashboard__stacked-table">
     <caption class="govuk-table__caption govuk-visually-hidden">{{ tabLabel }} consignments</caption>
     <thead class="govuk-table__head govuk-visually-hidden">
@@ -319,11 +335,24 @@
       <a class="govuk-button govuk-button--secondary" href="{{ tabData.pagination.nextHref }}">Show more</a>
     </div>
   {% endif %}
+  {% endif %}
 {% endmacro %}
 
 {% block content %}
 <div class="govuk-grid-row">
   <div class="govuk-grid-column-full">
+    {% if validationErrors.length %}
+      <div class="govuk-error-summary" data-module="govuk-error-summary" data-inspection-error-summary tabindex="-1" aria-labelledby="{{ activeTab }}-error-summary-title" role="alert">
+        <div class="govuk-error-summary__title" id="{{ activeTab }}-error-summary-title">There is a problem</div>
+        <div class="govuk-error-summary__body">
+          <ul class="govuk-list govuk-error-summary__list">
+            {% for error in validationErrors %}
+              <li><a href="#{{ activeTab }}-{{ error.field }}">{{ error.text }}</a></li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    {% endif %}
     <span class="govuk-caption-l">Signed in as {{ user.name }}, {{ user.organisationName }}</span>
     <p class="govuk-body"><a class="govuk-link" href="/account">View account information</a></p>
     <h1 class="govuk-heading-xl">Import Notifications</h1>
@@ -345,13 +374,12 @@
       </ul>
 
       <div class="govuk-tabs__panel {% if activeTab != 'active' %}govuk-tabs__panel--hidden{% endif %}" id="active">
-        {{ renderFilterPanel('active', dashboardFilters, filterOptions, activeFilterChipsByTab.active) }}
+        {{ renderFilterPanel('active', dashboardFilters, filterOptions, activeFilterChipsByTab.active, validationErrorsByField, filterOptions.suggestionsByTab.active) }}
         {{ renderConsignmentsTable(active, 'Active') }}
       </div>
 
       <div class="govuk-tabs__panel {% if activeTab != 'completed' %}govuk-tabs__panel--hidden{% endif %}" id="completed">
-        {{ renderFilterPanel('completed', completedDashboardFilters, filterOptions) }}
-        {{ renderActiveFilterChips(activeFilterChipsByTab.completed, 'completed') }}
+        {{ renderFilterPanel('completed', completedDashboardFilters, filterOptions, activeFilterChipsByTab.completed, validationErrorsByField, filterOptions.suggestionsByTab.completed) }}
         {{ renderConsignmentsTable(completed, 'Completed') }}
       </div>
     </div>
