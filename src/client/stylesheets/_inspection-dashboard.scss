@@ -107,7 +107,12 @@
   border: 1px solid #b1b4b6;
   background: #ffffff;
   font-size: 19px;
+  font-weight: 700;
   line-height: 1.4;
+
+  .inspection-search__suggestion-match {
+    font-weight: 400;
+  }
 
   li {
     display: flex;

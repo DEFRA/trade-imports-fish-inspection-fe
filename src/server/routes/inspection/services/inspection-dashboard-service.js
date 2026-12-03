@@ -29,6 +29,8 @@ import {
 } from './inspection-dashboard-links.js'
 
 const NOTIFICATION_PAGE_SIZE = 10
+const FILTER_ARRIVAL_FROM = 'filter-arrival-from'
+const FILTER_ARRIVAL_TO = 'filter-arrival-to'
 
 const normalizeString = (value) => String(value || '').trim()
 
@@ -37,15 +39,46 @@ const normalizeSelectFilter = (value) =>
 
 const getFilterValue = (query, fieldName) => normalizeString(query[fieldName])
 
-const buildDashboardFilters = (query = {}) => {
-  const requestedTab = normalizeString(query.tab)
-  const tab = requestedTab === COMPLETED_TAB ? COMPLETED_TAB : ACTIVE_TAB
+const DASHBOARD_QUERY_KEYS = new Set([
+  'tab',
+  'search',
+  'search-reference',
+  'search-importer-name',
+  'quick-filter',
+  'filter-importer',
+  'filter-status',
+  'filter-origin',
+  'filter-risk-indicator',
+  FILTER_ARRIVAL_FROM,
+  FILTER_ARRIVAL_TO,
+  'sort-by',
+  'sort-order',
+  'page',
+  'clear-filters'
+])
+
+const getUnrelatedQueryParams = (query) =>
+  Object.fromEntries(
+    Object.entries(query).filter(([key]) => !DASHBOARD_QUERY_KEYS.has(key))
+  )
+
+const getClearFiltersQuery = (query = {}) => ({
+  ...getUnrelatedQueryParams(query),
+  tab: normalizeString(query.tab) === COMPLETED_TAB ? COMPLETED_TAB : ACTIVE_TAB
+})
+
+const getSelectedQuickFilterGroups = (query) => {
   const requestedQuickFilters = Array.isArray(query['quick-filter'])
     ? query['quick-filter']
     : [query['quick-filter']]
-  const selectedGroups = QUICK_FILTER_GROUPS.filter(({ key }) =>
+
+  return QUICK_FILTER_GROUPS.filter(({ key }) =>
     requestedQuickFilters.some((value) => normalizeString(value) === key)
   )
+}
+
+const getQuickFilterState = (query) => {
+  const selectedGroups = getSelectedQuickFilterGroups(query)
   // Older card links used quick-filter=in-progress instead of the form status.
   const status = normalizeSelectFilter(
     query['filter-status'] ??
@@ -57,8 +90,64 @@ const buildDashboardFilters = (query = {}) => {
       (group) => !group.status || matchesSelectedValue(status, group.status)
     )
     .map((group) => group.key)
+
+  return { status, quickFilters }
+}
+
+const getArrivalDateValidationErrors = (
+  arrivalFrom,
+  arrivalTo,
+  arrivalFromDate,
+  arrivalToDate
+) => {
+  const validationErrors = []
+
+  if (arrivalFrom && !arrivalFromDate) {
+    validationErrors.push({
+      field: FILTER_ARRIVAL_FROM,
+      text: 'Arrival date from must be a real date'
+    })
+  }
+  if (arrivalTo && !arrivalToDate) {
+    validationErrors.push({
+      field: FILTER_ARRIVAL_TO,
+      text: 'Arrival date to must be a real date'
+    })
+  }
+  if (arrivalFromDate && arrivalToDate && arrivalToDate < arrivalFromDate) {
+    validationErrors.push({
+      field: FILTER_ARRIVAL_TO,
+      text: 'Arrival date to must be the same as or after arrival date from'
+    })
+  }
+
+  return validationErrors
+}
+
+const getUnrelatedQueryEntries = (unrelatedQueryParams) =>
+  Object.entries(unrelatedQueryParams).flatMap(([name, value]) =>
+    (Array.isArray(value) ? value : [value])
+      .filter((item) => item !== undefined && item !== null)
+      .map((item) => ({ name, value: item }))
+  )
+
+const buildDashboardFilters = (query = {}) => {
+  const requestedTab = normalizeString(query.tab)
+  const tab = requestedTab === COMPLETED_TAB ? COMPLETED_TAB : ACTIVE_TAB
+  const { status, quickFilters } = getQuickFilterState(query)
   const sortBy = normalizeString(query['sort-by'])
   const sortOrder = normalizeString(query['sort-order'])
+  const arrivalFrom = getFilterValue(query, FILTER_ARRIVAL_FROM)
+  const arrivalTo = getFilterValue(query, FILTER_ARRIVAL_TO)
+  const arrivalFromDate = parseIsoDateInput(arrivalFrom)
+  const arrivalToDate = parseIsoDateInput(arrivalTo)
+  const validationErrors = getArrivalDateValidationErrors(
+    arrivalFrom,
+    arrivalTo,
+    arrivalFromDate,
+    arrivalToDate
+  )
+  const unrelatedQueryParams = getUnrelatedQueryParams(query)
 
   return {
     tab,
@@ -70,15 +159,20 @@ const buildDashboardFilters = (query = {}) => {
     importer: normalizeSelectFilter(query['filter-importer']),
     status,
     origin: normalizeSelectFilter(query['filter-origin']),
-    arrivalFrom: getFilterValue(query, 'filter-arrival-from'),
-    arrivalTo: getFilterValue(query, 'filter-arrival-to'),
+    arrivalFrom,
+    arrivalTo,
+    arrivalFromDate,
+    arrivalToDate,
     riskIndicator: normalizeSelectFilter(query['filter-risk-indicator']),
     sortBy: SORT_OPTIONS.some((option) => option.value === sortBy)
       ? sortBy
       : DEFAULT_SORT_BY,
     sortOrder: SORT_ORDER_OPTIONS.some((option) => option.value === sortOrder)
       ? sortOrder
-      : DEFAULT_SORT_ORDER
+      : DEFAULT_SORT_ORDER,
+    validationErrors,
+    unrelatedQueryParams,
+    unrelatedQueryEntries: getUnrelatedQueryEntries(unrelatedQueryParams)
   }
 }
 
@@ -103,19 +197,24 @@ const matchesSelectedValue = (selectedValue, value) =>
   selectedValue === ALL_FILTER_VALUE || selectedValue === value
 
 const matchesArrivalDateRange = (consignment, filters) => {
+  if (filters.validationErrors.length) {
+    return true
+  }
+
   const arrivalDate = toUtcDate(consignment.estimatedArrival)
-  const arrivalFromDate = parseIsoDateInput(filters.arrivalFrom)
-  const arrivalToDate = parseIsoDateInput(filters.arrivalTo)
 
   return (
-    (!arrivalFromDate || arrivalDate >= arrivalFromDate) &&
-    (!arrivalToDate || arrivalDate <= arrivalToDate)
+    (!filters.arrivalFromDate || arrivalDate >= filters.arrivalFromDate) &&
+    (!filters.arrivalToDate || arrivalDate <= filters.arrivalToDate)
   )
 }
 
+// Search and arrival date filters are skipped while validation errors exist;
+// buildTabViewModel then withholds the results themselves
 const consignmentMatchesFilters = (consignment, filters) =>
   [
-    matchesSearchFilter(consignment, filters.search.toLowerCase()),
+    filters.validationErrors.length ||
+      matchesSearchFilter(consignment, filters.search.toLowerCase()),
     matchesQuickFilters(consignment, filters.quickFilters),
     matchesSelectedValue(filters.importer, consignment.importer),
     matchesSelectedValue(filters.status, consignment.status),
@@ -242,7 +341,6 @@ const buildTabViewModel = (
 ) => {
   const filteredConsignments = filterConsignments(consignments, filters)
   const sortedConsignments = sortConsignments(filteredConsignments, filters)
-  const hasRows = sortedConsignments.length > 0
   const pageCount = Math.ceil(
     sortedConsignments.length / NOTIFICATION_PAGE_SIZE
   )
@@ -251,26 +349,31 @@ const buildTabViewModel = (
     currentPage * NOTIFICATION_PAGE_SIZE,
     sortedConsignments.length
   )
-  const rows = sortedConsignments
-    .slice(0, visibleCount)
-    .map(mapConsignmentForView)
+  const suggestionRows = sortedConsignments.map(mapConsignmentForView)
+  const rows = suggestionRows.slice(0, visibleCount)
 
   addGroupHeadings(rows, filters.sortBy)
 
+  const resultsSuppressed = filters.validationErrors.length > 0
+  const shownRows = resultsSuppressed ? [] : rows
+  const hasShownRows = shownRows.length > 0
+
   return {
-    rows,
+    rows: shownRows,
+    suggestionRows,
+    resultsSuppressed,
     totalCount: consignments.length,
-    filteredTotalCount: sortedConsignments.length,
-    filteredStart: hasRows ? 1 : 0,
-    filteredEnd: visibleCount,
+    filteredTotalCount: resultsSuppressed ? 0 : sortedConsignments.length,
+    filteredStart: hasShownRows ? 1 : 0,
+    filteredEnd: shownRows.length,
     pagination: {
       currentPage,
-      pageCount,
+      pageCount: resultsSuppressed ? 0 : pageCount,
       firstNewRowIndex: (currentPage - 1) * NOTIFICATION_PAGE_SIZE + 1,
       firstRowAnchorId:
         currentPage === 1 ? `${tabId}-first-batch` : `${tabId}-next-batch`,
       nextHref:
-        currentPage < pageCount
+        !resultsSuppressed && currentPage < pageCount
           ? buildDashboardHref(
               basePath,
               tabId,
@@ -321,6 +424,11 @@ const getSortedUniqueValues = (values) =>
     first.localeCompare(second, 'en-GB')
   )
 
+const buildSuggestionOptions = (listedRows) =>
+  getSortedUniqueValues(
+    listedRows.flatMap(({ reference, importer }) => [reference, importer])
+  )
+
 const buildDashboardFilterOptions = (consignments) => {
   const uniqueImporters = getSortedUniqueValues(
     consignments.map((consignment) => consignment.importer)
@@ -330,10 +438,7 @@ const buildDashboardFilterOptions = (consignments) => {
   )
 
   return {
-    referenceOptions: consignments
-      .map((consignment) => consignment.reference)
-      .sort((first, second) => first.localeCompare(second, 'en-GB')),
-    importerNameOptions: uniqueImporters,
+    importerOptions: buildOptionsForValues(uniqueImporters, 'All importers'),
     statusOptions: buildStatusOptions(),
     originOptions: buildOptionsForValues(uniqueOrigins, 'All origins'),
     riskOptions: buildRiskOptions(),
@@ -355,6 +460,45 @@ const hasActiveDashboardFilters = (filters) =>
     filters.sortBy !== DEFAULT_SORT_BY,
     filters.sortOrder !== DEFAULT_SORT_ORDER
   ].some(Boolean)
+
+const getDashboardTabLinks = (
+  basePath,
+  filters,
+  completedDashboardFilters
+) => ({
+  [ACTIVE_TAB]: buildDashboardHref(
+    basePath,
+    ACTIVE_TAB,
+    getFilterQuery(filters)
+  ),
+  [COMPLETED_TAB]: buildDashboardHref(
+    basePath,
+    COMPLETED_TAB,
+    getFilterQuery(completedDashboardFilters)
+  )
+})
+
+const getDashboardFilterOptions = (consignments, active, completed) => ({
+  ...buildDashboardFilterOptions(consignments),
+  suggestionsByTab: {
+    [ACTIVE_TAB]: buildSuggestionOptions(active.suggestionRows),
+    [COMPLETED_TAB]: buildSuggestionOptions(completed.suggestionRows)
+  }
+})
+
+const getDashboardCounts = (
+  consignments,
+  activeConsignments,
+  completedConsignments
+) => ({
+  activeCount: activeConsignments.length,
+  completedCount: completedConsignments.length,
+  completedTodayCount: consignments.filter(
+    (consignment) =>
+      consignment.status === 'COMPLETED' && consignment.isCompletedToday
+  ).length,
+  evidenceIssuesCount: consignments.filter(hasEvidenceIssues).length
+})
 
 const buildInspectionDashboardViewModel = (
   portId,
@@ -390,28 +534,20 @@ const buildInspectionDashboardViewModel = (
     basePath,
     COMPLETED_TAB
   )
-  const completedTodayCount = consignments.filter(
-    (consignment) =>
-      consignment.status === 'COMPLETED' && consignment.isCompletedToday
-  ).length
-
   return {
     activeTab: filters.tab,
     dashboardFilters: filters,
     completedDashboardFilters,
-    dashboardTabLinks: {
-      [ACTIVE_TAB]: buildDashboardHref(
-        basePath,
-        ACTIVE_TAB,
-        getFilterQuery(filters)
-      ),
-      [COMPLETED_TAB]: buildDashboardHref(
-        basePath,
-        COMPLETED_TAB,
-        getFilterQuery(completedDashboardFilters)
-      )
-    },
-    filterOptions: buildDashboardFilterOptions(consignments),
+    dashboardTabLinks: getDashboardTabLinks(
+      basePath,
+      filters,
+      completedDashboardFilters
+    ),
+    filterOptions: getDashboardFilterOptions(consignments, active, completed),
+    validationErrors: filters.validationErrors,
+    validationErrorsByField: Object.fromEntries(
+      filters.validationErrors.map(({ field, text }) => [field, text])
+    ),
     active,
     completed,
     summaryCards: getSummaryCards(consignments, filters, basePath),
@@ -423,10 +559,11 @@ const buildInspectionDashboardViewModel = (
         COMPLETED_TAB
       )
     },
-    activeCount: activeConsignments.length,
-    completedCount: completedConsignments.length,
-    completedTodayCount,
-    evidenceIssuesCount: consignments.filter(hasEvidenceIssues).length,
+    ...getDashboardCounts(
+      consignments,
+      activeConsignments,
+      completedConsignments
+    ),
     hasActiveDashboardFilters: hasActiveDashboardFilters(filters)
   }
 }
@@ -434,6 +571,7 @@ const buildInspectionDashboardViewModel = (
 export {
   ALL_FILTER_VALUE,
   buildDashboardFilters,
+  getClearFiltersQuery,
   filterConsignments,
   sortConsignments,
   getSummaryCards,

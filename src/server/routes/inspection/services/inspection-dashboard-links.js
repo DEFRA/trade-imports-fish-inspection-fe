@@ -32,6 +32,7 @@ const buildDashboardHref = (basePath, tab, values, fragment = tab) => {
 }
 
 const getFilterQuery = (filters) => ({
+  ...filters.unrelatedQueryParams,
   'quick-filter': filters.quickFilters,
   search: filters.search,
   'filter-importer':
