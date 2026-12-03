@@ -27,11 +27,13 @@ Vite settings:
 
 [application.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/client/javascripts/application.js) initialises the cookie banner and the GOV.UK Frontend components `Button`, `Checkboxes`, `ErrorSummary`, `Radios`, `SkipLink`, and `Tabs`.
 
-It also preserves the scroll position when an element with `data-inspection-sort-control` changes: the position is stored in `sessionStorage` (`inspection-sort-scroll-position`), the form is submitted with `requestSubmit()`, and on the next load the stored value is removed and the page scrolls to it in a `requestAnimationFrame` callback. Failures reading or writing `sessionStorage` are caught and ignored.
+For each `.inspection-action-options` radio group in the action form, it shows the first three radio items (`VISIBLE_ACTION_OPTION_COUNT`) and moves the rest into a hidden container behind a "Show more options" button, with a "Show less" button inside. The container starts expanded when one of the extra options is checked. "Show more options" focuses the first extra option. "Show less" unchecks any selected extra option (dispatching a `change` event), collapses the container and refocuses "Show more options".
+
+For each `[data-decision-confirmation]` element, it is shown only while the `inspection-action` radio with value `issue-decision` is checked, and updated on each radio `change`.
 
 For each `[data-goods-toggle]` button it hides the rows controlled by `aria-controls`, reveals the button, and toggles the rows and the button's `aria-expanded` and text (`Show more` / `Show less`) on click.
 
-When the URL hash matches an element with `data-results-tab` (the dashboard's `<tab>-results` heading), the hash is replaced with the tab id before `Tabs` is initialised so that the matching tab is selected. On the first `pageshow` the results heading is then focused and scrolled into view. See [Inspection dashboard](inspection-dashboard.md#links-and-anchors).
+When the URL hash matches an element with `data-results-tab` (the dashboard's `<tab>-results` heading, or an apply or pagination target), the hash is replaced with the tab id before `Tabs` is initialised so that the matching tab is selected. When there is no hash, the tab selected by the server (`.govuk-tabs__list-item--selected`) is used instead. On the first `pageshow`, after a 100 ms delay, the target is scrolled into view and its first link (or the target itself when it has none) is focused. See [Inspection dashboard](inspection-dashboard.md#links-and-anchors).
 
 It also updates the dashboard summary cards for the selected tab: for each `.inspection-dashboard__summary-card` it copies `data-count` and `data-href` from the matching `[data-summary-tab]` element into the card's `[data-summary-count]` and `[data-summary-link]`. This runs on load, on tab clicks and on `hashchange`. See [Inspection dashboard](inspection-dashboard.md#quick-filters-and-summary-cards).
 

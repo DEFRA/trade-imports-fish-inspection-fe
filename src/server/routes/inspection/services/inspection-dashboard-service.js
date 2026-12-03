@@ -22,9 +22,13 @@ import {
   toUtcDate
 } from './inspection-dashboard-display.js'
 import {
+  buildDashboardHref,
   getActiveFilterChips,
+  getFilterQuery,
   getSummaryCards
 } from './inspection-dashboard-links.js'
+
+const NOTIFICATION_PAGE_SIZE = 10
 
 const normalizeString = (value) => String(value || '').trim()
 
@@ -126,9 +130,39 @@ const filterConsignments = (consignments, filters) =>
     consignmentMatchesFilters(consignment, filters)
   )
 
+const ARRIVAL_TIME_PATTERN = /^(\d{1,2}):(\d{2})\s*([ap]m)$/i
+
+const toArrivalMinutes = (arrivalTime) => {
+  const match = ARRIVAL_TIME_PATTERN.exec(String(arrivalTime ?? '').trim())
+  if (!match) {
+    return Number.POSITIVE_INFINITY
+  }
+
+  const HOURS_PER_HALF_DAY = 12
+  const [, hours, minutes, meridiem] = match
+  const hours24 =
+    (Number(hours) % HOURS_PER_HALF_DAY) +
+    (meridiem.toLowerCase() === 'pm' ? HOURS_PER_HALF_DAY : 0)
+  return hours24 * 60 + Number(minutes)
+}
+
+const compareArrivalTimes = (first, second) => {
+  const firstMinutes = toArrivalMinutes(first)
+  const secondMinutes = toArrivalMinutes(second)
+  if (firstMinutes === secondMinutes) {
+    return 0
+  }
+
+  return firstMinutes < secondMinutes ? -1 : 1
+}
+
 const compareBySortField = (first, second, sortBy) => {
   if (sortBy === DEFAULT_SORT_BY) {
-    return first.estimatedArrival.getTime() - second.estimatedArrival.getTime()
+    const dateResult =
+      first.estimatedArrival.getTime() - second.estimatedArrival.getTime()
+    return dateResult !== 0
+      ? dateResult
+      : compareArrivalTimes(first.arrivalTime, second.arrivalTime)
   }
 
   if (sortBy === 'importer') {
@@ -136,8 +170,10 @@ const compareBySortField = (first, second, sortBy) => {
   }
 
   if (sortBy === 'status') {
-    return STATUS_LABELS[first.status].localeCompare(
-      STATUS_LABELS[second.status],
+    return (
+      first.statusLabelOverride || STATUS_LABELS[first.status]
+    ).localeCompare(
+      second.statusLabelOverride || STATUS_LABELS[second.status],
       'en-GB'
     )
   }
@@ -166,36 +202,82 @@ const sortConsignments = (consignments, filters) => {
   return sortedConsignments
 }
 
-const buildTabViewModel = (consignments, filters) => {
+const getGroupDetails = (row, sortBy) => {
+  if (sortBy === DEFAULT_SORT_BY) {
+    return {
+      key: row.estimatedArrivalIsoDate,
+      heading: formatArrivalDateHeading(row.estimatedArrivalIsoDate)
+    }
+  }
+
+  if (sortBy === 'importer') {
+    return { key: row.importer, heading: row.importer }
+  }
+
+  if (sortBy === 'status') {
+    return { key: row.statusLabel, heading: row.statusLabel }
+  }
+
+  return null
+}
+
+const addGroupHeadings = (rows, sortBy) => {
+  let previousGroupKey
+
+  for (const row of rows) {
+    const group = getGroupDetails(row, sortBy)
+    if (group && group.key !== previousGroupKey) {
+      row.groupHeading = group.heading
+    }
+    previousGroupKey = group?.key
+  }
+}
+
+const buildTabViewModel = (
+  consignments,
+  filters,
+  requestedPage,
+  basePath,
+  tabId
+) => {
   const filteredConsignments = filterConsignments(consignments, filters)
   const sortedConsignments = sortConsignments(filteredConsignments, filters)
   const hasRows = sortedConsignments.length > 0
-  const rows = sortedConsignments.map(mapConsignmentForView)
+  const pageCount = Math.ceil(
+    sortedConsignments.length / NOTIFICATION_PAGE_SIZE
+  )
+  const currentPage = Math.min(requestedPage, Math.max(pageCount, 1))
+  const visibleCount = Math.min(
+    currentPage * NOTIFICATION_PAGE_SIZE,
+    sortedConsignments.length
+  )
+  const rows = sortedConsignments
+    .slice(0, visibleCount)
+    .map(mapConsignmentForView)
 
-  if (filters.sortBy === DEFAULT_SORT_BY) {
-    let previousArrivalDate
-    for (const row of rows) {
-      if (row.estimatedArrivalIsoDate !== previousArrivalDate) {
-        row.arrivalDateHeading = formatArrivalDateHeading(
-          row.estimatedArrivalIsoDate
-        )
-        previousArrivalDate = row.estimatedArrivalIsoDate
-      }
-    }
-  }
+  addGroupHeadings(rows, filters.sortBy)
 
   return {
     rows,
     totalCount: consignments.length,
     filteredTotalCount: sortedConsignments.length,
     filteredStart: hasRows ? 1 : 0,
-    filteredEnd: sortedConsignments.length,
+    filteredEnd: visibleCount,
     pagination: {
-      currentPage: 1,
-      pageCount: hasRows ? 1 : 0,
-      pageLinks: [],
-      previousHref: '',
-      nextHref: ''
+      currentPage,
+      pageCount,
+      firstNewRowIndex: (currentPage - 1) * NOTIFICATION_PAGE_SIZE + 1,
+      firstRowAnchorId:
+        currentPage === 1 ? `${tabId}-first-batch` : `${tabId}-next-batch`,
+      nextHref:
+        currentPage < pageCount
+          ? buildDashboardHref(
+              basePath,
+              tabId,
+              { ...getFilterQuery(filters), page: String(currentPage + 1) },
+              `${tabId}-next-batch`
+            )
+          : ''
     }
   }
 }
@@ -279,6 +361,10 @@ const buildInspectionDashboardViewModel = (
   { query = {}, today = new Date(), statusOverrides = {}, basePath = '' } = {}
 ) => {
   const filters = buildDashboardFilters(query)
+  const requestedPage = Math.max(
+    1,
+    Number.parseInt(normalizeString(query.page), 10) || 1
+  )
   const consignments = applyStatusOverrides(
     mockConsignmentSummariesApi.listConsignmentSummaries(portId, today),
     statusOverrides,
@@ -286,8 +372,24 @@ const buildInspectionDashboardViewModel = (
   )
   const { activeConsignments, completedConsignments } =
     splitConsignmentsByStatus(consignments)
-  const active = buildTabViewModel(activeConsignments, filters)
-  const completed = buildTabViewModel(completedConsignments, filters)
+  const completedDashboardFilters = {
+    ...filters,
+    status: ALL_FILTER_VALUE
+  }
+  const active = buildTabViewModel(
+    activeConsignments,
+    filters,
+    requestedPage,
+    basePath,
+    ACTIVE_TAB
+  )
+  const completed = buildTabViewModel(
+    completedConsignments,
+    completedDashboardFilters,
+    requestedPage,
+    basePath,
+    COMPLETED_TAB
+  )
   const completedTodayCount = consignments.filter(
     (consignment) =>
       consignment.status === 'COMPLETED' && consignment.isCompletedToday
@@ -296,13 +398,30 @@ const buildInspectionDashboardViewModel = (
   return {
     activeTab: filters.tab,
     dashboardFilters: filters,
+    completedDashboardFilters,
+    dashboardTabLinks: {
+      [ACTIVE_TAB]: buildDashboardHref(
+        basePath,
+        ACTIVE_TAB,
+        getFilterQuery(filters)
+      ),
+      [COMPLETED_TAB]: buildDashboardHref(
+        basePath,
+        COMPLETED_TAB,
+        getFilterQuery(completedDashboardFilters)
+      )
+    },
     filterOptions: buildDashboardFilterOptions(consignments),
     active,
     completed,
     summaryCards: getSummaryCards(consignments, filters, basePath),
     activeFilterChipsByTab: {
       [ACTIVE_TAB]: getActiveFilterChips(filters, basePath, ACTIVE_TAB),
-      [COMPLETED_TAB]: getActiveFilterChips(filters, basePath, COMPLETED_TAB)
+      [COMPLETED_TAB]: getActiveFilterChips(
+        completedDashboardFilters,
+        basePath,
+        COMPLETED_TAB
+      )
     },
     activeCount: activeConsignments.length,
     completedCount: completedConsignments.length,

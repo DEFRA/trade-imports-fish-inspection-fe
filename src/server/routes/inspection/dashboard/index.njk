@@ -12,7 +12,7 @@
         <p class="govuk-body-s govuk-!-margin-bottom-1">{{ card.label }}</p>
         <p class="govuk-heading-l govuk-!-margin-bottom-1 inspection-dashboard__summary-value" data-summary-count>{{ card.count }}</p>
         <a class="govuk-link" href="{{ card.href }}" data-summary-link{% if card.active %} aria-current="true"{% endif %}>
-          {% if card.active %}Remove filter{% else %}Apply filter{% endif %}
+          {% if card.active %}Remove filter{% else %}Apply filter{% endif %}<span class="govuk-visually-hidden">: {{ card.label }}</span>
         </a>
       </section>
     {% endfor %}
@@ -51,16 +51,14 @@
 {% endmacro %}
 
 {% macro renderFilterPanel(tabId, filters, filterOptions, activeFilterChips) %}
-  <form method="get" action="{{ basePath }}/inspections#active-results" class="govuk-!-margin-bottom-4" aria-label="Search and filter consignments">
-    <input type="hidden" name="tab" value="active">
+  <form method="get" action="{{ basePath }}/inspections#{{ tabId }}-results" class="govuk-!-margin-bottom-4" aria-label="Search and filter consignments" data-inspection-sort-form>
+    <input type="hidden" name="tab" value="{{ tabId }}">
     {% for quickFilter in filters.quickFilters %}
-      {% if quickFilter != 'completed-today' %}
+      {% if quickFilter != 'completed-today' or tabId == 'completed' %}
         <input type="hidden" name="quick-filter" value="{{ quickFilter }}">
       {% endif %}
     {% endfor %}
-    <input type="hidden" name="sort-by" value="{{ filters.sortBy }}">
-    <input type="hidden" name="sort-order" value="{{ filters.sortOrder }}">
-    <h3 class="govuk-heading-l govuk-!-margin-bottom-3">Search and filter consignments</h3>
+    <h3 class="govuk-heading-l govuk-!-margin-bottom-3">Search, filter and sort consignments</h3>
     <div class="inspection-dashboard__filter-panel">
       <fieldset class="govuk-fieldset govuk-!-margin-bottom-4">
         <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
@@ -90,7 +88,7 @@
         <div class="govuk-hint govuk-!-margin-top-2 govuk-!-margin-bottom-0" id="{{ tabId }}-search-hint">Search using all or part of a notification reference or importer name.</div>
         <div class="govuk-visually-hidden" data-search-status-for="{{ tabId }}-search" role="status" aria-live="polite"></div>
       </fieldset>
-
+      <hr class="govuk-section-break govuk-section-break--visible govuk-!-margin-top-5 govuk-!-margin-bottom-5">
       <fieldset class="govuk-fieldset">
         <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
           <h4 class="govuk-fieldset__heading">Filter</h4>
@@ -140,53 +138,50 @@
           </div>
         </div>
       </fieldset>
+      <hr class="govuk-section-break govuk-section-break--visible govuk-!-margin-top-5 govuk-!-margin-bottom-5">
+      <fieldset class="govuk-fieldset govuk-!-margin-bottom-4">
+        <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
+          <h4 class="govuk-fieldset__heading">Sort</h4>
+        </legend>
+        <div class="inspection-dashboard__sort-grid">
+          <div class="govuk-form-group govuk-!-margin-bottom-0">
+            <label class="govuk-label" for="{{ tabId }}-sort-by">Sort by</label>
+            <select class="govuk-select" id="{{ tabId }}-sort-by" name="sort-by">
+              {% for option in filterOptions.sortOptions %}
+                <option value="{{ option.value }}" {% if option.value == filters.sortBy %}selected{% endif %}>{{ option.text }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="govuk-form-group govuk-!-margin-bottom-0">
+            <label class="govuk-label" for="{{ tabId }}-sort-order">Sort direction</label>
+            <select class="govuk-select" id="{{ tabId }}-sort-order" name="sort-order">
+              {% for option in filterOptions.sortOrderOptions %}
+                <option value="{{ option.value }}" {% if option.value == filters.sortOrder %}selected{% endif %}>{{ option.text }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </fieldset>
+      <hr class="govuk-section-break govuk-section-break--visible govuk-!-margin-top-5 govuk-!-margin-bottom-5">
       <div class="govuk-button-group govuk-!-margin-bottom-0">
-        <button type="submit" class="govuk-button govuk-!-margin-bottom-0" data-module="govuk-button">Apply filters</button>
-        <a href="{{ basePath }}/inspections?tab=active#active" class="govuk-link">Clear filters</a>
+        <button type="submit" class="govuk-button govuk-!-margin-bottom-0" data-module="govuk-button">Apply</button>
+        <button type="submit" name="clear-filters" value="true" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0">Clear all</button>
       </div>
     </div>
   </form>
 
   {{ renderActiveFilterChips(activeFilterChips, tabId) }}
-
-  <form method="get" action="{{ basePath }}/inspections#{{ tabId }}" aria-label="Sort consignments" data-inspection-sort-form>
-    <input type="hidden" name="tab" value="{{ tabId }}">
-    {% for quickFilter in filters.quickFilters %}
-      <input type="hidden" name="quick-filter" value="{{ quickFilter }}">
-    {% endfor %}
-    <input type="hidden" name="search" value="{{ filters.search }}">
-    <input type="hidden" name="filter-importer" value="{{ filters.importer }}">
-    <input type="hidden" name="filter-status" value="{{ filters.status }}">
-    <input type="hidden" name="filter-origin" value="{{ filters.origin }}">
-    <input type="hidden" name="filter-risk-indicator" value="{{ filters.riskIndicator }}">
-    <input type="hidden" name="filter-arrival-from" value="{{ filters.arrivalFrom }}">
-    <input type="hidden" name="filter-arrival-to" value="{{ filters.arrivalTo }}">
-    <div class="inspection-dashboard__sort-grid">
-      <div class="govuk-form-group govuk-!-margin-bottom-0">
-        <label class="govuk-label" for="{{ tabId }}-sort-by">Sort by</label>
-        <select class="govuk-select" id="{{ tabId }}-sort-by" name="sort-by" data-inspection-sort-control>
-          {% for option in filterOptions.sortOptions %}
-            <option value="{{ option.value }}" {% if option.value == filters.sortBy %}selected{% endif %}>{{ option.text }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="govuk-form-group govuk-!-margin-bottom-0">
-        <label class="govuk-label" for="{{ tabId }}-sort-order">Sort direction</label>
-        <select class="govuk-select" id="{{ tabId }}-sort-order" name="sort-order" data-inspection-sort-control>
-          {% for option in filterOptions.sortOrderOptions %}
-            <option value="{{ option.value }}" {% if option.value == filters.sortOrder %}selected{% endif %}>{{ option.text }}</option>
-          {% endfor %}
-        </select>
-      </div>
-    </div>
-  </form>
 {% endmacro %}
 
 {% macro renderConsignmentsTable(tabData, tabLabel) %}
   <div role="status" aria-live="polite" aria-atomic="true">
     <h2 class="govuk-body govuk-!-margin-bottom-4" id="{{ tabLabel | lower }}-results"
       data-results-tab="{{ tabLabel | lower }}" tabindex="-1">
-      Showing <strong>{{ tabData.filteredTotalCount }}</strong> {% if tabData.filteredTotalCount == 1 %}result{% else %}results{% endif %}
+      {% if tabData.filteredEnd < tabData.filteredTotalCount %}
+        Showing <strong>{{ tabData.filteredEnd }}</strong> of <strong>{{ tabData.filteredTotalCount }}</strong> results
+      {% else %}
+        Showing <strong>{{ tabData.filteredTotalCount }}</strong> {% if tabData.filteredTotalCount == 1 %}result{% else %}results{% endif %}
+      {% endif %}
     </h2>
   </div>
   <table class="govuk-table inspection-dashboard__stacked-table">
@@ -199,18 +194,18 @@
     <tbody class="govuk-table__body">
       {% if tabData.filteredTotalCount > 0 %}
         {% for consignment in tabData.rows %}
-          {% if consignment.arrivalDateHeading %}
-            <tr class="govuk-table__row inspection-dashboard__date-heading">
+          {% if consignment.groupHeading %}
+            <tr class="govuk-table__row inspection-dashboard__group-heading">
               <th class="govuk-table__header govuk-!-padding-top-4 govuk-!-padding-bottom-2" scope="rowgroup">
-                <h3 class="govuk-heading-s govuk-!-margin-bottom-0">{{ consignment.arrivalDateHeading }}</h3>
+                <h3 class="govuk-heading-s govuk-!-margin-bottom-0">{{ consignment.groupHeading }}</h3>
               </th>
             </tr>
           {% endif %}
-          <tr class="govuk-table__row inspection-dashboard__stacked-row">
+          <tr{% if loop.index == tabData.pagination.firstNewRowIndex %} id="{{ tabData.pagination.firstRowAnchorId }}" data-results-tab="{{ tabLabel | lower }}" tabindex="-1"{% endif %} class="govuk-table__row inspection-dashboard__row inspection-dashboard__stacked-row">
             <td class="govuk-table__cell inspection-dashboard__stacked-cell">
               <div class="inspection-dashboard__consignment">
                 <div class="inspection-dashboard__consignment-header">
-                  <strong class="govuk-!-font-weight-bold inspection-dashboard__reference">{{ consignment.reference }}</strong>
+                  <a href="{{ basePath }}/inspection/{{ consignment.reference }}" class="govuk-link govuk-!-font-weight-bold inspection-dashboard__reference">{{ consignment.reference }}</a>
                   <ul class="inspection-dashboard__tag-list" aria-label="Status and risk indicators for {{ consignment.reference }}">
                     <li class="inspection-dashboard__status">
                       <strong class="govuk-tag {{ consignment.statusTagClass }}">{{ consignment.statusLabel }}</strong>
@@ -279,9 +274,15 @@
                     <div class="govuk-summary-list__row">
                       <dt class="govuk-summary-list__key">Commodity code</dt>
                       <dd class="govuk-summary-list__value">
-                        {% for commodityCode in consignment.commodityCodes %}
-                          {{ commodityCode }}{% if not loop.last %}, {% endif %}
-                        {% endfor %}
+                        {{ consignment.commodityCodes[0] }}
+                        {% if consignment.commodityCodes.length > 1 %}
+                          <span id="commodity-codes-extra-{{ consignment.id }}" hidden>
+                            {% for commodityCode in consignment.commodityCodes %}
+                              {% if not loop.first %}, {{ commodityCode }}{% endif %}
+                            {% endfor %}
+                          </span>
+                          <button type="button" class="govuk-link inspection-dashboard__goods-toggle" aria-controls="commodity-codes-extra-{{ consignment.id }}" aria-expanded="false" data-goods-toggle>Show more</button>
+                        {% endif %}
                       </dd>
                     </div>
                     <div class="govuk-summary-list__row">
@@ -313,32 +314,10 @@
       {% endif %}
     </tbody>
   </table>
-  {% if tabData.pagination.pageCount > 1 %}
-    <nav class="govuk-pagination" role="navigation" aria-label="{{ tabLabel }} pagination">
-      {% if tabData.pagination.previousHref %}
-        <div class="govuk-pagination__prev">
-          <a class="govuk-link govuk-pagination__link" href="{{ tabData.pagination.previousHref }}" rel="prev">
-            <svg class="govuk-pagination__icon govuk-pagination__icon--prev" xmlns="http://www.w3.org/2000/svg" height="13" width="15" focusable="false" aria-hidden="true" viewBox="0 0 15 13"><path d="m6.5938-0.0078125-6.7812 6.7812 6.7812 6.7812 1.4141-1.4141-4.3672-4.3672h13v-2h-13l4.3672-4.3672-1.4141-1.4141z"></path></svg>
-            <span class="govuk-pagination__link-title">Previous<span class="govuk-visually-hidden"> page</span></span>
-          </a>
-        </div>
-      {% endif %}
-      <ul class="govuk-pagination__list">
-        {% for pageLink in tabData.pagination.pageLinks %}
-          <li class="govuk-pagination__item {% if pageLink.current %}govuk-pagination__item--current{% endif %}">
-            <a class="govuk-link govuk-pagination__link" href="{{ pageLink.href }}" aria-label="Page {{ pageLink.number }}"{% if pageLink.current %} aria-current="page"{% endif %}>{{ pageLink.number }}</a>
-          </li>
-        {% endfor %}
-      </ul>
-      {% if tabData.pagination.nextHref %}
-        <div class="govuk-pagination__next">
-          <a class="govuk-link govuk-pagination__link" href="{{ tabData.pagination.nextHref }}" rel="next">
-            <span class="govuk-pagination__link-title">Next<span class="govuk-visually-hidden"> page</span></span>
-            <svg class="govuk-pagination__icon govuk-pagination__icon--next" xmlns="http://www.w3.org/2000/svg" height="13" width="15" focusable="false" aria-hidden="true" viewBox="0 0 15 13"><path d="m8.107-0.0078125-1.4136 1.414 4.2926 4.293h-12.986v2h12.896l-4.1855 3.9766 1.377 1.4492 6.7441-6.4062-6.7246-6.7246z"></path></svg>
-          </a>
-        </div>
-      {% endif %}
-    </nav>
+  {% if tabData.pagination.nextHref %}
+    <div class="govuk-button-group">
+      <a class="govuk-button govuk-button--secondary" href="{{ tabData.pagination.nextHref }}">Show more</a>
+    </div>
   {% endif %}
 {% endmacro %}
 
@@ -358,10 +337,10 @@
       <h2 class="govuk-tabs__title">Inspection work queue</h2>
       <ul class="govuk-tabs__list">
         <li class="govuk-tabs__list-item {% if activeTab == 'active' %}govuk-tabs__list-item--selected{% endif %}">
-          <a class="govuk-tabs__tab" href="#active">Active ({{ activeCount }})</a>
+          <a class="govuk-tabs__tab" href="#active" data-dashboard-href="{{ dashboardTabLinks.active }}">Active ({{ activeCount }})</a>
         </li>
         <li class="govuk-tabs__list-item {% if activeTab == 'completed' %}govuk-tabs__list-item--selected{% endif %}">
-          <a class="govuk-tabs__tab" href="#completed">Completed ({{ completedCount }})</a>
+          <a class="govuk-tabs__tab" href="#completed" data-dashboard-href="{{ dashboardTabLinks.completed }}">Completed ({{ completedCount }})</a>
         </li>
       </ul>
 
@@ -371,18 +350,11 @@
       </div>
 
       <div class="govuk-tabs__panel {% if activeTab != 'completed' %}govuk-tabs__panel--hidden{% endif %}" id="completed">
-        {{ renderFilterPanel('completed', dashboardFilters, filterOptions) }}
+        {{ renderFilterPanel('completed', completedDashboardFilters, filterOptions) }}
         {{ renderActiveFilterChips(activeFilterChipsByTab.completed, 'completed') }}
         {{ renderConsignmentsTable(completed, 'Completed') }}
       </div>
     </div>
-
-    <p class="govuk-body govuk-!-margin-top-4">
-      <a href="{{ basePath }}/inspections?tab=completed#completed" class="govuk-link">View completed inspections</a>
-    </p>
-    <p class="govuk-body">
-      <a href="{{ basePath }}/inspection-assumptions" class="govuk-link">Prototype assumptions and research questions</a>
-    </p>
   </div>
 </div>
 {% endblock %}

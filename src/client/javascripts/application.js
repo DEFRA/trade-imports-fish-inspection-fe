@@ -9,57 +9,14 @@ import {
 } from 'govuk-frontend'
 import cookies from './cookies.js'
 
+const ARIA_CONTROLS = 'aria-controls'
+const ARIA_EXPANDED = 'aria-expanded'
+const VISIBLE_ACTION_OPTION_COUNT = 3
+
 cookies.init()
 
-const INSPECTION_SORT_SCROLL_POSITION_KEY = 'inspection-sort-scroll-position'
-
-const getSortScrollPosition = () => {
-  try {
-    return sessionStorage.getItem(INSPECTION_SORT_SCROLL_POSITION_KEY)
-  } catch {
-    return null
-  }
-}
-
-const removeSortScrollPosition = () => {
-  try {
-    sessionStorage.removeItem(INSPECTION_SORT_SCROLL_POSITION_KEY)
-  } catch {
-    return false
-  }
-  return true
-}
-
-const saveSortScrollPosition = (position) => {
-  try {
-    sessionStorage.setItem(INSPECTION_SORT_SCROLL_POSITION_KEY, position)
-  } catch {
-    return false
-  }
-  return true
-}
-
-const sortScrollPosition = getSortScrollPosition()
-if (sortScrollPosition !== null) {
-  removeSortScrollPosition()
-  globalThis.requestAnimationFrame(() =>
-    window.scrollTo(0, Number(sortScrollPosition))
-  )
-}
-
-document
-  .querySelectorAll('[data-inspection-sort-control]')
-  .forEach((control) => {
-    control.addEventListener('change', () => {
-      saveSortScrollPosition(String(window.scrollY))
-      control.form.requestSubmit()
-    })
-  })
-
 document.querySelectorAll('[data-goods-toggle]').forEach((button) => {
-  const goodsRows = document.getElementById(
-    button.getAttribute('aria-controls')
-  )
+  const goodsRows = document.getElementById(button.getAttribute(ARIA_CONTROLS))
   if (!goodsRows) {
     return
   }
@@ -67,12 +24,88 @@ document.querySelectorAll('[data-goods-toggle]').forEach((button) => {
   goodsRows.hidden = true
   button.hidden = false
   button.addEventListener('click', () => {
-    const isExpanded = button.getAttribute('aria-expanded') === 'true'
+    const isExpanded = button.getAttribute(ARIA_EXPANDED) === 'true'
     goodsRows.hidden = isExpanded
-    button.setAttribute('aria-expanded', String(!isExpanded))
+    button.setAttribute(ARIA_EXPANDED, String(!isExpanded))
     button.textContent = isExpanded ? 'Show more' : 'Show less'
   })
 })
+
+document.querySelectorAll('.inspection-action-options').forEach((radios) => {
+  const additionalItems = Array.from(radios.children)
+    .filter((item) => item.classList.contains('govuk-radios__item'))
+    .slice(VISIBLE_ACTION_OPTION_COUNT)
+
+  if (additionalItems.length === 0) {
+    return
+  }
+
+  const extra = document.createElement('div')
+  extra.id = `${radios.closest('[data-action-radios]').id}-additional`
+
+  const divider = document.createElement('hr')
+  divider.className =
+    'govuk-section-break govuk-section-break--m govuk-section-break--visible'
+
+  const more = document.createElement('button')
+  more.type = 'button'
+  more.className = 'govuk-link inspection-action-options__toggle'
+  more.textContent = 'Show more options'
+  more.setAttribute(ARIA_CONTROLS, extra.id)
+
+  const less = document.createElement('button')
+  less.type = 'button'
+  less.className = more.className
+  less.textContent = 'Show less'
+  less.setAttribute(ARIA_CONTROLS, extra.id)
+
+  extra.append(divider, ...additionalItems, less)
+  radios.append(more, extra)
+
+  const setExpanded = (expanded) => {
+    extra.hidden = !expanded
+    more.hidden = expanded
+    more.setAttribute(ARIA_EXPANDED, String(expanded))
+    less.setAttribute(ARIA_EXPANDED, String(expanded))
+  }
+
+  setExpanded(
+    additionalItems.some((item) => item.querySelector('input:checked'))
+  )
+
+  more.addEventListener('click', () => {
+    setExpanded(true)
+    additionalItems[0].querySelector('input').focus()
+  })
+
+  less.addEventListener('click', () => {
+    const selected = extra.querySelector('input:checked')
+    if (selected) {
+      selected.checked = false
+      selected.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+    setExpanded(false)
+    more.focus()
+  })
+})
+
+document
+  .querySelectorAll('[data-decision-confirmation]')
+  .forEach((confirmation) => {
+    const actionRadios = confirmation
+      .closest('form')
+      .querySelectorAll('input[name="inspection-action"]')
+    const updateConfirmationVisibility = () => {
+      confirmation.hidden = !Array.from(actionRadios).some(
+        (radio) => radio.checked && radio.value === 'issue-decision'
+      )
+    }
+
+    actionRadios.forEach((radio) =>
+      radio.addEventListener('change', updateConfirmationVisibility)
+    )
+    updateConfirmationVisibility()
+  })
 
 createAll(Button)
 createAll(Checkboxes)
@@ -80,11 +113,23 @@ createAll(ErrorSummary)
 createAll(Radios)
 createAll(SkipLink)
 
-const resultsCount = document.getElementById(window.location.hash.slice(1))
-const resultsTab = resultsCount?.dataset.resultsTab
-if (resultsTab) {
-  // GOV.UK Tabs selects a panel by its hash. Consume the Apply target before setup.
-  window.history.replaceState(window.history.state, '', `#${resultsTab}`)
+const getSelectedTab = () => {
+  const href = document
+    .querySelector('.govuk-tabs__list-item--selected .govuk-tabs__tab')
+    ?.getAttribute('href')
+  return href?.split('#').pop()
+}
+
+const hashId = window.location.hash.slice(1)
+const hashTarget = document.getElementById(hashId)
+const resultsTab = hashTarget?.dataset.resultsTab
+const serverTab = getSelectedTab()
+
+// GOV.UK Tabs selects a panel by its hash and falls back to the first tab otherwise.
+// Apply and pagination targets map to their tab; with no fragment, use the server-selected tab.
+const initialTab = resultsTab || (!hashId && serverTab)
+if (initialTab) {
+  window.history.replaceState(window.history.state, '', `#${initialTab}`)
 }
 createAll(Tabs)
 
@@ -92,8 +137,14 @@ if (resultsTab) {
   window.addEventListener(
     'pageshow',
     () => {
-      resultsCount.focus({ preventScroll: true })
-      resultsCount.scrollIntoView({ block: 'start' })
+      // Screen readers such as VoiceOver move to the top of the page once load completes,
+      // so wait until then before moving focus.
+      setTimeout(() => {
+        // Batch rows are not focusable for most screen readers, so focus their first link.
+        const focusTarget = hashTarget.querySelector?.('a[href]') ?? hashTarget
+        hashTarget.scrollIntoView({ block: 'start' })
+        focusTarget.focus({ preventScroll: true })
+      }, 100)
     },
     { once: true }
   )
@@ -120,16 +171,29 @@ const updateSummaryCards = (tab) => {
 }
 
 document.querySelectorAll('.govuk-tabs__tab').forEach((tabLink) => {
-  tabLink.addEventListener('click', () => {
-    updateSummaryCards(tabLink.getAttribute('href').slice(1))
+  tabLink.addEventListener('click', (event) => {
+    const targetTab = tabLink.getAttribute('href').split('#').pop()
+    const dashboardHref = tabLink.dataset.dashboardHref
+    if (dashboardHref) {
+      const currentUrl = new URL(window.location.href)
+      const targetUrl = new URL(dashboardHref, currentUrl)
+      if (
+        targetUrl.pathname !== currentUrl.pathname ||
+        targetUrl.search !== currentUrl.search
+      ) {
+        event.preventDefault()
+        window.location.assign(dashboardHref)
+        return
+      }
+    }
+
+    updateSummaryCards(targetTab)
   })
 })
 
-const selectedTab = document.querySelector(
-  '.govuk-tabs__list-item--selected .govuk-tabs__tab'
-)
+const selectedTab = getSelectedTab()
 if (selectedTab) {
-  updateSummaryCards(selectedTab.getAttribute('href').slice(1))
+  updateSummaryCards(selectedTab)
 }
 
 window.addEventListener('hashchange', () =>
