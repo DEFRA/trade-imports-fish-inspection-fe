@@ -46,7 +46,7 @@ Because the frontend container runs in production mode, it serves prebuilt asset
 
 ## Tests
 
-- `npm test` runs Vitest with coverage and sets `TZ=UTC`.
+- `npm test` runs Vitest with coverage (setting `TZ=UTC`), then runs the Node test runner on `tests/inspection-dashboard-node-test.js`, which covers the dashboard service's search, filter, date validation, link and sort behaviour.
 - `npm run test:watch` runs Vitest in watch mode.
 - Tests sit next to their source (for example [cookie-policy-manager.test.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/common/helpers/cookie-policy-manager.test.js)). Shared helpers are in [test-helpers/component-helpers.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/test-helpers/component-helpers.js).
 

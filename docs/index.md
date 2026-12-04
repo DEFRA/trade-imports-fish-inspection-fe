@@ -6,7 +6,7 @@ For setup basics see the [repository README](https://github.com/DEFRA/trade-impo
 | --------------------------------------------------------- | ---------------------------------------------------------------- |
 | [Server startup and plugins](server-startup.md)           | Entry point, `createServer()`, plugin order, error handler       |
 | [Routes](routes.md)                                       | Route table, route module layout, static assets                  |
-| [Inspection dashboard](inspection-dashboard.md)           | Dashboard query parameters, filtering, sorting, summary cards    |
+| [Inspection dashboard](inspection-dashboard.md)           | Dashboard filtering, sorting, summary cards, consignment detail  |
 | [Configuration](configuration.md)                         | All config keys, environment variables, and defaults             |
 | [Sessions and caching](sessions-and-caching.md)           | Yar session, Catbox engines, Redis client                        |
 | [Cookie consent](cookie-consent.md)                       | Consent cookie, banner, `/cookies` routes, client-side behaviour |
@@ -14,5 +14,5 @@ For setup basics see the [repository README](https://github.com/DEFRA/trade-impo
 | [Views and templates](views-and-templates.md)             | Nunjucks setup, shared context, layout, globals and filters      |
 | [Client assets](client-assets.md)                         | Vite build, runtime asset serving, JavaScript and SCSS           |
 | [Logging and observability](logging-and-observability.md) | Logger, request logging and tracing, health check, Pulse         |
-| [Local development](local-development.md)                 | npm scripts, Docker Compose stack, tests, linting                |
+| [Local development](local-development.md)                 | npm scripts, Docker Compose stack, tests, linting, audit         |
 | [Deployment](deployment.md)                               | Dockerfile stages, production runtime, CI workflows              |

@@ -1,7 +1,12 @@
 import { vi } from 'vitest'
 
 vi.mock('govuk-frontend', () => ({
-  createAll: vi.fn(),
+  createAll: vi.fn((component) => {
+    if (component === 'Tabs') {
+      window.tabsInitializationHash = window.location.hash
+      window.tabsInitialized = true
+    }
+  }),
   Button: 'Button',
   Checkboxes: 'Checkboxes',
   ErrorSummary: 'ErrorSummary',
@@ -19,13 +24,12 @@ vi.mock('./cookies.js', () => ({
 const createElement = (tagName) => {
   const attributes = new Map()
   const listeners = new Map()
-  return {
+  const element = {
     tagName,
     attributes,
     dataset: {},
     children: [],
     hidden: false,
-    className: '',
     textContent: '',
     append: vi.fn(function (...children) {
       this.children.push(...children)
@@ -36,11 +40,29 @@ const createElement = (tagName) => {
     getAttribute: vi.fn((name) => attributes.get(name)),
     setAttribute: vi.fn((name, value) => attributes.set(name, value)),
     focus: vi.fn(),
+    scrollIntoView: vi.fn(),
     querySelector: vi.fn(() => null),
     dispatchEvent: vi.fn(),
     listeners
   }
+  Object.defineProperty(element, 'textContent', {
+    get: () =>
+      element._textContent ??
+      element.children.map((child) => child.textContent).join(''),
+    set: (value) => {
+      element._textContent = value
+    }
+  })
+  return element
 }
+
+const createDashboardTabs = () =>
+  ['active', 'completed'].map((tab) => {
+    const tabLink = createElement('a')
+    tabLink.setAttribute('href', `#${tab}`)
+    tabLink.dataset.dashboardHref = `/inspections?tab=${tab}#${tab}`
+    return tabLink
+  })
 
 const initializeApplication = async (browserElements = {}) => {
   const {
@@ -56,25 +78,42 @@ const initializeApplication = async (browserElements = {}) => {
     search = '',
     href = `http://example.test/inspections${search}${hash}`,
     locationAssign = vi.fn(),
-    resultsCounts = {}
+    resultsCounts = {},
+    searchContainers = [],
+    errorSummary = null
   } = browserElements
   const windowListeners = new Map()
-  const replaceState = vi.fn()
+  const documentListeners = new Map()
+  const location = { hash, search, href, assign: locationAssign }
+  const replaceState = vi.fn((_state, _title, url) => {
+    const updatedUrl = new URL(url, location.href)
+    location.hash = updatedUrl.hash
+    location.href = updatedUrl.href
+  })
 
   vi.stubGlobal('window', {
     addEventListener: vi.fn((event, listener) =>
       windowListeners.set(event, listener)
     ),
-    location: { hash, search, href, assign: locationAssign },
+    location,
+    scrollTo: vi.fn(),
     history: { replaceState, state: null }
   })
   vi.stubGlobal('document', {
+    addEventListener: vi.fn((event, listener) =>
+      documentListeners.set(event, listener)
+    ),
     createElement: vi.fn(createElement),
     getElementById: vi.fn((id) => goodsRows[id] ?? resultsCounts[id]),
-    querySelector: vi.fn(() => selectedTab),
+    querySelector: vi.fn((selector) =>
+      selector === '[data-inspection-error-summary]'
+        ? errorSummary
+        : selectedTab
+    ),
     querySelectorAll: vi.fn((selector) => {
       const elements = {
         '[data-goods-toggle]': goodsToggles,
+        '[data-inspection-search]': searchContainers,
         '[data-inspection-sort-control]': sortControls,
         '.inspection-action-options': actionRadios,
         '[data-decision-confirmation]': decisionConfirmations,
@@ -94,6 +133,7 @@ const initializeApplication = async (browserElements = {}) => {
   return {
     cookies,
     govukFrontend,
+    documentListeners,
     windowListeners,
     locationAssign,
     replaceState
@@ -160,6 +200,56 @@ describe('application browser initialization', () => {
   )
 
   test.each(['active', 'completed'])(
+    'removes the hash after initialising %s tabs and lands at the top',
+    async (tab) => {
+      const panel = { dataset: {} }
+      const { windowListeners } = await initializeApplication({
+        hash: `#${tab}`,
+        search: '?tab=completed',
+        href: `http://example.test/inspections?tab=completed#${tab}`,
+        resultsCounts: { [tab]: panel },
+        tabs: createDashboardTabs()
+      })
+
+      expect(window.tabsInitializationHash).toBe(`#${tab}`)
+      expect(window.history.replaceState).toHaveBeenLastCalledWith(
+        null,
+        '',
+        '/inspections?tab=completed'
+      )
+      windowListeners.get('pageshow')({ persisted: false })
+      expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
+    }
+  )
+
+  test('keeps the browser scroll position when restored from the back-forward cache', async () => {
+    const { windowListeners } = await initializeApplication({
+      hash: '#active',
+      resultsCounts: { active: { dataset: {} } },
+      tabs: createDashboardTabs()
+    })
+
+    windowListeners.get('pageshow')({ persisted: true })
+    expect(window.scrollTo).not.toHaveBeenCalled()
+  })
+
+  test('does not set a hash when loading the dashboard without one', async () => {
+    const { windowListeners } = await initializeApplication({
+      hash: '',
+      href: 'http://example.test/inspections?tab=active',
+      selectedTab: { getAttribute: vi.fn(() => '#active') },
+      tabs: createDashboardTabs()
+    })
+
+    expect(window.history.replaceState).toHaveBeenLastCalledWith(
+      null,
+      '',
+      '/inspections?tab=active'
+    )
+    expect(windowListeners.has('pageshow')).toBe(false)
+  })
+
+  test.each(['active', 'completed'])(
     'normalizes %s pagination fragments to their tab and focuses the batch',
     async (tab) => {
       const link = { focus: vi.fn() }
@@ -202,10 +292,46 @@ describe('application browser initialization', () => {
     )
   })
 
+  test('keeps the server-selected tab when validation suppresses its results heading', async () => {
+    const selectedTab = {
+      getAttribute: vi.fn(() => '#completed')
+    }
+
+    await initializeApplication({
+      hash: '#completed-results',
+      selectedTab,
+      errorSummary: { focus: vi.fn() }
+    })
+
+    expect(window.history.replaceState).toHaveBeenCalledWith(
+      null,
+      '',
+      '#completed'
+    )
+    expect(window.tabsInitializationHash).toBe('#completed')
+  })
+
+  test('keeps consignment section fragments and scroll position', async () => {
+    const evidenceHeading = { dataset: {} }
+    const { windowListeners, replaceState } = await initializeApplication({
+      hash: '#evidence-heading',
+      href: 'http://example.test/inspection/GB-IUU-2026-11002#evidence-heading',
+      resultsCounts: { 'evidence-heading': evidenceHeading }
+    })
+
+    expect(replaceState).not.toHaveBeenCalled()
+    expect(window.location.hash).toBe('#evidence-heading')
+    expect(windowListeners.has('pageshow')).toBe(false)
+  })
+
   test('does not move focus on an ordinary tab visit', async () => {
     const { windowListeners } = await initializeApplication()
     expect(windowListeners.has('pageshow')).toBe(false)
-    expect(window.history.replaceState).not.toHaveBeenCalled()
+    expect(window.history.replaceState).not.toHaveBeenCalledWith(
+      null,
+      '',
+      expect.stringContaining('#')
+    )
   })
 
   test('shows decision confirmation only when issue decision is selected', async () => {
@@ -474,6 +600,181 @@ describe('application browser initialization', () => {
       'href',
       '/inspections?tab=completed#completed'
     )
+  })
+
+  test('filters accessible suggestions and submits a selected suggestion', async () => {
+    const listeners = new Map()
+    const attributes = new Map()
+    const optionElements = []
+    const listbox = {
+      append: vi.fn((option) => optionElements.push(option)),
+      hidden: true,
+      querySelectorAll: vi.fn(() => optionElements),
+      replaceChildren: vi.fn(() => {
+        optionElements.length = 0
+      })
+    }
+    const input = {
+      addEventListener: vi.fn((event, listener) =>
+        listeners.set(event, listener)
+      ),
+      form: { requestSubmit: vi.fn() },
+      focus: vi.fn(),
+      id: 'active-search',
+      removeAttribute: vi.fn((name) => attributes.delete(name)),
+      setAttribute: vi.fn((name, value) => attributes.set(name, value)),
+      value: ''
+    }
+    const clearButtonListeners = new Map()
+    const clearButton = {
+      addEventListener: vi.fn((event, listener) =>
+        clearButtonListeners.set(event, listener)
+      ),
+      hidden: true
+    }
+    const status = { textContent: '' }
+    const searchContainer = {
+      contains: vi.fn((target) => target === input),
+      querySelector: vi.fn((selector) => {
+        if (selector === '[role="combobox"]') return input
+        if (selector === '[role="listbox"]') return listbox
+        if (selector === '[data-search-status]') return status
+        if (selector === '.inspection-search__clear') return clearButton
+        return null
+      }),
+      querySelectorAll: vi.fn((selector) =>
+        selector === '[data-search-option]'
+          ? [
+              { textContent: 'Frinsa Seafood' },
+              { textContent: 'New England Seafood' },
+              { textContent: 'GB-IUU-2026-11002' }
+            ]
+          : []
+      )
+    }
+
+    const { documentListeners } = await initializeApplication({
+      searchContainers: [searchContainer]
+    })
+
+    input.value = 'no matching suggestion'
+    listeners.get('input')()
+    expect(status.textContent).toBe('No suggestions available.')
+
+    input.value = 'frin'
+    listeners.get('input')()
+    expect(optionElements.map(({ textContent }) => textContent)).toEqual([
+      'Frinsa Seafood'
+    ])
+    expect(
+      optionElements[0].children[0].children.map(
+        ({ className, textContent }) => ({
+          className,
+          textContent
+        })
+      )
+    ).toEqual([
+      {
+        className: 'inspection-search__suggestion-match',
+        textContent: 'Frin'
+      },
+      {
+        className: undefined,
+        textContent: 'sa Seafood'
+      }
+    ])
+    expect(attributes.get('aria-expanded')).toBe('true')
+    expect(status.textContent).toBe('1 suggestion available.')
+
+    documentListeners.get('click')({ target: {} })
+    expect(listbox.hidden).toBe(true)
+    expect(attributes.get('aria-expanded')).toBe('false')
+
+    listeners.get('click')()
+    expect(listbox.hidden).toBe(false)
+    expect(attributes.get('aria-expanded')).toBe('true')
+
+    optionElements[0].addEventListener.mock.calls[0][1]()
+    expect(input.value).toBe('Frinsa Seafood')
+    expect(input.form.requestSubmit).toHaveBeenCalledOnce()
+    expect(listbox.hidden).toBe(true)
+    expect(attributes.get('aria-expanded')).toBe('false')
+
+    clearButtonListeners.get('click')()
+    expect(input.value).toBe('')
+    expect(input.focus).toHaveBeenCalledOnce()
+    expect(input.form.requestSubmit).toHaveBeenCalledTimes(2)
+
+    input.value = 'sea'
+    listeners.get('input')()
+    expect(optionElements).toHaveLength(2)
+
+    const pressKey = (key) => {
+      const event = { key, preventDefault: vi.fn() }
+      listeners.get('keydown')(event)
+      return event
+    }
+
+    pressKey('ArrowUp')
+    expect(optionElements[1].getAttribute('aria-selected')).toBe('true')
+    pressKey('ArrowUp')
+    expect(optionElements[0].getAttribute('aria-selected')).toBe('true')
+    pressKey('ArrowDown')
+    expect(optionElements[1].getAttribute('aria-selected')).toBe('true')
+    expect(attributes.get('aria-activedescendant')).toBe(optionElements[1].id)
+
+    const escape = pressKey('Escape')
+    expect(escape.preventDefault).toHaveBeenCalledOnce()
+    expect(listbox.hidden).toBe(true)
+    expect(attributes.get('aria-expanded')).toBe('false')
+    expect(pressKey('Escape').preventDefault).not.toHaveBeenCalled()
+
+    pressKey('ArrowDown')
+    expect(listbox.hidden).toBe(false)
+    expect(attributes.get('aria-expanded')).toBe('true')
+    expect(optionElements[0].getAttribute('aria-selected')).toBe('true')
+
+    input.value = 'sea'
+    listeners.get('input')()
+    pressKey('ArrowDown')
+    const enter = pressKey('Enter')
+    expect(enter.preventDefault).toHaveBeenCalledOnce()
+    expect(input.value).toBe('Frinsa Seafood')
+    expect(input.form.requestSubmit).toHaveBeenCalledTimes(3)
+
+    input.value = 'sea'
+    listeners.get('input')()
+    expect(listbox.hidden).toBe(false)
+    const tab = pressKey('Tab')
+    expect(tab.preventDefault).not.toHaveBeenCalled()
+    expect(listbox.hidden).toBe(true)
+    expect(attributes.get('aria-expanded')).toBe('false')
+    expect(input.form.requestSubmit).toHaveBeenCalledTimes(3)
+  })
+
+  test('focuses the error summary when date validation fails', async () => {
+    const errorSummary = { focus: vi.fn() }
+
+    await initializeApplication({ errorSummary })
+
+    expect(errorSummary.focus).toHaveBeenCalledOnce()
+  })
+
+  test('does not move focus from a validation error to the results heading', async () => {
+    const errorSummary = { focus: vi.fn() }
+    const resultsHeading = {
+      dataset: { resultsTab: 'active' },
+      focus: vi.fn(),
+      scrollIntoView: vi.fn()
+    }
+    const { windowListeners } = await initializeApplication({
+      hash: '#active-results',
+      resultsCounts: { 'active-results': resultsHeading },
+      errorSummary
+    })
+
+    expect(errorSummary.focus).toHaveBeenCalledOnce()
+    expect(windowListeners.has('pageshow')).toBe(false)
   })
 
   test('initializes the tab from a selected link with a full URL', async () => {
