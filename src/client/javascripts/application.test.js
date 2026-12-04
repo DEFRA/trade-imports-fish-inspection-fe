@@ -88,6 +88,7 @@ const initializeApplication = async (browserElements = {}) => {
       windowListeners.set(event, listener)
     ),
     location,
+    scrollTo: vi.fn(),
     history: { replaceState, state: null }
   })
   vi.stubGlobal('document', {
@@ -191,6 +192,52 @@ describe('application browser initialization', () => {
   )
 
   test.each(['active', 'completed'])(
+    'removes the hash after initialising %s tabs and lands at the top',
+    async (tab) => {
+      const panel = { dataset: {} }
+      const { windowListeners } = await initializeApplication({
+        hash: `#${tab}`,
+        search: '?tab=completed',
+        href: `http://example.test/inspections?tab=completed#${tab}`,
+        resultsCounts: { [tab]: panel }
+      })
+
+      expect(window.tabsInitializationHash).toBe(`#${tab}`)
+      expect(window.history.replaceState).toHaveBeenLastCalledWith(
+        null,
+        '',
+        '/inspections?tab=completed'
+      )
+      windowListeners.get('pageshow')({ persisted: false })
+      expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
+    }
+  )
+
+  test('keeps the browser scroll position when restored from the back-forward cache', async () => {
+    const { windowListeners } = await initializeApplication({
+      hash: '#active',
+      resultsCounts: { active: { dataset: {} } }
+    })
+
+    windowListeners.get('pageshow')({ persisted: true })
+    expect(window.scrollTo).not.toHaveBeenCalled()
+  })
+
+  test('does not set a hash when loading the dashboard without one', async () => {
+    const { windowListeners } = await initializeApplication({
+      hash: '',
+      href: 'http://example.test/inspections?tab=active'
+    })
+
+    expect(window.history.replaceState).toHaveBeenLastCalledWith(
+      null,
+      '',
+      '/inspections?tab=active'
+    )
+    expect(windowListeners.has('pageshow')).toBe(false)
+  })
+
+  test.each(['active', 'completed'])(
     'normalizes %s pagination fragments to their tab and focuses the batch',
     async (tab) => {
       const link = { focus: vi.fn() }
@@ -255,7 +302,11 @@ describe('application browser initialization', () => {
   test('does not move focus on an ordinary tab visit', async () => {
     const { windowListeners } = await initializeApplication()
     expect(windowListeners.has('pageshow')).toBe(false)
-    expect(window.history.replaceState).not.toHaveBeenCalled()
+    expect(window.history.replaceState).not.toHaveBeenCalledWith(
+      null,
+      '',
+      expect.stringContaining('#')
+    )
   })
 
   test('shows decision confirmation only when issue decision is selected', async () => {
@@ -647,9 +698,16 @@ describe('application browser initialization', () => {
     expect(optionElements[1].getAttribute('aria-selected')).toBe('true')
     expect(attributes.get('aria-activedescendant')).toBe(optionElements[1].id)
 
-    pressKey('Escape')
+    const escape = pressKey('Escape')
+    expect(escape.preventDefault).toHaveBeenCalledOnce()
     expect(listbox.hidden).toBe(true)
     expect(attributes.get('aria-expanded')).toBe('false')
+    expect(pressKey('Escape').preventDefault).not.toHaveBeenCalled()
+
+    pressKey('ArrowDown')
+    expect(listbox.hidden).toBe(false)
+    expect(attributes.get('aria-expanded')).toBe('true')
+    expect(optionElements[0].getAttribute('aria-selected')).toBe('true')
 
     input.value = 'sea'
     listeners.get('input')()

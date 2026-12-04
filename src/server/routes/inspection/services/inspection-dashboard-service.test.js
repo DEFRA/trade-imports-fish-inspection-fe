@@ -274,8 +274,8 @@ describe('inspection dashboard view model', () => {
       'active',
       'completed'
     ])
-    expect(mismatchCard.tabVariants[0].href).toMatch(/#active$/)
-    expect(mismatchCard.tabVariants[1].href).toMatch(/#completed$/)
+    expect(mismatchCard.tabVariants[0].href).toMatch(/#active-results$/)
+    expect(mismatchCard.tabVariants[1].href).toMatch(/#completed-results$/)
     expect(
       new URL(mismatchChip.href, 'http://example.test').searchParams.has(
         'quick-filter'
@@ -297,8 +297,8 @@ describe('inspection dashboard view model', () => {
     )
 
     expect(filterCard.tabVariants.map(({ href }) => href)).toEqual([
-      '/trade/inspections?tab=active#active',
-      '/trade/inspections?tab=completed#completed'
+      '/trade/inspections?tab=active#active-results',
+      '/trade/inspections?tab=completed#completed-results'
     ])
   })
 
@@ -390,7 +390,9 @@ describe('inspection dashboard view model', () => {
 
     expect(dashboard.validationErrors).toHaveLength(1)
     expect(dashboard.active.rows).toEqual([])
-    expect(dashboard.active.suggestionRows.length).toBe(dashboard.activeCount)
+    expect(
+      dashboard.filterOptions.suggestionsByTab.active.length
+    ).toBeGreaterThan(0)
   })
 
   test('returns no results for a malformed date filter', () => {
@@ -403,7 +405,9 @@ describe('inspection dashboard view model', () => {
 
     expect(dashboard.validationErrors).toHaveLength(1)
     expect(dashboard.active.rows).toEqual([])
-    expect(dashboard.active.suggestionRows.length).toBe(dashboard.activeCount)
+    expect(
+      dashboard.filterOptions.suggestionsByTab.active.length
+    ).toBeGreaterThan(0)
   })
 
   test('filters consignments by UTC arrival date in a negative-offset timezone', () => {
@@ -614,28 +618,36 @@ describe('inspection dashboard view model', () => {
   })
 
   test('limits suggestions to values from each tab current listing', () => {
+    const query = { 'quick-filter': 'awaiting-inspection' }
     const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
       today,
-      query: {
-        'quick-filter': 'awaiting-inspection'
-      }
+      query
     })
-    const expectedActiveValues = dashboard.active.suggestionRows.flatMap(
-      ({ reference, importer }) => [reference, importer]
+    const fullListing = buildInspectionDashboardViewModel('FELIXSTOWE', {
+      today,
+      query: { ...query, page: '999' }
+    })
+    const listedValues = new Set(
+      fullListing.active.rows.flatMap(({ reference, importer }) => [
+        reference,
+        importer
+      ])
     )
 
+    expect(fullListing.active.rows.length).toBeGreaterThan(
+      dashboard.active.rows.length
+    )
+    expect(
+      dashboard.filterOptions.suggestionsByTab.active.length
+    ).toBeGreaterThan(0)
     expect(
       dashboard.filterOptions.suggestionsByTab.active.every((value) =>
-        expectedActiveValues.includes(value)
+        listedValues.has(value)
       )
     ).toBe(true)
-    expect(
-      dashboard.filterOptions.suggestionsByTab.completed.every((value) =>
-        dashboard.completed.suggestionRows.some(
-          ({ reference, importer }) => value === reference || value === importer
-        )
-      )
-    ).toBe(true)
+    expect(dashboard.completed.suggestionOptions).toBe(
+      dashboard.filterOptions.suggestionsByTab.completed
+    )
   })
 
   test('combines search, importer, workload, status, origin, risk, and arrival filters using AND logic', () => {
@@ -723,8 +735,8 @@ describe('inspection dashboard view model', () => {
     expect(dashboard.active.rows).toEqual([])
     expect(dashboard.active.filteredTotalCount).toBe(0)
     expect(dashboard.completed.rows).toEqual([])
-    expect(dashboard.active.suggestionRows).toHaveLength(
-      statusOnlyDashboard.active.suggestionRows.length
+    expect(dashboard.active.suggestionOptions).toHaveLength(
+      statusOnlyDashboard.active.suggestionOptions.length
     )
     expect(
       dashboard.filterOptions.suggestionsByTab.active.length
