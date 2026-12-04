@@ -137,17 +137,28 @@ if (initialTab) {
 }
 createAll(Tabs)
 
+// Only dashboard fragments are cleaned up; other pages (such as consignment
+// sections) keep their fragments so deep links still land on the intended section.
+const dashboardTabIds = Array.from(
+  document.querySelectorAll('.govuk-tabs__tab')
+)
+  .filter((tabLink) => tabLink.dataset.dashboardHref)
+  .map((tabLink) => tabLink.getAttribute('href').split('#').pop())
+const isDashboardTabFragment = dashboardTabIds.includes(hashId)
+
 // Tabs reads the hash only during setup. Drop it afterwards so reloads, history entries
 // and sign-in redirects do not jump to the tab panel (the search and filter section).
-const { pathname, search: queryString } = new URL(window.location.href)
-window.history.replaceState(
-  window.history.state,
-  '',
-  `${pathname}${queryString}`
-)
+if (initialTab || resultsTab || isDashboardTabFragment) {
+  const { pathname, search: queryString } = new URL(window.location.href)
+  window.history.replaceState(
+    window.history.state,
+    '',
+    `${pathname}${queryString}`
+  )
+}
 
 // A tab-only fragment from an older link makes the browser scroll to the panel.
-if (hashTarget && !resultsTab) {
+if (isDashboardTabFragment) {
   window.addEventListener(
     'pageshow',
     (event) => {
