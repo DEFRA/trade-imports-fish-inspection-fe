@@ -56,6 +56,14 @@ const createElement = (tagName) => {
   return element
 }
 
+const createDashboardTabs = () =>
+  ['active', 'completed'].map((tab) => {
+    const tabLink = createElement('a')
+    tabLink.setAttribute('href', `#${tab}`)
+    tabLink.dataset.dashboardHref = `/inspections?tab=${tab}#${tab}`
+    return tabLink
+  })
+
 const initializeApplication = async (browserElements = {}) => {
   const {
     sortControls = [],
@@ -199,7 +207,8 @@ describe('application browser initialization', () => {
         hash: `#${tab}`,
         search: '?tab=completed',
         href: `http://example.test/inspections?tab=completed#${tab}`,
-        resultsCounts: { [tab]: panel }
+        resultsCounts: { [tab]: panel },
+        tabs: createDashboardTabs()
       })
 
       expect(window.tabsInitializationHash).toBe(`#${tab}`)
@@ -216,7 +225,8 @@ describe('application browser initialization', () => {
   test('keeps the browser scroll position when restored from the back-forward cache', async () => {
     const { windowListeners } = await initializeApplication({
       hash: '#active',
-      resultsCounts: { active: { dataset: {} } }
+      resultsCounts: { active: { dataset: {} } },
+      tabs: createDashboardTabs()
     })
 
     windowListeners.get('pageshow')({ persisted: true })
@@ -226,7 +236,9 @@ describe('application browser initialization', () => {
   test('does not set a hash when loading the dashboard without one', async () => {
     const { windowListeners } = await initializeApplication({
       hash: '',
-      href: 'http://example.test/inspections?tab=active'
+      href: 'http://example.test/inspections?tab=active',
+      selectedTab: { getAttribute: vi.fn(() => '#active') },
+      tabs: createDashboardTabs()
     })
 
     expect(window.history.replaceState).toHaveBeenLastCalledWith(
@@ -297,6 +309,19 @@ describe('application browser initialization', () => {
       '#completed'
     )
     expect(window.tabsInitializationHash).toBe('#completed')
+  })
+
+  test('keeps consignment section fragments and scroll position', async () => {
+    const evidenceHeading = { dataset: {} }
+    const { windowListeners, replaceState } = await initializeApplication({
+      hash: '#evidence-heading',
+      href: 'http://example.test/inspection/GB-IUU-2026-11002#evidence-heading',
+      resultsCounts: { 'evidence-heading': evidenceHeading }
+    })
+
+    expect(replaceState).not.toHaveBeenCalled()
+    expect(window.location.hash).toBe('#evidence-heading')
+    expect(windowListeners.has('pageshow')).toBe(false)
   })
 
   test('does not move focus on an ordinary tab visit', async () => {
