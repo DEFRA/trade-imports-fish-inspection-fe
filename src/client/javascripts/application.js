@@ -139,8 +139,12 @@ createAll(Tabs)
 
 // Tabs reads the hash only during setup. Drop it afterwards so reloads, history entries
 // and sign-in redirects do not jump to the tab panel (the search and filter section).
-const { pathname, search } = new URL(window.location.href)
-window.history.replaceState(window.history.state, '', `${pathname}${search}`)
+const { pathname, search: queryString } = new URL(window.location.href)
+window.history.replaceState(
+  window.history.state,
+  '',
+  `${pathname}${queryString}`
+)
 
 // A tab-only fragment from an older link makes the browser scroll to the panel.
 if (hashTarget && !resultsTab) {
