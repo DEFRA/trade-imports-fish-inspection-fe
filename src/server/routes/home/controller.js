@@ -55,6 +55,11 @@ function requirePhaUser(handler) {
 
 export const homeController = {
   handler: requirePhaUser((request, h, user) => {
+    request.yar.set(
+      'inspection-dashboard-url',
+      `${request.url.pathname}${request.url.search}`
+    )
+
     const query = request.query['clear-filters']
       ? getClearFiltersQuery(request.query)
       : request.query
@@ -105,7 +110,9 @@ export const consignmentController = {
       pageTitle: `Consignment ${consignment.reference}`,
       basePath: '',
       user,
-      consignment
+      consignment,
+      dashboardUrl:
+        request.yar.get('inspection-dashboard-url') || '/inspections'
     })
   })
 }

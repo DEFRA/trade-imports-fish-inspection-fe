@@ -30,6 +30,25 @@ describe('#homeController', () => {
       .join('; ')
   }
 
+  const updatedCookiesFor = (cookie, response) => {
+    const cookies = new Map(
+      cookie.split('; ').map((item) => {
+        const separator = item.indexOf('=')
+        return [item.slice(0, separator), item.slice(separator + 1)]
+      })
+    )
+    const setCookies = response.headers['set-cookie'] || []
+    for (const setCookie of [].concat(setCookies)) {
+      const item = setCookie.split(';')[0]
+      const separator = item.indexOf('=')
+      cookies.set(item.slice(0, separator), item.slice(separator + 1))
+    }
+
+    return [...cookies.entries()]
+      .map(([name, value]) => `${name}=${value}`)
+      .join('; ')
+  }
+
   const signInAs = async (mockUser) => {
     const signInPage = await server.inject({
       method: 'GET',
@@ -685,6 +704,27 @@ describe('#homeController', () => {
     expect(response.statusCode).toBe(200)
     expect($('a.govuk-back-link').text()).toContain('Back')
     expect($('a.govuk-back-link').attr('href')).toBe('/inspections')
+  })
+
+  test('restores the dashboard query when returning from a consignment', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const dashboardUrl =
+      '/inspections?tab=completed&quick-filter=completed-today&search=North%20Star&filter-origin=France&sort-by=arrival-date&sort-order=desc'
+    const dashboardResponse = await server.inject({
+      method: 'GET',
+      url: dashboardUrl,
+      headers: { cookie }
+    })
+    const consignmentResponse = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie: updatedCookiesFor(cookie, dashboardResponse) }
+    })
+    const $ = cheerio.load(consignmentResponse.payload)
+
+    expect(dashboardResponse.statusCode).toBe(200)
+    expect(consignmentResponse.statusCode).toBe(200)
+    expect($('a.govuk-back-link').attr('href')).toBe(dashboardUrl)
   })
 
   test('shows a generated vessel for consignment GB-IUU-2026-11006', async () => {
