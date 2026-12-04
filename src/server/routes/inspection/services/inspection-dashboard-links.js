@@ -22,13 +22,14 @@ const appendQueryValue = (query, key, value) => {
   }
 }
 
-const buildDashboardHref = (basePath, tab, values, fragment = tab) => {
+const buildDashboardHref = (basePath, tab, values, fragment = '') => {
   const query = new URLSearchParams({ tab })
   Object.entries(values).forEach(([key, value]) => {
     appendQueryValue(query, key, value)
   })
 
-  return `${basePath}/inspections?${query.toString()}#${fragment}`
+  const href = `${basePath}/inspections?${query.toString()}`
+  return fragment ? `${href}#${fragment}` : href
 }
 
 const getFilterQuery = (filters) => ({
@@ -88,12 +89,7 @@ const buildSummaryCard = (consignments, filters, basePath, group) => {
   const tab = active ? filters.tab : group.tab || filters.tab
   const query = getCardQuery(filters, group, active)
   const hrefForTab = (targetTab) =>
-    buildDashboardHref(
-      basePath,
-      targetTab,
-      query,
-      active ? targetTab : `${targetTab}-results`
-    )
+    buildDashboardHref(basePath, targetTab, query, `${targetTab}-results`)
 
   return {
     key: group.key,

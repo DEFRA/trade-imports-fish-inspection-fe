@@ -137,6 +137,24 @@ if (initialTab) {
 }
 createAll(Tabs)
 
+// Tabs reads the hash only during setup. Drop it afterwards so reloads, history entries
+// and sign-in redirects do not jump to the tab panel (the search and filter section).
+const { pathname, search } = new URL(window.location.href)
+window.history.replaceState(window.history.state, '', `${pathname}${search}`)
+
+// A tab-only fragment from an older link makes the browser scroll to the panel.
+if (hashTarget && !resultsTab) {
+  window.addEventListener(
+    'pageshow',
+    (event) => {
+      if (!event.persisted) {
+        window.scrollTo(0, 0)
+      }
+    },
+    { once: true }
+  )
+}
+
 const closeSearchSuggestions = (search) => {
   search.activeOptionIndex = -1
   search.listbox.hidden = true
@@ -234,26 +252,30 @@ const updateSearchSuggestions = (search) => {
   search.status.textContent = statusText
 }
 
+const moveSearchSelection = (search, event, getIndex) => {
+  event.preventDefault()
+  if (search.listbox.hidden) {
+    // Reopen suggestions after Escape or a selection, as the combobox pattern expects.
+    updateSearchSuggestions(search)
+  }
+
+  const optionCount = search.listbox.querySelectorAll(
+    LISTBOX_OPTION_SELECTOR
+  ).length
+  setActiveSearchOption(search, getIndex(optionCount))
+}
+
 const handleSearchKeydown = (search, event) => {
   switch (event.key) {
     case 'ArrowDown':
-      if (!search.listbox.hidden) {
-        event.preventDefault()
-        setActiveSearchOption(search, search.activeOptionIndex + 1)
-      }
+      moveSearchSelection(search, event, () => search.activeOptionIndex + 1)
       break
     case 'ArrowUp':
-      if (!search.listbox.hidden) {
-        event.preventDefault()
-        const optionCount = search.listbox.querySelectorAll(
-          LISTBOX_OPTION_SELECTOR
-        ).length
-        const index =
-          search.activeOptionIndex < 0
-            ? optionCount - 1
-            : search.activeOptionIndex - 1
-        setActiveSearchOption(search, index)
-      }
+      moveSearchSelection(search, event, (optionCount) =>
+        search.activeOptionIndex < 0
+          ? optionCount - 1
+          : search.activeOptionIndex - 1
+      )
       break
     case 'Enter':
       if (search.activeOptionIndex >= 0) {
@@ -265,6 +287,12 @@ const handleSearchKeydown = (search, event) => {
       }
       break
     case 'Escape':
+      if (!search.listbox.hidden) {
+        // Stop browsers clearing a type="search" input when Escape only closes suggestions.
+        event.preventDefault()
+        closeSearchSuggestions(search)
+      }
+      break
     case 'Tab':
       // Tab must keep its default behaviour so focus moves on normally.
       closeSearchSuggestions(search)

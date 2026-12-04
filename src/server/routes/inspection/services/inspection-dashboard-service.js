@@ -35,6 +35,16 @@ import {
 
 const NOTIFICATION_PAGE_SIZE = 10
 
+const getSortedUniqueValues = (values) =>
+  [...new Set(values)].sort((first, second) =>
+    first.localeCompare(second, 'en-GB')
+  )
+
+const buildSuggestionOptions = (listedRows) =>
+  getSortedUniqueValues(
+    listedRows.flatMap(({ reference, importer }) => [reference, importer])
+  )
+
 const buildTabViewModel = (
   consignments,
   filters,
@@ -52,8 +62,10 @@ const buildTabViewModel = (
     currentPage * NOTIFICATION_PAGE_SIZE,
     sortedConsignments.length
   )
-  const suggestionRows = sortedConsignments.map(mapConsignmentForView)
-  const rows = suggestionRows.slice(0, visibleCount)
+  // Format only the visible batch; suggestions need just the raw fields.
+  const rows = sortedConsignments
+    .slice(0, visibleCount)
+    .map(mapConsignmentForView)
 
   addGroupHeadings(rows, filters.sortBy)
 
@@ -63,7 +75,7 @@ const buildTabViewModel = (
 
   return {
     rows: shownRows,
-    suggestionRows,
+    suggestionOptions: buildSuggestionOptions(sortedConsignments),
     resultsSuppressed,
     totalCount: consignments.length,
     filteredTotalCount: resultsSuppressed ? 0 : sortedConsignments.length,
@@ -122,16 +134,6 @@ const splitConsignmentsByStatus = (consignments) => ({
   )
 })
 
-const getSortedUniqueValues = (values) =>
-  [...new Set(values)].sort((first, second) =>
-    first.localeCompare(second, 'en-GB')
-  )
-
-const buildSuggestionOptions = (listedRows) =>
-  getSortedUniqueValues(
-    listedRows.flatMap(({ reference, importer }) => [reference, importer])
-  )
-
 const buildDashboardFilterOptions = (consignments) => {
   const uniqueImporters = getSortedUniqueValues(
     consignments.map((consignment) => consignment.importer)
@@ -184,8 +186,8 @@ const getDashboardTabLinks = (
 const getDashboardFilterOptions = (consignments, active, completed) => ({
   ...buildDashboardFilterOptions(consignments),
   suggestionsByTab: {
-    [ACTIVE_TAB]: buildSuggestionOptions(active.suggestionRows),
-    [COMPLETED_TAB]: buildSuggestionOptions(completed.suggestionRows)
+    [ACTIVE_TAB]: active.suggestionOptions,
+    [COMPLETED_TAB]: completed.suggestionOptions
   }
 })
 
