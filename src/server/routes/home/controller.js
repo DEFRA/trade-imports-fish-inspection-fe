@@ -10,6 +10,8 @@ import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 
 const mockAuthPath = '/mock-auth'
+const CATCH_CERTIFICATE_LABEL = 'Catch certificate'
+const CATCH_CERTIFICATES_EVIDENCE_TYPE = 'Catch certificates'
 const catchCertificatePdfPath = fileURLToPath(
   new URL(
     '../../data/sample-documents/catch-certificate-sample.pdf',
@@ -17,7 +19,7 @@ const catchCertificatePdfPath = fileURLToPath(
   )
 )
 const evidenceTypeLabels = {
-  'Catch certificates': 'Catch certificate',
+  [CATCH_CERTIFICATES_EVIDENCE_TYPE]: CATCH_CERTIFICATE_LABEL,
   'Processing statements': 'Processing statement',
   'Non-Manipulation Document (NMD)': 'Non-Manipulation Document (NMD)',
   'Additional documents': 'Additional document'
@@ -90,13 +92,13 @@ const buildCatchCertificateDetails = () => ({
 
 const buildDocumentPagination = (consignment, reference) => {
   const certificates = consignment.evidenceRows.find(
-    ({ type }) => type === 'Catch certificates'
+    ({ type }) => type === CATCH_CERTIFICATES_EVIDENCE_TYPE
   ).references
   const currentIndex = certificates.findIndex(({ id }) => id === reference)
   const toPageLink = (certificate, direction) => ({
     href: `/inspection/${encodeURIComponent(consignment.reference)}/evidence/catch-certificate/${encodeURIComponent(certificate.id)}`,
     text: direction,
-    labelText: `Catch certificate: ${certificate.id}`
+    labelText: `${CATCH_CERTIFICATE_LABEL}: ${certificate.id}`
   })
 
   return {
@@ -231,7 +233,7 @@ export const evidenceController = {
     )
     const evidence = consignment?.evidenceRows.find(
       ({ type, references }) =>
-        type === 'Catch certificates' &&
+        type === CATCH_CERTIFICATES_EVIDENCE_TYPE &&
         references.some(({ id }) => id === request.params.id)
     )
 
@@ -263,7 +265,7 @@ export const catchCertificatePdfController = {
     )
     const evidence = consignment?.evidenceRows.find(
       ({ type, references }) =>
-        type === 'Catch certificates' &&
+        type === CATCH_CERTIFICATES_EVIDENCE_TYPE &&
         references.some(({ id }) => id === request.params.id)
     )
 
