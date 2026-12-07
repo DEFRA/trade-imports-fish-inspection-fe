@@ -8,6 +8,7 @@ import { buildInspectionConsignmentViewModel } from '../inspection/services/insp
 import { findMockUser, mockUsers } from '../inspection/mock-users.js'
 import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
 
 const mockAuthPath = '/mock-auth'
 const evidenceTypeLabels = {
@@ -17,7 +18,25 @@ const evidenceTypeLabels = {
   'Additional documents': 'Additional document'
 }
 
+const inspectionsPath = '/inspections'
+const localOrigin = 'http://localhost'
 export const mockAuthEnabled = config.get('authMode') === 'mock'
+
+function getDashboardReturnUrl(returnUrl) {
+  if (!isSafeRedirect(returnUrl)) {
+    return inspectionsPath
+  }
+
+  const parsedUrl = new URL(returnUrl, localOrigin)
+  if (
+    parsedUrl.origin !== localOrigin ||
+    parsedUrl.pathname !== inspectionsPath
+  ) {
+    return inspectionsPath
+  }
+
+  return `${parsedUrl.pathname}${parsedUrl.search}${parsedUrl.hash}`
+}
 
 function forbidden(
   h,
@@ -55,10 +74,7 @@ function requirePhaUser(handler) {
 
 export const homeController = {
   handler: requirePhaUser((request, h, user) => {
-    request.yar.set(
-      'inspection-dashboard-url',
-      `${request.url.pathname}${request.url.search}`
-    )
+    const dashboardUrl = `${request.url.pathname}${request.url.search}`
 
     const query = request.query['clear-filters']
       ? getClearFiltersQuery(request.query)
@@ -83,7 +99,7 @@ export const homeController = {
       redirectQuery.set('tab', 'active')
 
       return h.redirect(
-        `/inspections?${redirectQuery.toString()}#active-results`
+        `${inspectionsPath}?${redirectQuery.toString()}#active-results`
       )
     }
 
@@ -91,6 +107,9 @@ export const homeController = {
       pageTitle: 'Dashboard',
       basePath: '',
       user,
+      returnUrlQuery: new URLSearchParams({
+        returnUrl: dashboardUrl
+      }).toString(),
       ...dashboard
     })
   })
@@ -111,8 +130,7 @@ export const consignmentController = {
       basePath: '',
       user,
       consignment,
-      dashboardUrl:
-        request.yar.get('inspection-dashboard-url') || '/inspections'
+      dashboardUrl: getDashboardReturnUrl(request.query.returnUrl)
     })
   })
 }
@@ -175,7 +193,7 @@ export const accountController = {
 export const signOutController = {
   handler(request, h) {
     request.yar.clear('mock-user')
-    return h.redirect(mockAuthEnabled ? mockAuthPath : '/inspections')
+    return h.redirect(mockAuthEnabled ? mockAuthPath : inspectionsPath)
   }
 }
 
@@ -211,7 +229,7 @@ export const mockAuthController = {
       }
 
       request.yar.set('mock-user', user)
-      return h.redirect('/inspections')
+      return h.redirect(inspectionsPath)
     }
   }
 }

@@ -30,25 +30,6 @@ describe('#homeController', () => {
       .join('; ')
   }
 
-  const updatedCookiesFor = (cookie, response) => {
-    const cookies = new Map(
-      cookie.split('; ').map((item) => {
-        const separator = item.indexOf('=')
-        return [item.slice(0, separator), item.slice(separator + 1)]
-      })
-    )
-    const setCookies = response.headers['set-cookie'] || []
-    for (const setCookie of [].concat(setCookies)) {
-      const item = setCookie.split(';')[0]
-      const separator = item.indexOf('=')
-      cookies.set(item.slice(0, separator), item.slice(separator + 1))
-    }
-
-    return [...cookies.entries()]
-      .map(([name, value]) => `${name}=${value}`)
-      .join('; ')
-  }
-
   const signInAs = async (mockUser) => {
     const signInPage = await server.inject({
       method: 'GET',
@@ -298,8 +279,10 @@ describe('#homeController', () => {
     expect($('#active .inspection-dashboard__reference')).toHaveLength(10)
     $('.inspection-dashboard__reference').each((_, reference) => {
       expect(reference.tagName).toBe('a')
-      expect($(reference).attr('href')).toBe(
-        `/inspection/${$(reference).text().trim()}`
+      expect($(reference).attr('href')).toMatch(
+        new RegExp(
+          `^/inspection/${$(reference).text().trim()}\\?returnUrl=%2Finspections`
+        )
       )
     })
     expect($('tr[role="link"], tr[data-row-href]')).toHaveLength(0)
@@ -706,25 +689,50 @@ describe('#homeController', () => {
     expect($('a.govuk-back-link').attr('href')).toBe('/inspections')
   })
 
-  test('restores the dashboard query when returning from a consignment', async () => {
+  test('preserves the originating dashboard URL when another tab loads a dashboard', async () => {
     const { cookie } = await signInAs('felixstowe-test')
-    const dashboardUrl =
-      '/inspections?tab=completed&quick-filter=completed-today&search=North%20Star&filter-origin=France&sort-by=arrival-date&sort-order=desc'
-    const dashboardResponse = await server.inject({
+    const firstDashboardUrl = '/inspections?tab=active&search=GB-IUU-2026-11002'
+    const secondDashboardUrl =
+      '/inspections?tab=active&search=GB-IUU-2026-11006'
+    const firstDashboardResponse = await server.inject({
       method: 'GET',
-      url: dashboardUrl,
+      url: firstDashboardUrl,
       headers: { cookie }
     })
+    const secondDashboardResponse = await server.inject({
+      method: 'GET',
+      url: secondDashboardUrl,
+      headers: { cookie }
+    })
+    const consignmentUrl = cheerio
+      .load(firstDashboardResponse.payload)('.inspection-dashboard__reference')
+      .first()
+      .attr('href')
     const consignmentResponse = await server.inject({
       method: 'GET',
-      url: '/inspection/GB-IUU-2026-11002',
-      headers: { cookie: updatedCookiesFor(cookie, dashboardResponse) }
+      url: consignmentUrl,
+      headers: { cookie }
     })
     const $ = cheerio.load(consignmentResponse.payload)
 
-    expect(dashboardResponse.statusCode).toBe(200)
+    expect(firstDashboardResponse.statusCode).toBe(200)
+    expect(secondDashboardResponse.statusCode).toBe(200)
     expect(consignmentResponse.statusCode).toBe(200)
-    expect($('a.govuk-back-link').attr('href')).toBe(dashboardUrl)
+    expect(consignmentUrl).toContain(encodeURIComponent(firstDashboardUrl))
+    expect($('a.govuk-back-link').attr('href')).toBe(firstDashboardUrl)
+  })
+
+  test('uses the dashboard fallback for an unsafe consignment return URL', async () => {
+    const response = await getDashboardAs(
+      'felixstowe-test',
+      `/inspection/GB-IUU-2026-11002?${new URLSearchParams({
+        returnUrl: 'https://example.com'
+      })}`
+    )
+    const $ = cheerio.load(response.payload)
+
+    expect(response.statusCode).toBe(200)
+    expect($('a.govuk-back-link').attr('href')).toBe('/inspections')
   })
 
   test('shows a generated vessel for consignment GB-IUU-2026-11006', async () => {
@@ -917,7 +925,7 @@ describe('#homeController', () => {
     expect($('#active .inspection-dashboard__reference')).toHaveLength(10)
     expect(
       $('#active a.inspection-dashboard__reference').first().attr('href')
-    ).toMatch(/^\/inspection\/GB-IUU-2026-2\d{4}$/)
+    ).toMatch(/^\/inspection\/GB-IUU-2026-2\d{4}\?returnUrl=%2Finspections$/)
     expect($('.govuk-tabs__list').text()).toContain('Active (38)')
     expect($('.govuk-tabs__list').text()).toContain('Completed (4)')
     expect(
