@@ -326,6 +326,21 @@ describe('application browser initialization', () => {
     )
   })
 
+  test('clears active-only filters when persisting the completed tab', async () => {
+    const { replaceState } = await initializeApplication({
+      hash: '#completed',
+      href: 'http://example.test/inspections?tab=active&filter-status=IN_PROGRESS&quick-filter=in-progress&quick-filter=completed-today&filter-origin=France#completed',
+      selectedTab: { getAttribute: vi.fn(() => '#completed') },
+      tabs: createDashboardTabs()
+    })
+
+    expect(replaceState).toHaveBeenLastCalledWith(
+      null,
+      '',
+      '/inspections?tab=completed&quick-filter=completed-today&filter-origin=France'
+    )
+  })
+
   test('keeps consignment section fragments and scroll position', async () => {
     const evidenceHeading = { dataset: {} }
     const { windowListeners, replaceState } = await initializeApplication({

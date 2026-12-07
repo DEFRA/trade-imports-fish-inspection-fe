@@ -154,13 +154,29 @@ if (initialTab || resultsTab || isDashboardTabFragment) {
   // The fragment may have chosen the tab, so keep it in the query to survive reloads.
   const selectedDashboardTab = initialTab || (isDashboardTabFragment && hashId)
   let queryString = search
-  if (
+  const shouldPersistSelectedTab =
     dashboardTabIds.includes(selectedDashboardTab) &&
     searchParams.get('tab') !== selectedDashboardTab &&
     (searchParams.has('tab') || selectedDashboardTab !== 'active')
-  ) {
-    searchParams.set('tab', selectedDashboardTab)
-    queryString = `?${searchParams.toString()}`
+  const hasCompletedOnlyFilters =
+    selectedDashboardTab === 'completed' &&
+    (searchParams.has('filter-status') ||
+      searchParams.getAll('quick-filter').includes('in-progress'))
+
+  if (shouldPersistSelectedTab || hasCompletedOnlyFilters) {
+    const updatedSearchParams = new URLSearchParams()
+    for (const [name, value] of searchParams) {
+      if (
+        selectedDashboardTab === 'completed' &&
+        (name === 'filter-status' ||
+          (name === 'quick-filter' && value === 'in-progress'))
+      ) {
+        continue
+      }
+      updatedSearchParams.append(name, value)
+    }
+    updatedSearchParams.set('tab', selectedDashboardTab)
+    queryString = `?${updatedSearchParams.toString()}`
   }
 
   window.history.replaceState(
