@@ -677,6 +677,22 @@ describe('#homeController', () => {
     expect(unflagged('.inspection-overview__warning')).toHaveLength(0)
   })
 
+  test('closes each filter panel before its form', async () => {
+    const response = await getDashboardAs('felixstowe-test')
+
+    expect(
+      response.payload.match(/<form[^>]*data-inspection-sort-form/g)
+    ).toHaveLength(2)
+    expect(response.payload).not.toMatch(/<\/form>\s*<\/div>/)
+    expect(
+      cheerio
+        .load(response.payload)(
+          'form[data-inspection-sort-form] > .inspection-dashboard__filter-panel'
+        )
+        .find('button[type="submit"]')
+    ).toHaveLength(6)
+  })
+
   test('shows a back link to inspections on the consignment overview', async () => {
     const response = await getDashboardAs(
       'felixstowe-test',

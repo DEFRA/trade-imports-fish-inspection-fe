@@ -215,7 +215,7 @@ describe('application browser initialization', () => {
       expect(window.history.replaceState).toHaveBeenLastCalledWith(
         null,
         '',
-        '/inspections?tab=completed'
+        `/inspections?tab=${tab}`
       )
       windowListeners.get('pageshow')({ persisted: false })
       expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
@@ -309,6 +309,21 @@ describe('application browser initialization', () => {
       '#completed'
     )
     expect(window.tabsInitializationHash).toBe('#completed')
+  })
+
+  test('keeps the fragment-selected tab in the query when the fragment is removed', async () => {
+    const { replaceState } = await initializeApplication({
+      hash: '#completed',
+      href: 'http://example.test/inspections?tab=active&search=North%20Star#completed',
+      selectedTab: { getAttribute: vi.fn(() => '#completed') },
+      tabs: createDashboardTabs()
+    })
+
+    expect(replaceState).toHaveBeenLastCalledWith(
+      null,
+      '',
+      '/inspections?tab=completed&search=North+Star'
+    )
   })
 
   test('keeps consignment section fragments and scroll position', async () => {

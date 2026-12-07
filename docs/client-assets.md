@@ -31,7 +31,7 @@ For each `.inspection-action-options` radio group in the action form, it shows t
 
 For each `[data-decision-confirmation]` element, it is shown only while the `inspection-action` radio with value `issue-decision` is checked, and updated on each radio `change`.
 
-For each `[data-goods-toggle]` button it hides the rows controlled by `aria-controls`, reveals the button, and toggles the rows and the button's `aria-expanded` and text (`Show more` / `Show less`) on click.
+For each `[data-goods-toggle]` button (the Goods table and the extra commodity codes) it hides the element controlled by `aria-controls`, reveals the button, and toggles the rows and the button's `aria-expanded` and text (`Show more` / `Show less`) on click.
 
 For each `[data-inspection-search]` container it provides accessible reference and importer suggestions: matches are case-insensitive, the matching text is highlighted, suggestions are refreshed on input, focus and click, Up/Down arrow keys move through suggestions (wrapping around), Enter selects the active one, and Escape, Tab (which keeps its default focus behaviour) or clicking outside closes the list. Selecting a suggestion submits the form. The clear-search button empties the input, refocuses it and submits the form; a live region announces the number of suggestions. The script does not submit the form when other controls, such as the sort control, change; the user applies those changes with the form's submit button.
 

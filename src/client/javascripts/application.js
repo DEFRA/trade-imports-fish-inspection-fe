@@ -149,7 +149,20 @@ const isDashboardTabFragment = dashboardTabIds.includes(hashId)
 // Tabs reads the hash only during setup. Drop it afterwards so reloads, history entries
 // and sign-in redirects do not jump to the tab panel (the search and filter section).
 if (initialTab || resultsTab || isDashboardTabFragment) {
-  const { pathname, search: queryString } = new URL(window.location.href)
+  const { pathname, search, searchParams } = new URL(window.location.href)
+
+  // The fragment may have chosen the tab, so keep it in the query to survive reloads.
+  const selectedDashboardTab = initialTab || (isDashboardTabFragment && hashId)
+  let queryString = search
+  if (
+    dashboardTabIds.includes(selectedDashboardTab) &&
+    searchParams.get('tab') !== selectedDashboardTab &&
+    (searchParams.has('tab') || selectedDashboardTab !== 'active')
+  ) {
+    searchParams.set('tab', selectedDashboardTab)
+    queryString = `?${searchParams.toString()}`
+  }
+
   window.history.replaceState(
     window.history.state,
     '',
