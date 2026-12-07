@@ -25,7 +25,6 @@ import {
 } from './inspection-dashboard-links.js'
 import {
   buildDashboardFilters,
-  getClearFiltersQuery,
   normalizeString
 } from './inspection-dashboard-query.js'
 import {
@@ -273,10 +272,11 @@ const buildInspectionDashboardViewModel = (
   }
 }
 
+export { getClearFiltersQuery } from './inspection-dashboard-query.js'
+
 export {
   ALL_FILTER_VALUE,
   buildDashboardFilters,
-  getClearFiltersQuery,
   filterConsignments,
   sortConsignments,
   getSummaryCards,

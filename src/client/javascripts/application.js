@@ -14,6 +14,13 @@ const ARIA_EXPANDED = 'aria-expanded'
 const ARIA_ACTIVE_DESCENDANT = 'aria-activedescendant'
 const LISTBOX_OPTION_SELECTOR = '[role="option"]'
 const VISIBLE_ACTION_OPTION_COUNT = 3
+const TAB_SELECTOR = '.govuk-tabs__tab'
+const TAB_PARAM = 'tab'
+const ACTIVE_TAB = 'active'
+const COMPLETED_TAB = 'completed'
+const FILTER_STATUS_PARAM = 'filter-status'
+const QUICK_FILTER_PARAM = 'quick-filter'
+const IN_PROGRESS_QUICK_FILTER = 'in-progress'
 
 cookies.init()
 
@@ -117,10 +124,18 @@ createAll(SkipLink)
 
 const getSelectedTab = () => {
   const href = document
-    .querySelector('.govuk-tabs__list-item--selected .govuk-tabs__tab')
+    .querySelector(`.govuk-tabs__list-item--selected ${TAB_SELECTOR}`)
     ?.getAttribute('href')
   return href?.split('#').pop()
 }
+
+// The address bar may be rewritten for the selected tab, so keep the query the
+// server applied to the initial tab for return links back to that tab.
+const initialSearchParams = new URL(window.location.href).searchParams
+const initialQueryTab =
+  initialSearchParams.get(TAB_PARAM) === COMPLETED_TAB
+    ? COMPLETED_TAB
+    : ACTIVE_TAB
 
 const hashId = window.location.hash.slice(1)
 const hashTarget = document.getElementById(hashId)
@@ -139,9 +154,7 @@ createAll(Tabs)
 
 // Only dashboard fragments are cleaned up; other pages (such as consignment
 // sections) keep their fragments so deep links still land on the intended section.
-const dashboardTabIds = Array.from(
-  document.querySelectorAll('.govuk-tabs__tab')
-)
+const dashboardTabIds = Array.from(document.querySelectorAll(TAB_SELECTOR))
   .filter((tabLink) => tabLink.dataset.dashboardHref)
   .map((tabLink) => tabLink.getAttribute('href').split('#').pop())
 const isDashboardTabFragment = dashboardTabIds.includes(hashId)
@@ -164,7 +177,7 @@ if (dashboardTabIds.length) {
       const currentHash = window.location.hash.slice(1)
       const selectedTab = dashboardTabIds.includes(currentHash)
         ? currentHash
-        : new URL(window.location.href).searchParams.get('tab')
+        : new URL(window.location.href).searchParams.get(TAB_PARAM)
       if (
         !dashboardTabIds.includes(selectedTab) ||
         getSelectedTab() === selectedTab
@@ -173,7 +186,7 @@ if (dashboardTabIds.length) {
       }
 
       const selectedTabLink = Array.from(
-        document.querySelectorAll('.govuk-tabs__tab')
+        document.querySelectorAll(TAB_SELECTOR)
       ).find((tabLink) => tabLink.getAttribute('href') === `#${selectedTab}`)
       if (!selectedTabLink) {
         return
@@ -196,26 +209,28 @@ if (initialTab || resultsTab || isDashboardTabFragment) {
   let queryString = search
   const shouldPersistSelectedTab =
     dashboardTabIds.includes(selectedDashboardTab) &&
-    searchParams.get('tab') !== selectedDashboardTab &&
-    (searchParams.has('tab') || selectedDashboardTab !== 'active')
+    searchParams.get(TAB_PARAM) !== selectedDashboardTab &&
+    (searchParams.has(TAB_PARAM) || selectedDashboardTab !== ACTIVE_TAB)
   const hasCompletedOnlyFilters =
-    selectedDashboardTab === 'completed' &&
-    (searchParams.has('filter-status') ||
-      searchParams.getAll('quick-filter').includes('in-progress'))
+    selectedDashboardTab === COMPLETED_TAB &&
+    (searchParams.has(FILTER_STATUS_PARAM) ||
+      searchParams
+        .getAll(QUICK_FILTER_PARAM)
+        .includes(IN_PROGRESS_QUICK_FILTER))
 
   if (shouldPersistSelectedTab || hasCompletedOnlyFilters) {
     const updatedSearchParams = new URLSearchParams()
     for (const [name, value] of searchParams) {
       if (
-        selectedDashboardTab === 'completed' &&
-        (name === 'filter-status' ||
-          (name === 'quick-filter' && value === 'in-progress'))
+        selectedDashboardTab === COMPLETED_TAB &&
+        (name === FILTER_STATUS_PARAM ||
+          (name === QUICK_FILTER_PARAM && value === IN_PROGRESS_QUICK_FILTER))
       ) {
         continue
       }
       updatedSearchParams.append(name, value)
     }
-    updatedSearchParams.set('tab', selectedDashboardTab)
+    updatedSearchParams.set(TAB_PARAM, selectedDashboardTab)
     queryString = `?${updatedSearchParams.toString()}`
   }
 
@@ -232,23 +247,27 @@ const updateConsignmentReturnLinks = (tab) => {
   }
 
   const dashboardUrl = new URL(window.location.href)
-  const searchParams = new URLSearchParams(dashboardUrl.searchParams)
-  if (searchParams.has('tab') || tab !== 'active') {
-    searchParams.set('tab', tab)
+  const searchParams = new URLSearchParams(
+    tab === initialQueryTab ? initialSearchParams : dashboardUrl.searchParams
+  )
+  if (searchParams.has(TAB_PARAM) || tab !== ACTIVE_TAB) {
+    searchParams.set(TAB_PARAM, tab)
   }
-  if (tab === 'completed') {
-    searchParams.delete('filter-status')
+  if (tab === COMPLETED_TAB) {
+    searchParams.delete(FILTER_STATUS_PARAM)
     const quickFilters = searchParams
-      .getAll('quick-filter')
-      .filter((filter) => filter !== 'in-progress')
-    searchParams.delete('quick-filter')
+      .getAll(QUICK_FILTER_PARAM)
+      .filter((filter) => filter !== IN_PROGRESS_QUICK_FILTER)
+    searchParams.delete(QUICK_FILTER_PARAM)
     quickFilters.forEach((filter) =>
-      searchParams.append('quick-filter', filter)
+      searchParams.append(QUICK_FILTER_PARAM, filter)
     )
   }
 
   const queryString = searchParams.toString()
-  const returnUrl = `${dashboardUrl.pathname}${queryString ? `?${queryString}` : ''}`
+  const returnUrl = queryString
+    ? `${dashboardUrl.pathname}?${queryString}`
+    : dashboardUrl.pathname
   document
     .querySelectorAll('[data-dashboard-return-link]')
     .forEach((consignmentLink) => {
@@ -488,7 +507,7 @@ if (resultsTab && !inspectionErrorSummary) {
 }
 
 const updateSummaryCards = (tab) => {
-  if (tab !== 'active' && tab !== 'completed') {
+  if (tab !== ACTIVE_TAB && tab !== COMPLETED_TAB) {
     return
   }
 
@@ -507,7 +526,7 @@ const updateSummaryCards = (tab) => {
     })
 }
 
-document.querySelectorAll('.govuk-tabs__tab').forEach((tabLink) => {
+document.querySelectorAll(TAB_SELECTOR).forEach((tabLink) => {
   tabLink.addEventListener('click', (event) => {
     const targetTab = tabLink.getAttribute('href').split('#').pop()
     if (isRestoringResponsiveTab) {
@@ -535,9 +554,9 @@ document.querySelectorAll('.govuk-tabs__tab').forEach((tabLink) => {
   })
 })
 
-const selectedTab = getSelectedTab()
-if (selectedTab) {
-  updateSummaryCards(selectedTab)
+const currentSelectedTab = getSelectedTab()
+if (currentSelectedTab) {
+  updateSummaryCards(currentSelectedTab)
 }
 
 window.addEventListener('hashchange', () => {

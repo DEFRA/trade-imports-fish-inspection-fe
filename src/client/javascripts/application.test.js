@@ -456,6 +456,36 @@ describe('application browser initialization', () => {
     )
   })
 
+  test('keeps the active status filter in return links after the address bar is rewritten for the completed tab', async () => {
+    const consignmentLink = createElement('a')
+    consignmentLink.setAttribute(
+      'href',
+      '/inspection/GB-IUU-2026-11002?returnUrl=%2Finspections'
+    )
+    const { windowListeners } = await initializeApplication({
+      hash: '#completed',
+      href: 'http://example.test/inspections?tab=active&filter-status=IN_PROGRESS&page=2#completed',
+      search: '?tab=active&filter-status=IN_PROGRESS&page=2',
+      resultsCounts: { completed: { dataset: {} } },
+      consignmentLinks: [consignmentLink],
+      tabs: createDashboardTabs()
+    })
+    const getReturnUrl = () =>
+      new URL(
+        consignmentLink.getAttribute('href'),
+        'http://example.test'
+      ).searchParams.get('returnUrl')
+
+    expect(getReturnUrl()).toBe('/inspections?tab=completed&page=2')
+
+    window.location.hash = '#active'
+    windowListeners.get('hashchange')()
+
+    expect(getReturnUrl()).toBe(
+      '/inspections?tab=active&filter-status=IN_PROGRESS&page=2'
+    )
+  })
+
   test('updates notification return links after an in-page tab switch', async () => {
     const consignmentLink = createElement('a')
     consignmentLink.setAttribute(
