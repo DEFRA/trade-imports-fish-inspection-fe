@@ -145,6 +145,41 @@ const dashboardTabIds = Array.from(
   .filter((tabLink) => tabLink.dataset.dashboardHref)
   .map((tabLink) => tabLink.getAttribute('href').split('#').pop())
 const isDashboardTabFragment = dashboardTabIds.includes(hashId)
+let isRestoringResponsiveTab = false
+
+if (dashboardTabIds.length) {
+  const breakpoint = window
+    .getComputedStyle(document.documentElement)
+    .getPropertyValue('--govuk-breakpoint-tablet')
+    .trim()
+  const tabsMediaQuery = window.matchMedia(`(min-width: ${breakpoint})`)
+  tabsMediaQuery.addEventListener('change', ({ matches }) => {
+    if (!matches) {
+      return
+    }
+
+    window.requestAnimationFrame(() => {
+      const selectedTab = new URL(window.location.href).searchParams.get('tab')
+      if (
+        !dashboardTabIds.includes(selectedTab) ||
+        getSelectedTab() === selectedTab
+      ) {
+        return
+      }
+
+      const selectedTabLink = Array.from(
+        document.querySelectorAll('.govuk-tabs__tab')
+      ).find((tabLink) => tabLink.getAttribute('href') === `#${selectedTab}`)
+      if (!selectedTabLink) {
+        return
+      }
+
+      isRestoringResponsiveTab = true
+      selectedTabLink.click()
+      isRestoringResponsiveTab = false
+    })
+  })
+}
 
 // Tabs reads the hash only during setup. Drop it afterwards so reloads, history entries
 // and sign-in redirects do not jump to the tab panel (the search and filter section).
@@ -470,6 +505,12 @@ const updateSummaryCards = (tab) => {
 document.querySelectorAll('.govuk-tabs__tab').forEach((tabLink) => {
   tabLink.addEventListener('click', (event) => {
     const targetTab = tabLink.getAttribute('href').split('#').pop()
+    if (isRestoringResponsiveTab) {
+      updateSummaryCards(targetTab)
+      updateConsignmentReturnLinks(targetTab)
+      return
+    }
+
     const dashboardHref = tabLink.dataset.dashboardHref
     if (dashboardHref) {
       const currentUrl = new URL(window.location.href)

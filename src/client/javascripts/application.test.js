@@ -85,7 +85,13 @@ const initializeApplication = async (browserElements = {}) => {
   } = browserElements
   const windowListeners = new Map()
   const documentListeners = new Map()
+  const mediaQueryListeners = new Map()
   const location = { hash, search, href, assign: locationAssign }
+  const tabsMediaQuery = {
+    addEventListener: vi.fn((event, listener) =>
+      mediaQueryListeners.set(event, listener)
+    )
+  }
   const replaceState = vi.fn((_state, _title, url) => {
     const updatedUrl = new URL(url, location.href)
     location.hash = updatedUrl.hash
@@ -96,11 +102,17 @@ const initializeApplication = async (browserElements = {}) => {
     addEventListener: vi.fn((event, listener) =>
       windowListeners.set(event, listener)
     ),
+    getComputedStyle: vi.fn(() => ({
+      getPropertyValue: vi.fn(() => '40.0625em')
+    })),
     location,
+    matchMedia: vi.fn(() => tabsMediaQuery),
+    requestAnimationFrame: vi.fn((callback) => callback()),
     scrollTo: vi.fn(),
     history: { replaceState, state: null }
   })
   vi.stubGlobal('document', {
+    documentElement: {},
     addEventListener: vi.fn((event, listener) =>
       documentListeners.set(event, listener)
     ),
@@ -136,9 +148,11 @@ const initializeApplication = async (browserElements = {}) => {
     cookies,
     govukFrontend,
     documentListeners,
+    mediaQueryListeners,
     windowListeners,
     locationAssign,
-    replaceState
+    replaceState,
+    tabsMediaQuery
   }
 }
 
@@ -326,6 +340,36 @@ describe('application browser initialization', () => {
       '',
       '/inspections?tab=completed&search=North+Star'
     )
+  })
+
+  test('restores the query-selected tab after responsive tab reinitialization', async () => {
+    let selectedTabId = 'completed'
+    const activeTab = createElement('a')
+    activeTab.setAttribute('href', '#active')
+    activeTab.dataset.dashboardHref = '/inspections?tab=active#active'
+    const completedTab = createElement('a')
+    completedTab.setAttribute('href', '#completed')
+    completedTab.dataset.dashboardHref = '/inspections?tab=completed#completed'
+    completedTab.click = vi.fn(() => {
+      selectedTabId = 'completed'
+      completedTab.listeners.get('click')({ preventDefault: vi.fn() })
+    })
+    const selectedTab = {
+      getAttribute: vi.fn(() => `#${selectedTabId}`)
+    }
+
+    const { mediaQueryListeners } = await initializeApplication({
+      hash: '',
+      href: 'http://example.test/inspections?tab=completed&filter-origin=France',
+      selectedTab,
+      tabs: [activeTab, completedTab]
+    })
+
+    selectedTabId = 'active'
+    mediaQueryListeners.get('change')({ matches: true })
+
+    expect(completedTab.click).toHaveBeenCalledOnce()
+    expect(selectedTabId).toBe('completed')
   })
 
   test('updates consignment return links to the client-selected tab', async () => {
