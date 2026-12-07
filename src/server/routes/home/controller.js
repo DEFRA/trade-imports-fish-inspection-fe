@@ -275,6 +275,7 @@ export const catchCertificatePdfController = {
 
     return h.file(catchCertificatePdfPath, {
       confine: false,
+      mode: 'inline',
       filename: `${request.params.id}.pdf`
     })
   })
