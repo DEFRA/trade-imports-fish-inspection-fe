@@ -186,24 +186,46 @@ if (initialTab || resultsTab || isDashboardTabFragment) {
   )
 }
 
-const consignmentLinks = document.querySelectorAll(
-  '[data-dashboard-return-link]'
-)
-if (consignmentLinks.length) {
+const updateConsignmentReturnLinks = (tab) => {
+  if (!dashboardTabIds.includes(tab)) {
+    return
+  }
+
   const dashboardUrl = new URL(window.location.href)
-  const returnUrl = `${dashboardUrl.pathname}${dashboardUrl.search}`
-  consignmentLinks.forEach((consignmentLink) => {
-    const consignmentUrl = new URL(
-      consignmentLink.getAttribute('href'),
-      dashboardUrl
+  const searchParams = new URLSearchParams(dashboardUrl.searchParams)
+  if (searchParams.has('tab') || tab !== 'active') {
+    searchParams.set('tab', tab)
+  }
+  if (tab === 'completed') {
+    searchParams.delete('filter-status')
+    const quickFilters = searchParams
+      .getAll('quick-filter')
+      .filter((filter) => filter !== 'in-progress')
+    searchParams.delete('quick-filter')
+    quickFilters.forEach((filter) =>
+      searchParams.append('quick-filter', filter)
     )
-    consignmentUrl.searchParams.set('returnUrl', returnUrl)
-    consignmentLink.setAttribute(
-      'href',
-      `${consignmentUrl.pathname}${consignmentUrl.search}${consignmentUrl.hash}`
-    )
-  })
+  }
+
+  const queryString = searchParams.toString()
+  const returnUrl = `${dashboardUrl.pathname}${queryString ? `?${queryString}` : ''}`
+  document
+    .querySelectorAll('[data-dashboard-return-link]')
+    .forEach((consignmentLink) => {
+      const consignmentUrl = new URL(
+        consignmentLink.getAttribute('href'),
+        dashboardUrl
+      )
+      consignmentUrl.searchParams.set('returnUrl', returnUrl)
+      consignmentLink.setAttribute(
+        'href',
+        `${consignmentUrl.pathname}${consignmentUrl.search}${consignmentUrl.hash}`
+      )
+    })
 }
+updateConsignmentReturnLinks(
+  initialTab || (isDashboardTabFragment && hashId) || serverTab
+)
 
 // A tab-only fragment from an older link makes the browser scroll to the panel.
 if (isDashboardTabFragment) {
@@ -463,6 +485,7 @@ document.querySelectorAll('.govuk-tabs__tab').forEach((tabLink) => {
     }
 
     updateSummaryCards(targetTab)
+    updateConsignmentReturnLinks(targetTab)
   })
 })
 
@@ -471,6 +494,8 @@ if (selectedTab) {
   updateSummaryCards(selectedTab)
 }
 
-window.addEventListener('hashchange', () =>
-  updateSummaryCards(window.location.hash.slice(1))
-)
+window.addEventListener('hashchange', () => {
+  const tab = window.location.hash.slice(1)
+  updateSummaryCards(tab)
+  updateConsignmentReturnLinks(tab)
+})

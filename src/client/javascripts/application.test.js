@@ -353,6 +353,33 @@ describe('application browser initialization', () => {
     )
   })
 
+  test('updates notification return links after an in-page tab switch', async () => {
+    const consignmentLink = createElement('a')
+    consignmentLink.setAttribute(
+      'href',
+      '/inspection/GB-IUU-2026-11002?returnUrl=%2Finspections%3Ftab%3Dactive'
+    )
+    const { windowListeners } = await initializeApplication({
+      hash: '#active',
+      href: 'http://example.test/inspections?tab=active&filter-origin=France#active',
+      consignmentLinks: [consignmentLink],
+      tabs: createDashboardTabs()
+    })
+
+    window.location.hash = '#completed'
+    window.location.href =
+      'http://example.test/inspections?tab=active&filter-origin=France#completed'
+    windowListeners.get('hashchange')()
+
+    const consignmentUrl = new URL(
+      consignmentLink.getAttribute('href'),
+      'http://example.test'
+    )
+    expect(consignmentUrl.searchParams.get('returnUrl')).toBe(
+      '/inspections?tab=completed&filter-origin=France'
+    )
+  })
+
   test('clears active-only filters when persisting the completed tab', async () => {
     const { replaceState } = await initializeApplication({
       hash: '#completed',
