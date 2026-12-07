@@ -687,7 +687,23 @@ describe('#homeController', () => {
     )
     expect(pdfResponse.statusCode).toBe(200)
     expect(pdfResponse.headers['content-type']).toContain('application/pdf')
+    expect(pdfResponse.headers['content-disposition']).toBe(
+      `inline; filename=${encodeURIComponent(`${certificateReference}.pdf`)}`
+    )
     expect(pdfResponse.payload.slice(0, 4)).toBe('%PDF')
+  })
+
+  test('does not serve a catch certificate PDF outside its consignment scope', async () => {
+    const invalidPdfUrls = [
+      '/inspection/GB-IUU-2026-11002/evidence/catch-certificate/CC-ES-21002-01/file',
+      '/inspection/GB-IUU-2026-99999/evidence/catch-certificate/CC-FR-11002-01/file'
+    ]
+
+    for (const url of invalidPdfUrls) {
+      const response = await getDashboardAs('felixstowe-test', url)
+
+      expect(response.statusCode).toBe(404)
+    }
   })
 
   test('provides previous and next links between catch certificates', async () => {
