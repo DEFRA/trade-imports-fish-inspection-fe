@@ -372,6 +372,65 @@ describe('application browser initialization', () => {
     expect(selectedTabId).toBe('completed')
   })
 
+  test.each([
+    ['completed', 'active'],
+    ['active', 'completed']
+  ])(
+    'prefers the %s tab fragment over a stale %s query after resizing',
+    async (fragmentTab, staleQueryTab) => {
+      let selectedTabId = staleQueryTab
+      const tabs = ['active', 'completed'].map((tab) => {
+        const tabLink = createElement('a')
+        tabLink.setAttribute('href', `#${tab}`)
+        tabLink.dataset.dashboardHref = `/inspections?tab=${tab}#${tab}`
+        tabLink.click = vi.fn(() => {
+          selectedTabId = tab
+          tabLink.listeners.get('click')({ preventDefault: vi.fn() })
+        })
+        return tabLink
+      })
+      const { mediaQueryListeners } = await initializeApplication({
+        hash: '',
+        href: `http://example.test/inspections?tab=${staleQueryTab}`,
+        selectedTab: { getAttribute: vi.fn(() => `#${selectedTabId}`) },
+        tabs
+      })
+
+      // Keyboard navigation changes the fragment without touching the query.
+      window.location.hash = `#${fragmentTab}`
+      window.location.href = `http://example.test/inspections?tab=${staleQueryTab}#${fragmentTab}`
+      selectedTabId = staleQueryTab
+      mediaQueryListeners.get('change')({ matches: true })
+
+      const [activeTab, completedTab] = tabs
+      const fragmentLink = fragmentTab === 'active' ? activeTab : completedTab
+      const staleLink = fragmentTab === 'active' ? completedTab : activeTab
+      expect(fragmentLink.click).toHaveBeenCalledOnce()
+      expect(staleLink.click).not.toHaveBeenCalled()
+      expect(selectedTabId).toBe(fragmentTab)
+    }
+  )
+
+  test('does not click a tab again when the fragment tab is already selected after resizing', async () => {
+    const tabs = createDashboardTabs()
+    tabs.forEach((tabLink) => {
+      tabLink.click = vi.fn()
+    })
+    const { mediaQueryListeners } = await initializeApplication({
+      hash: '',
+      href: 'http://example.test/inspections?tab=active',
+      selectedTab: { getAttribute: vi.fn(() => '#completed') },
+      tabs
+    })
+
+    window.location.hash = '#completed'
+    window.location.href =
+      'http://example.test/inspections?tab=active#completed'
+    mediaQueryListeners.get('change')({ matches: true })
+
+    tabs.forEach((tabLink) => expect(tabLink.click).not.toHaveBeenCalled())
+  })
+
   test('updates consignment return links to the client-selected tab', async () => {
     const consignmentLink = createElement('a')
     consignmentLink.setAttribute(

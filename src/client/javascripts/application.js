@@ -159,7 +159,12 @@ if (dashboardTabIds.length) {
     }
 
     window.requestAnimationFrame(() => {
-      const selectedTab = new URL(window.location.href).searchParams.get('tab')
+      // A tab fragment (set by keyboard or click navigation) is newer than the
+      // query, which is only written on load, so it takes priority.
+      const currentHash = window.location.hash.slice(1)
+      const selectedTab = dashboardTabIds.includes(currentHash)
+        ? currentHash
+        : new URL(window.location.href).searchParams.get('tab')
       if (
         !dashboardTabIds.includes(selectedTab) ||
         getSelectedTab() === selectedTab
