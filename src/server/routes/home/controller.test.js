@@ -722,18 +722,24 @@ describe('#homeController', () => {
     expect($('a.govuk-back-link').attr('href')).toBe(firstDashboardUrl)
   })
 
-  test('uses the dashboard fallback for an unsafe consignment return URL', async () => {
-    const response = await getDashboardAs(
-      'felixstowe-test',
-      `/inspection/GB-IUU-2026-11002?${new URLSearchParams({
-        returnUrl: 'https://example.com'
-      })}`
-    )
-    const $ = cheerio.load(response.payload)
+  test.each([
+    ['an external URL', 'https://example.com'],
+    ['a backslash-prefixed external URL', '/\\example.com/inspections'],
+    ['a malformed URL', '/\\['],
+    ['a non-dashboard path', '/account']
+  ])(
+    'uses the dashboard fallback when the consignment return URL is %s',
+    async (_description, returnUrl) => {
+      const response = await getDashboardAs(
+        'felixstowe-test',
+        `/inspection/GB-IUU-2026-11002?${new URLSearchParams({ returnUrl })}`
+      )
+      const $ = cheerio.load(response.payload)
 
-    expect(response.statusCode).toBe(200)
-    expect($('a.govuk-back-link').attr('href')).toBe('/inspections')
-  })
+      expect(response.statusCode).toBe(200)
+      expect($('a.govuk-back-link').attr('href')).toBe('/inspections')
+    }
+  )
 
   test('shows a generated vessel for consignment GB-IUU-2026-11006', async () => {
     const response = await getDashboardAs(

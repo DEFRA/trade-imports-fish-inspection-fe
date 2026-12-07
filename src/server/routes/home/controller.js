@@ -27,7 +27,13 @@ function getDashboardReturnUrl(returnUrl) {
     return inspectionsPath
   }
 
-  const parsedUrl = new URL(returnUrl, localOrigin)
+  let parsedUrl
+  try {
+    parsedUrl = new URL(returnUrl, localOrigin)
+  } catch {
+    return inspectionsPath
+  }
+
   if (
     parsedUrl.origin !== localOrigin ||
     parsedUrl.pathname !== inspectionsPath
