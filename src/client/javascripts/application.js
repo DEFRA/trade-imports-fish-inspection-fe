@@ -137,6 +137,21 @@ const initialQueryTab =
     ? COMPLETED_TAB
     : ACTIVE_TAB
 
+// The completed tab rejects the in-progress filters, so they must never be restored.
+const withoutCompletedRejectedFilters = (searchParams, tab) => {
+  const result = new URLSearchParams()
+  for (const [name, value] of searchParams) {
+    const isRejected =
+      tab === COMPLETED_TAB &&
+      (name === FILTER_STATUS_PARAM ||
+        (name === QUICK_FILTER_PARAM && value === IN_PROGRESS_QUICK_FILTER))
+    if (!isRejected) {
+      result.append(name, value)
+    }
+  }
+  return result
+}
+
 const hashId = window.location.hash.slice(1)
 const hashTarget = document.getElementById(hashId)
 const resultsTab = hashTarget?.dataset.resultsTab
@@ -219,17 +234,10 @@ if (initialTab || resultsTab || isDashboardTabFragment) {
         .includes(IN_PROGRESS_QUICK_FILTER))
 
   if (shouldPersistSelectedTab || hasCompletedOnlyFilters) {
-    const updatedSearchParams = new URLSearchParams()
-    for (const [name, value] of searchParams) {
-      if (
-        selectedDashboardTab === COMPLETED_TAB &&
-        (name === FILTER_STATUS_PARAM ||
-          (name === QUICK_FILTER_PARAM && value === IN_PROGRESS_QUICK_FILTER))
-      ) {
-        continue
-      }
-      updatedSearchParams.append(name, value)
-    }
+    const updatedSearchParams = withoutCompletedRejectedFilters(
+      searchParams,
+      selectedDashboardTab
+    )
     updatedSearchParams.set(TAB_PARAM, selectedDashboardTab)
     queryString = `?${updatedSearchParams.toString()}`
   }
@@ -247,21 +255,12 @@ const updateConsignmentReturnLinks = (tab) => {
   }
 
   const dashboardUrl = new URL(window.location.href)
-  const searchParams = new URLSearchParams(
-    tab === initialQueryTab ? initialSearchParams : dashboardUrl.searchParams
+  const searchParams = withoutCompletedRejectedFilters(
+    tab === initialQueryTab ? initialSearchParams : dashboardUrl.searchParams,
+    tab
   )
   if (searchParams.has(TAB_PARAM) || tab !== ACTIVE_TAB) {
     searchParams.set(TAB_PARAM, tab)
-  }
-  if (tab === COMPLETED_TAB) {
-    searchParams.delete(FILTER_STATUS_PARAM)
-    const quickFilters = searchParams
-      .getAll(QUICK_FILTER_PARAM)
-      .filter((filter) => filter !== IN_PROGRESS_QUICK_FILTER)
-    searchParams.delete(QUICK_FILTER_PARAM)
-    quickFilters.forEach((filter) =>
-      searchParams.append(QUICK_FILTER_PARAM, filter)
-    )
   }
 
   const queryString = searchParams.toString()
