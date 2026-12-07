@@ -1,4 +1,5 @@
 import Boom from '@hapi/boom'
+import { fileURLToPath } from 'node:url'
 import {
   ALL_FILTER_VALUE,
   buildInspectionDashboardViewModel
@@ -9,11 +10,105 @@ import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 
 const mockAuthPath = '/mock-auth'
+const catchCertificatePdfPath = fileURLToPath(
+  new URL(
+    '../../data/sample-documents/catch-certificate-sample.pdf',
+    import.meta.url
+  )
+)
 const evidenceTypeLabels = {
   'Catch certificates': 'Catch certificate',
   'Processing statements': 'Processing statement',
   'Non-Manipulation Document (NMD)': 'Non-Manipulation Document (NMD)',
   'Additional documents': 'Additional document'
+}
+
+const NOT_AVAILABLE_YET = 'Not available yet'
+
+const unavailableFields = (labels) =>
+  labels.map((label) => ({ label, value: NOT_AVAILABLE_YET }))
+
+const buildCatchCertificateDetails = () => ({
+  certificateStatus: NOT_AVAILABLE_YET,
+  processingStatus: NOT_AVAILABLE_YET,
+  validationStatus: NOT_AVAILABLE_YET,
+  issuingAuthority: NOT_AVAILABLE_YET,
+  species: [
+    {
+      species: NOT_AVAILABLE_YET,
+      scientificName: NOT_AVAILABLE_YET,
+      productCode: NOT_AVAILABLE_YET,
+      weight: NOT_AVAILABLE_YET
+    }
+  ],
+  sections: [
+    {
+      title: 'Document details',
+      fields: unavailableFields([
+        'Document number',
+        'Product code',
+        'Catch area',
+        'Fishing licence'
+      ])
+    },
+    {
+      title: 'Vessel details',
+      fields: unavailableFields([
+        'Vessel name',
+        'IMO number',
+        'Call sign',
+        'Flag, home port and registration'
+      ])
+    },
+    {
+      title: 'Exporter and importer details',
+      fields: unavailableFields(['Exporter details', 'Importer details'])
+    },
+    {
+      title: 'Weight data',
+      fields: unavailableFields(['Certified weight', 'Total certified weight'])
+    },
+    {
+      title: 'Transport details',
+      fields: unavailableFields([
+        'Transport mode',
+        'Transport document reference',
+        'Container number',
+        'Country and departure point'
+      ])
+    },
+    {
+      title: 'Landing details',
+      fields: unavailableFields([
+        'Port of landing',
+        'Date of landing',
+        'Catch dates'
+      ])
+    }
+  ]
+})
+
+const buildDocumentPagination = (consignment, reference) => {
+  const certificates = consignment.evidenceRows.find(
+    ({ type }) => type === 'Catch certificates'
+  ).references
+  const currentIndex = certificates.findIndex(({ id }) => id === reference)
+  const toPageLink = (certificate, direction) => ({
+    href: `/inspection/${encodeURIComponent(consignment.reference)}/evidence/catch-certificate/${encodeURIComponent(certificate.id)}`,
+    text: direction,
+    labelText: `Catch certificate: ${certificate.id}`
+  })
+
+  return {
+    previous:
+      currentIndex > 0
+        ? toPageLink(certificates[currentIndex - 1], 'Previous')
+        : null,
+    next:
+      currentIndex < certificates.length - 1
+        ? toPageLink(certificates[currentIndex + 1], 'Next')
+        : null
+  }
 }
 
 export const mockAuthEnabled = config.get('authMode') === 'mock'
@@ -150,7 +245,35 @@ export const evidenceController = {
       user,
       consignment,
       evidenceType: evidenceTypeLabels[evidence.type],
-      evidenceReference: request.params.id
+      evidenceReference: request.params.id,
+      certificate: buildCatchCertificateDetails(),
+      documentPagination: buildDocumentPagination(
+        consignment,
+        request.params.id
+      )
+    })
+  })
+}
+
+export const catchCertificatePdfController = {
+  handler: requirePhaUser((request, h) => {
+    const consignment = buildInspectionConsignmentViewModel(
+      request.yar.get('mock-user').portId,
+      request.params.reference
+    )
+    const evidence = consignment?.evidenceRows.find(
+      ({ type, references }) =>
+        type === 'Catch certificates' &&
+        references.some(({ id }) => id === request.params.id)
+    )
+
+    if (!evidence) {
+      throw Boom.notFound()
+    }
+
+    return h.file(catchCertificatePdfPath, {
+      confine: false,
+      filename: `${request.params.id}.pdf`
     })
   })
 }

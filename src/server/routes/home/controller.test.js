@@ -594,7 +594,7 @@ describe('#homeController', () => {
     expect(response.statusCode).toBe(404)
   })
 
-  test('links catch certificate references to a placeholder view', async () => {
+  test('shows schema-backed references and unavailable certificate details', async () => {
     const overviewResponse = await getDashboardAs(
       'felixstowe-test',
       '/inspection/GB-IUU-2026-11002'
@@ -624,7 +624,169 @@ describe('#homeController', () => {
     expect(response.statusCode).toBe(200)
     expect($('h1').text()).toBe(certificateReference)
     expect($('.govuk-caption-l').text()).toBe('Catch certificate')
-    expect($('.govuk-summary-list')).toHaveLength(0)
+    expect($('.govuk-summary-list__row').eq(2).find('dd').text().trim()).toBe(
+      'GB-IUU-2026-11002'
+    )
+    expect($('.govuk-summary-list').text()).toContain('Certificate status')
+    expect($('.govuk-summary-list').text()).toContain('Processing status')
+    expect($('.govuk-summary-list').text()).toContain('Validation status')
+    expect($('.govuk-summary-list').text()).toContain('Issued by')
+    expect(
+      $('.govuk-summary-list')
+        .first()
+        .find('.govuk-summary-list__value')
+        .filter((_, value) => $(value).text().trim() === 'Not available yet')
+    ).toHaveLength(4)
+    expect(
+      $('.govuk-heading-l, .govuk-summary-card__title')
+        .map((_, heading) => $(heading).text())
+        .get()
+    ).toEqual([
+      'Species',
+      'Document details',
+      'Vessel details',
+      'Exporter and importer details',
+      'Weight data',
+      'Transport details',
+      'Landing details'
+    ])
+    const sectionText = (title) =>
+      $('.govuk-summary-card')
+        .filter(
+          (_, card) =>
+            $(card).find('.govuk-summary-card__title').text().trim() === title
+        )
+        .text()
+    for (const section of [
+      'Document details',
+      'Vessel details',
+      'Exporter and importer details',
+      'Weight data',
+      'Transport details',
+      'Landing details'
+    ]) {
+      expect(sectionText(section)).toContain('Not available yet')
+    }
+    expect(
+      $('.govuk-summary-card .govuk-summary-list__value')
+        .toArray()
+        .every((value) => $(value).text().trim() === 'Not available yet')
+    ).toBe(true)
+    expect($('body').text()).not.toContain('FRA 2026 CSP 000205')
+    expect($('body').text()).not.toContain('Yellowfin tuna')
+    expect($('body').text()).not.toContain('PENDRUC')
+    expect($('.govuk-table__body tr')).toHaveLength(1)
+    expect($('.govuk-table__body tr').text()).toContain('Not available yet')
+    expect($('a.govuk-button').attr('href')).toBe(
+      `/inspection/GB-IUU-2026-11002/evidence/catch-certificate/${encodeURIComponent(certificateReference)}/file`
+    )
+
+    const pdfResponse = await getDashboardAs(
+      'felixstowe-test',
+      $('a.govuk-button').attr('href')
+    )
+    expect(pdfResponse.statusCode).toBe(200)
+    expect(pdfResponse.headers['content-type']).toContain('application/pdf')
+    expect(pdfResponse.payload.slice(0, 4)).toBe('%PDF')
+  })
+
+  test('provides previous and next links between catch certificates', async () => {
+    const overviewResponse = await getDashboardAs(
+      'felixstowe-test',
+      '/inspection/GB-IUU-2026-11003'
+    )
+    const $overview = cheerio.load(overviewResponse.payload)
+    const certificateLinks = $overview('.govuk-summary-list__row')
+      .filter((_, row) =>
+        $overview(row)
+          .find('.govuk-summary-list__key')
+          .text()
+          .includes('Catch certificates')
+      )
+      .find('a')
+      .map((_, link) => $overview(link).attr('href'))
+      .get()
+    const response = await getDashboardAs(
+      'felixstowe-test',
+      certificateLinks[1]
+    )
+    const $ = cheerio.load(response.payload)
+
+    expect(response.statusCode).toBe(200)
+    expect($('.govuk-pagination__prev a').text()).toContain('Previous')
+    expect($('.govuk-pagination__prev a').text()).toContain(
+      certificateLinks[0].split('/').at(-1)
+    )
+    expect($('.govuk-pagination__next a').text()).toContain('Next')
+    expect($('.govuk-pagination__next a').text()).toContain(
+      certificateLinks[2].split('/').at(-1)
+    )
+    expect($('.govuk-pagination__prev a').attr('href')).toBe(
+      certificateLinks[0]
+    )
+    expect($('.govuk-pagination__next a').attr('href')).toBe(
+      certificateLinks[2]
+    )
+  })
+
+  test('shows unavailable placeholders for certificate-specific species details', async () => {
+    const overviewResponse = await getDashboardAs(
+      'felixstowe-test',
+      '/inspection/GB-IUU-2026-11004'
+    )
+    const $overview = cheerio.load(overviewResponse.payload)
+    const certificateHref = $overview('.govuk-summary-list__row')
+      .filter((_, row) =>
+        $overview(row)
+          .find('.govuk-summary-list__key')
+          .text()
+          .includes('Catch certificates')
+      )
+      .find('a')
+      .first()
+      .attr('href')
+    const response = await getDashboardAs('felixstowe-test', certificateHref)
+    const $ = cheerio.load(response.payload)
+    const rows = $('.govuk-table__body tr')
+
+    expect(response.statusCode).toBe(200)
+    expect(rows).toHaveLength(1)
+    expect(rows.find('td em').text()).toBe('Not available yet')
+    expect($('body').text()).not.toContain('Thunnus thynnus')
+    expect($('body').text()).not.toContain('Thunnus alalunga')
+  })
+
+  test('does not expose mock vessel details before certificate schema is available', async () => {
+    const overviewResponse = await getDashboardAs(
+      'felixstowe-test',
+      '/inspection/GB-IUU-2026-11005'
+    )
+    const $overview = cheerio.load(overviewResponse.payload)
+    const certificateHref = $overview('.govuk-summary-list__row')
+      .filter((_, row) =>
+        $overview(row)
+          .find('.govuk-summary-list__key')
+          .text()
+          .includes('Catch certificates')
+      )
+      .find('a')
+      .first()
+      .attr('href')
+    const response = await getDashboardAs('felixstowe-test', certificateHref)
+    const $ = cheerio.load(response.payload)
+    const vesselDetails = $('.govuk-summary-card')
+      .filter(
+        (_, card) =>
+          $(card).find('.govuk-summary-card__title').text().trim() ===
+          'Vessel details'
+      )
+      .text()
+
+    expect(response.statusCode).toBe(200)
+    expect(vesselDetails).toContain('Flag, home port and registration')
+    expect(vesselDetails).toContain('Not available yet')
+    expect(vesselDetails).not.toContain('Ecuador')
+    expect(vesselDetails).not.toContain('Felixstowe')
   })
 
   test('returns not found for an evidence reference outside the consignment', async () => {
