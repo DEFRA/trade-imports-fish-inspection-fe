@@ -9,6 +9,13 @@ import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 
 const mockAuthPath = '/mock-auth'
+const evidenceTypeLabels = {
+  'Catch certificates': 'Catch certificate',
+  'Processing statements': 'Processing statement',
+  'Non-Manipulation Document (NMD)': 'Non-Manipulation Document (NMD)',
+  'Additional documents': 'Additional document'
+}
+
 export const mockAuthEnabled = config.get('authMode') === 'mock'
 
 function forbidden(
@@ -98,6 +105,52 @@ export const consignmentController = {
       basePath: '',
       user,
       consignment
+    })
+  })
+}
+
+export const notificationHistoryController = {
+  handler: requirePhaUser((request, h, user) => {
+    const consignment = buildInspectionConsignmentViewModel(
+      user.portId,
+      request.params.reference
+    )
+    if (!consignment) {
+      throw Boom.notFound()
+    }
+
+    return h.view('inspection/notification-history', {
+      pageTitle: 'Notification history',
+      basePath: '',
+      user,
+      consignment
+    })
+  })
+}
+
+export const evidenceController = {
+  handler: requirePhaUser((request, h, user) => {
+    const consignment = buildInspectionConsignmentViewModel(
+      user.portId,
+      request.params.reference
+    )
+    const evidence = consignment?.evidenceRows.find(
+      ({ type, references }) =>
+        type === 'Catch certificates' &&
+        references.some(({ id }) => id === request.params.id)
+    )
+
+    if (!evidence) {
+      throw Boom.notFound()
+    }
+
+    return h.view('inspection/evidence', {
+      pageTitle: request.params.id,
+      basePath: '',
+      user,
+      consignment,
+      evidenceType: evidenceTypeLabels[evidence.type],
+      evidenceReference: request.params.id
     })
   })
 }

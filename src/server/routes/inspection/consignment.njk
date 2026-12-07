@@ -67,7 +67,6 @@
       {% if consignment.recentChange.completionCertificate %}
         <hr class="govuk-section-break govuk-section-break--s govuk-section-break--visible govuk-!-margin-top-1 govuk-!-margin-bottom-2">
       {% endif %}
-      {# In progress: GET /inspection/{reference}/history is not implemented yet, so this link currently returns 404. #}
       <a class="govuk-link govuk-body" href="{{ basePath }}/inspection/{{ consignment.reference }}/history">View previous changes</a>
     </section>
 
