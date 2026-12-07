@@ -186,6 +186,25 @@ if (initialTab || resultsTab || isDashboardTabFragment) {
   )
 }
 
+const consignmentLinks = document.querySelectorAll(
+  '[data-dashboard-return-link]'
+)
+if (consignmentLinks.length) {
+  const dashboardUrl = new URL(window.location.href)
+  const returnUrl = `${dashboardUrl.pathname}${dashboardUrl.search}`
+  consignmentLinks.forEach((consignmentLink) => {
+    const consignmentUrl = new URL(
+      consignmentLink.getAttribute('href'),
+      dashboardUrl
+    )
+    consignmentUrl.searchParams.set('returnUrl', returnUrl)
+    consignmentLink.setAttribute(
+      'href',
+      `${consignmentUrl.pathname}${consignmentUrl.search}${consignmentUrl.hash}`
+    )
+  })
+}
+
 // A tab-only fragment from an older link makes the browser scroll to the panel.
 if (isDashboardTabFragment) {
   window.addEventListener(

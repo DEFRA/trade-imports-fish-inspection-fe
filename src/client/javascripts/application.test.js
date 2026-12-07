@@ -72,6 +72,7 @@ const initializeApplication = async (browserElements = {}) => {
     actionRadios = [],
     decisionConfirmations = [],
     summaryCards = [],
+    consignmentLinks = [],
     tabs = [],
     selectedTab = null,
     hash = '#active',
@@ -117,6 +118,7 @@ const initializeApplication = async (browserElements = {}) => {
         '[data-inspection-sort-control]': sortControls,
         '.inspection-action-options': actionRadios,
         '[data-decision-confirmation]': decisionConfirmations,
+        '[data-dashboard-return-link]': consignmentLinks,
         '.govuk-tabs__tab': tabs,
         '.inspection-dashboard__summary-card': summaryCards
       }
@@ -323,6 +325,31 @@ describe('application browser initialization', () => {
       null,
       '',
       '/inspections?tab=completed&search=North+Star'
+    )
+  })
+
+  test('updates consignment return links to the client-selected tab', async () => {
+    const consignmentLink = createElement('a')
+    consignmentLink.setAttribute(
+      'href',
+      '/inspection/GB-IUU-2026-11002?returnUrl=%2Finspections%3Ftab%3Dactive'
+    )
+
+    await initializeApplication({
+      hash: '#completed',
+      href: 'http://example.test/inspections?tab=active&filter-origin=France#completed',
+      resultsCounts: { completed: { dataset: {} } },
+      consignmentLinks: [consignmentLink],
+      tabs: createDashboardTabs()
+    })
+
+    const consignmentUrl = new URL(
+      consignmentLink.getAttribute('href'),
+      'http://example.test'
+    )
+    expect(consignmentUrl.pathname).toBe('/inspection/GB-IUU-2026-11002')
+    expect(consignmentUrl.searchParams.get('returnUrl')).toBe(
+      '/inspections?tab=completed&filter-origin=France'
     )
   })
 
