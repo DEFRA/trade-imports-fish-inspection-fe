@@ -5,6 +5,7 @@ import {
   buildInspectionDashboardViewModel
 } from '../inspection/services/inspection-dashboard-service.js'
 import { buildInspectionConsignmentViewModel } from '../inspection/services/inspection-consignment-service.js'
+import { buildCatchCertificateMockDetails } from '../inspection/services/catch-certificate-mock-details.js'
 import { findMockUser, mockUsers } from '../inspection/mock-users.js'
 import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
@@ -24,71 +25,6 @@ const evidenceTypeLabels = {
   'Non-Manipulation Document (NMD)': 'Non-Manipulation Document (NMD)',
   'Additional documents': 'Additional document'
 }
-
-const NOT_AVAILABLE_YET = 'Not available yet'
-
-const unavailableFields = (labels) =>
-  labels.map((label) => ({ label, value: NOT_AVAILABLE_YET }))
-
-const buildCatchCertificateDetails = () => ({
-  certificateStatus: NOT_AVAILABLE_YET,
-  processingStatus: NOT_AVAILABLE_YET,
-  validationStatus: NOT_AVAILABLE_YET,
-  issuingAuthority: NOT_AVAILABLE_YET,
-  species: [
-    {
-      species: NOT_AVAILABLE_YET,
-      scientificName: NOT_AVAILABLE_YET,
-      productCode: NOT_AVAILABLE_YET,
-      weight: NOT_AVAILABLE_YET
-    }
-  ],
-  sections: [
-    {
-      title: 'Document details',
-      fields: unavailableFields([
-        'Document number',
-        'Product code',
-        'Catch area',
-        'Fishing licence'
-      ])
-    },
-    {
-      title: 'Vessel details',
-      fields: unavailableFields([
-        'Vessel name',
-        'IMO number',
-        'Call sign',
-        'Flag, home port and registration'
-      ])
-    },
-    {
-      title: 'Exporter and importer details',
-      fields: unavailableFields(['Exporter details', 'Importer details'])
-    },
-    {
-      title: 'Weight data',
-      fields: unavailableFields(['Certified weight', 'Total certified weight'])
-    },
-    {
-      title: 'Transport details',
-      fields: unavailableFields([
-        'Transport mode',
-        'Transport document reference',
-        'Container number',
-        'Country and departure point'
-      ])
-    },
-    {
-      title: 'Landing details',
-      fields: unavailableFields([
-        'Port of landing',
-        'Date of landing',
-        'Catch dates'
-      ])
-    }
-  ]
-})
 
 const buildDocumentPagination = (consignment, reference) => {
   const certificates = consignment.evidenceRows.find(
@@ -241,6 +177,10 @@ export const evidenceController = {
       throw Boom.notFound()
     }
 
+    const certificateIndex = evidence.references.findIndex(
+      ({ id }) => id === request.params.id
+    )
+
     return h.view('inspection/evidence', {
       pageTitle: request.params.id,
       basePath: '',
@@ -248,7 +188,11 @@ export const evidenceController = {
       consignment,
       evidenceType: evidenceTypeLabels[evidence.type],
       evidenceReference: request.params.id,
-      certificate: buildCatchCertificateDetails(),
+      certificate: buildCatchCertificateMockDetails(
+        consignment,
+        request.params.id,
+        certificateIndex
+      ),
       documentPagination: buildDocumentPagination(
         consignment,
         request.params.id

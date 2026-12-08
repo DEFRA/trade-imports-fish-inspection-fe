@@ -42,7 +42,7 @@
       </div>
       <div class="govuk-summary-list__row">
         <dt class="govuk-summary-list__key">Validation status</dt>
-        <dd class="govuk-summary-list__value">{{ certificate.validationStatus }}</dd>
+        <dd class="govuk-summary-list__value"><strong class="govuk-tag {{ certificate.validationStatusTagClass }}">{{ certificate.validationStatus }}</strong></dd>
       </div>
       <div class="govuk-summary-list__row">
         <dt class="govuk-summary-list__key">Issued by</dt>
@@ -56,18 +56,14 @@
         <thead class="govuk-table__head">
           <tr class="govuk-table__row">
             <th scope="col" class="govuk-table__header">Species</th>
-            <th scope="col" class="govuk-table__header">Scientific name</th>
             <th scope="col" class="govuk-table__header">Product code</th>
-            <th scope="col" class="govuk-table__header govuk-table__header--numeric">Weight</th>
           </tr>
         </thead>
         <tbody class="govuk-table__body">
           {% for item in certificate.species %}
             <tr class="govuk-table__row">
               <th scope="row" class="govuk-table__header">{{ item.species }}</th>
-              <td class="govuk-table__cell"><em>{{ item.scientificName }}</em></td>
               <td class="govuk-table__cell">{{ item.productCode }}</td>
-              <td class="govuk-table__cell govuk-table__cell--numeric">{{ item.weight }}</td>
             </tr>
           {% endfor %}
         </tbody>
