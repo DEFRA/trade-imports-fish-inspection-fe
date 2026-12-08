@@ -16,23 +16,49 @@ The view model is the dashboard row from `mapConsignmentForView` plus:
 - `commodityWeightComparison`: `null` without a commodity summary, otherwise commodity and species counts, total weight and per-commodity groups. Weights on the notification come from the seed; the catch certificate, processing statement and NMD weights are always `Not available`.
 - `recentChange`: the first entry of `recentChanges` (label, description, actor, timestamp, `completionCertificate`), otherwise the status label with `completedAt` when set.
 
-The [consignment.njk](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/consignment.njk) view uses the `consignment-overview` and `inspection-action-form` components described in [Views and templates](views-and-templates.md#components). Two parts are still in progress:
+The [consignment.njk](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/consignment.njk) view uses the `consignment-overview` and `inspection-action-form` components described in [Views and templates](views-and-templates.md#components). Some parts are still in progress:
 
 - The "View previous changes" link opens a placeholder at `/inspection/<reference>/history` (`notificationHistoryController`, view `inspection/notification-history`, `pageTitle` "Notification history") with the consignment reference caption and a "Notification history" heading. It uses the same guard and returns 404 for an unknown consignment. The history timeline is not implemented.
 - Catch certificate references in the evidence section link to the generic evidence placeholder at `/inspection/<reference>/evidence/catch-certificate/<id>` (`evidenceController`, view `inspection/evidence`). Catch certificate references carry this URL in the view model; other evidence references have no `href` and remain unlinked. The controller returns 404 unless the reference belongs to a catch certificate on that consignment. The placeholder shows only the "Catch certificate" caption and reference heading; evidence details are not implemented.
-- The action form includes the CSRF `crumb`, but its Submit button is disabled with the hint "Recording inspection actions is not available yet." because no `POST /inspection/<reference>/action` route exists.
+- The action form posts to `/inspection/<reference>/action`, but submitting only validates the input and stores it in the session; the consignment is not changed (see [Consignment actions](#consignment-actions)).
+
+## Consignment actions
+
+`POST /inspection/{reference}/action` is handled by `consignmentActionController` with the same `requirePhaUser` guard and 404 for an unknown consignment. The handler:
+
+1. Reads the payload with `readConsignmentActionPayload` and saves the result in the session under `inspection-actions`, keyed by consignment reference (replacing any earlier value for that reference).
+2. Validates it with `validateConsignmentAction`.
+3. On errors, re-renders `inspection/consignment` with an error summary (each link targets `#<field name>`) and inline errors. Otherwise it redirects to `/inspections`.
+
+`GET /inspection/{reference}` pre-fills the form from the saved session data for that reference.
+
+`readConsignmentActionPayload` returns `action`, `notes` (trimmed), `outcome` (kept only for `issue-decision`), and the booleans `decisionConfirmed`, `informationConfirmed` and `enforcementConfirmed` (true when the matching declaration checkbox value is `confirmed`). `inspection-action` is kept only if it is one of `add-note`, `issue-decision`, `request-information`, `referred-to-mmo`, `refer-to-enforcement`, `document-under-assessment`, `physical-inspection` or `appeal-review`. The form also offers `archive-notification`, which is not in that list and is therefore treated as no action selected.
+
+Validation rules from [inspection-consignment-action-service.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-consignment-action-service.js):
+
+| Condition                                                         | Error field                          |
+| ----------------------------------------------------------------- | ------------------------------------ |
+| No valid action                                                   | `inspection-action` (only error)     |
+| Notes empty for any action except `document-under-assessment`     | `inspection-action-notes`            |
+| `refer-to-enforcement` without the enforcement declaration        | `inspection-enforcement-declaration` |
+| `request-information` without the information declaration         | `inspection-information-declaration` |
+| `issue-decision` without the decision declaration                 | `inspection-decision-declaration`    |
+| `issue-decision` without an outcome (`documentary-check-outcome`) | `documentary-check-outcome`          |
+
+The form states that it is for demonstration purposes only and that submitting does not change the consignment.
 
 ## Modules
 
 The logic lives in `src/server/routes/inspection/services/`:
 
-| Module                                                                                                                                                                           | Responsibility                                                                              |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| [inspection-dashboard-service.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-dashboard-service.js)     | Parses the query, filters, sorts, splits into tabs and assembles the view model             |
-| [inspection-dashboard-constants.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-dashboard-constants.js) | Tab names, defaults, status and risk labels, tag classes, quick filter groups, sort options |
-| [inspection-dashboard-display.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-dashboard-display.js)     | Maps consignments to table rows and builds select options                                   |
-| [inspection-consignment-service.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-consignment-service.js) | Builds the consignment detail view model (see [Consignment detail](#consignment-detail))    |
-| [inspection-dashboard-links.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-dashboard-links.js)         | Builds summary cards and active filter chips, including their `/inspections?...` links      |
+| Module                                                                                                                                                                                         | Responsibility                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| [inspection-dashboard-service.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-dashboard-service.js)                   | Parses the query, filters, sorts, splits into tabs and assembles the view model                   |
+| [inspection-dashboard-constants.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-dashboard-constants.js)               | Tab names, defaults, status and risk labels, tag classes, quick filter groups, sort options       |
+| [inspection-dashboard-display.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-dashboard-display.js)                   | Maps consignments to table rows and builds select options                                         |
+| [inspection-consignment-service.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-consignment-service.js)               | Builds the consignment detail view model (see [Consignment detail](#consignment-detail))          |
+| [inspection-consignment-action-service.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-consignment-action-service.js) | Reads and validates the consignment action form (see [Consignment actions](#consignment-actions)) |
+| [inspection-dashboard-links.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-dashboard-links.js)                       | Builds summary cards and active filter chips, including their `/inspections?...` links            |
 
 The [home controller](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/home/controller.js) calls `buildInspectionDashboardViewModel(user.portId, { query })` (where `query` is `request.query`, or only `{ tab }` when `clear-filters` is set) and, unless redirecting (below), renders `inspection/dashboard/index` with `pageTitle`, `basePath` (empty), `user` and the returned view model.
 

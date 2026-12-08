@@ -29,7 +29,7 @@ Vite settings:
 
 For each `.inspection-action-options` radio group in the action form, it shows the first three radio items (`VISIBLE_ACTION_OPTION_COUNT`) and moves the rest into a hidden container behind a "Show more options" button, with a "Show less" button inside. The container starts expanded when one of the extra options is checked. "Show more options" focuses the first extra option. "Show less" unchecks any selected extra option (dispatching a `change` event), collapses the container and refocuses "Show more options".
 
-For each `[data-decision-confirmation]` element, it is shown only while the `inspection-action` radio with value `issue-decision` is checked, and updated on each radio `change`.
+For each `[data-action-declaration]` or `[data-action-content]` element, the space-separated attribute value lists the `inspection-action` radio values for which it is shown; it is hidden otherwise, and updated on load and on each radio `change`. Selecting any action other than `issue-decision` clears the `documentary-check-outcome` radios.
 
 For each `[data-goods-toggle]` button it hides the rows controlled by `aria-controls`, reveals the button, and toggles the rows and the button's `aria-expanded` and text (`Show more` / `Show less`) on click.
 

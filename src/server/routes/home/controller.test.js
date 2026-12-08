@@ -557,10 +557,10 @@ describe('#homeController', () => {
       $(
         'form[action="/inspection/GB-IUU-2026-11002/action"] input[type="checkbox"]'
       )
-    ).toHaveLength(1)
+    ).toHaveLength(3)
     expect(
       $(
-        'form[action="/inspection/GB-IUU-2026-11002/action"] label[for="decision-confirmation"]'
+        'form[action="/inspection/GB-IUU-2026-11002/action"] label[for="inspection-decision-declaration"]'
       ).text()
     ).toContain(
       'I confirm this records the outcome of my IUU control check and that the decision will be shared with the importer.'
@@ -636,7 +636,7 @@ describe('#homeController', () => {
     expect(response.statusCode).toBe(404)
   })
 
-  test('keeps the inspection action form CSRF-ready but unavailable to submit', async () => {
+  test('enables the inspection action form with a CSRF token', async () => {
     const response = await getDashboardAs(
       'felixstowe-test',
       '/inspection/GB-IUU-2026-11002'
@@ -645,10 +645,130 @@ describe('#homeController', () => {
     const form = $('form[action="/inspection/GB-IUU-2026-11002/action"]')
 
     expect(form.find('input[type="hidden"][name="crumb"]').val()).toBeTruthy()
-    expect(form.find('button[type="submit"]').is('[disabled]')).toBe(true)
-    expect(form.text()).toContain(
-      'Recording inspection actions is not available yet.'
+    expect(form.find('button[type="submit"]').is('[disabled]')).toBe(false)
+    expect(form.find('.govuk-inset-text').text()).toContain(
+      'This form is for demonstration purposes only.'
     )
+  })
+
+  test('rejects an inspection action without a selected action and shows an error summary', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const page = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie }
+    })
+    const $page = cheerio.load(page.payload)
+    const response = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-11002/action',
+      headers: { cookie },
+      payload: { crumb: $page('input[name="crumb"]').val() }
+    })
+
+    expect(response.statusCode).toBe(200)
+    const $ = cheerio.load(response.payload)
+    expect($('.govuk-error-summary').text()).toContain(
+      'Select what you would like to do'
+    )
+  })
+
+  test('keeps the submitted action form values when returning to the consignment', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const page = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie }
+    })
+    const crumb = cheerio.load(page.payload)('input[name="crumb"]').val()
+
+    const submitted = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-11002/action',
+      headers: { cookie },
+      payload: {
+        crumb,
+        'inspection-action': 'add-note',
+        'inspection-action-notes': 'Kept note'
+      }
+    })
+    const returned = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: {
+        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, submitted)
+      }
+    })
+    const $ = cheerio.load(returned.payload)
+
+    expect($('input[name="inspection-action"]:checked').val()).toBe('add-note')
+    expect($('textarea[name="inspection-action-notes"]').text()).toContain(
+      'Kept note'
+    )
+  })
+
+  test('clears the documentary check outcome when another action is re-rendered with errors', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const page = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie }
+    })
+    const crumb = cheerio.load(page.payload)('input[name="crumb"]').val()
+
+    const response = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-11002/action',
+      headers: { cookie },
+      payload: {
+        crumb,
+        'inspection-action': 'add-note',
+        'documentary-check-outcome': 'satisfactory',
+        'inspection-action-notes': ''
+      }
+    })
+
+    expect(response.statusCode).toBe(200)
+    const $ = cheerio.load(response.payload)
+    expect($('input[name="documentary-check-outcome"]:checked')).toHaveLength(0)
+  })
+
+  test('requires notes for add-note and redirects to the dashboard on a valid action', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const page = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie }
+    })
+    const crumb = cheerio.load(page.payload)('input[name="crumb"]').val()
+
+    const invalid = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-11002/action',
+      headers: { cookie },
+      payload: {
+        crumb,
+        'inspection-action': 'add-note',
+        'inspection-action-notes': '   '
+      }
+    })
+    expect(invalid.statusCode).toBe(200)
+    expect(
+      cheerio.load(invalid.payload)('.govuk-error-summary').text()
+    ).toContain('Enter notes')
+
+    const valid = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-11002/action',
+      headers: { cookie },
+      payload: {
+        crumb,
+        'inspection-action': 'add-note',
+        'inspection-action-notes': 'Checked'
+      }
+    })
+    expect(valid.statusCode).toBe(302)
+    expect(valid.headers.location).toBe('/inspections')
   })
 
   test('shows the document insights warning only for consignments with risk flags', async () => {

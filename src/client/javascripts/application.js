@@ -90,21 +90,40 @@ document.querySelectorAll('.inspection-action-options').forEach((radios) => {
 })
 
 document
-  .querySelectorAll('[data-decision-confirmation]')
-  .forEach((confirmation) => {
-    const actionRadios = confirmation
-      .closest('form')
-      .querySelectorAll('input[name="inspection-action"]')
-    const updateConfirmationVisibility = () => {
-      confirmation.hidden = !Array.from(actionRadios).some(
-        (radio) => radio.checked && radio.value === 'issue-decision'
-      )
+  .querySelectorAll('[data-action-declaration], [data-action-content]')
+  .forEach((declaration) => {
+    const form = declaration.closest('form')
+    const actionRadios = form.querySelectorAll(
+      'input[name="inspection-action"]'
+    )
+    const updateVisibility = () => {
+      const actions = (
+        declaration.dataset.actionDeclaration ||
+        declaration.dataset.actionContent
+      ).split(' ')
+      const selected = Array.from(actionRadios).find((radio) => radio.checked)
+      declaration.hidden = !actions.includes(selected?.value)
     }
 
     actionRadios.forEach((radio) =>
-      radio.addEventListener('change', updateConfirmationVisibility)
+      radio.addEventListener('change', updateVisibility)
     )
-    updateConfirmationVisibility()
+    updateVisibility()
+  })
+
+document
+  .querySelectorAll('input[name="inspection-action"]')
+  .forEach((radio) => {
+    radio.addEventListener('change', () => {
+      if (radio.value === 'issue-decision') {
+        return
+      }
+      document
+        .querySelectorAll('input[name="documentary-check-outcome"]')
+        .forEach((outcome) => {
+          outcome.checked = false
+        })
+    })
   })
 
 createAll(Button)

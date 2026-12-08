@@ -4,11 +4,16 @@ import {
   buildInspectionDashboardViewModel
 } from '../inspection/services/inspection-dashboard-service.js'
 import { buildInspectionConsignmentViewModel } from '../inspection/services/inspection-consignment-service.js'
+import {
+  readConsignmentActionPayload,
+  validateConsignmentAction
+} from '../inspection/services/inspection-consignment-action-service.js'
 import { findMockUser, mockUsers } from '../inspection/mock-users.js'
 import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 
 const mockAuthPath = '/mock-auth'
+const actionDataSessionKey = 'inspection-actions'
 const evidenceTypeLabels = {
   'Catch certificates': 'Catch certificate',
   'Processing statements': 'Processing statement',
@@ -90,6 +95,39 @@ export const homeController = {
   })
 }
 
+function getSavedActionData(request, reference) {
+  return request.yar.get(actionDataSessionKey)?.[reference] || {}
+}
+
+function saveActionData(request, reference, actionData) {
+  request.yar.set(actionDataSessionKey, {
+    ...request.yar.get(actionDataSessionKey),
+    [reference]: actionData
+  })
+}
+
+function renderConsignment(
+  h,
+  user,
+  consignment,
+  { errors = [], actionData = {} } = {}
+) {
+  const errorMap = Object.fromEntries(
+    errors.map(({ name, text }) => [name, text])
+  )
+
+  return h.view('inspection/consignment', {
+    pageTitle: `Consignment ${consignment.reference}`,
+    basePath: '',
+    user,
+    consignment,
+    hasErrors: errors.length > 0,
+    errorList: errors.map(({ name, text }) => ({ text, href: `#${name}` })),
+    errorMap,
+    actionData
+  })
+}
+
 export const consignmentController = {
   handler: requirePhaUser((request, h, user) => {
     const consignment = buildInspectionConsignmentViewModel(
@@ -100,12 +138,30 @@ export const consignmentController = {
       throw Boom.notFound()
     }
 
-    return h.view('inspection/consignment', {
-      pageTitle: `Consignment ${consignment.reference}`,
-      basePath: '',
-      user,
-      consignment
+    return renderConsignment(h, user, consignment, {
+      actionData: getSavedActionData(request, consignment.reference)
     })
+  })
+}
+
+export const consignmentActionController = {
+  handler: requirePhaUser((request, h, user) => {
+    const consignment = buildInspectionConsignmentViewModel(
+      user.portId,
+      request.params.reference
+    )
+    if (!consignment) {
+      throw Boom.notFound()
+    }
+
+    const actionData = readConsignmentActionPayload(request.payload)
+    saveActionData(request, consignment.reference, actionData)
+    const errors = validateConsignmentAction(actionData)
+    if (errors.length) {
+      return renderConsignment(h, user, consignment, { errors, actionData })
+    }
+
+    return h.redirect('/inspections')
   })
 }
 

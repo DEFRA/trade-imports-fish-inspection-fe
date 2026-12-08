@@ -48,7 +48,7 @@ const initializeApplication = async (browserElements = {}) => {
     goodsToggles = [],
     goodsRows = {},
     actionRadios = [],
-    decisionConfirmations = [],
+    actionDeclarations = [],
     summaryCards = [],
     tabs = [],
     selectedTab = null,
@@ -77,7 +77,7 @@ const initializeApplication = async (browserElements = {}) => {
         '[data-goods-toggle]': goodsToggles,
         '[data-inspection-sort-control]': sortControls,
         '.inspection-action-options': actionRadios,
-        '[data-decision-confirmation]': decisionConfirmations,
+        '[data-action-declaration], [data-action-content]': actionDeclarations,
         '.govuk-tabs__tab': tabs,
         '.inspection-dashboard__summary-card': summaryCards
       }
@@ -208,39 +208,51 @@ describe('application browser initialization', () => {
     expect(window.history.replaceState).not.toHaveBeenCalled()
   })
 
-  test('shows decision confirmation only when issue decision is selected', async () => {
+  test('shows each action declaration only when its action is selected', async () => {
     const decisionRadio = {
       value: 'issue-decision',
       checked: false,
+      listeners: [],
       addEventListener: vi.fn((event, listener) => {
-        decisionRadio.changeListener = listener
+        decisionRadio.listeners.push(listener)
       })
     }
     const otherRadio = {
       value: 'add-note',
       checked: false,
+      listeners: [],
       addEventListener: vi.fn((event, listener) => {
-        otherRadio.changeListener = listener
+        otherRadio.listeners.push(listener)
       })
+    }
+    const form = {
+      querySelectorAll: vi.fn(() => [decisionRadio, otherRadio])
     }
     const confirmation = {
       hidden: true,
-      closest: vi.fn(() => ({
-        querySelectorAll: vi.fn(() => [decisionRadio, otherRadio])
-      }))
+      dataset: { actionDeclaration: 'issue-decision' },
+      closest: vi.fn(() => form)
+    }
+    const content = {
+      hidden: false,
+      dataset: { actionContent: 'add-note issue-decision' },
+      closest: vi.fn(() => form)
     }
 
-    await initializeApplication({ decisionConfirmations: [confirmation] })
+    await initializeApplication({ actionDeclarations: [confirmation, content] })
 
     expect(confirmation.hidden).toBe(true)
+    expect(content.hidden).toBe(true)
     decisionRadio.checked = true
-    decisionRadio.changeListener()
+    decisionRadio.listeners.forEach((listener) => listener())
     expect(confirmation.hidden).toBe(false)
+    expect(content.hidden).toBe(false)
 
     decisionRadio.checked = false
     otherRadio.checked = true
-    otherRadio.changeListener()
+    otherRadio.listeners.forEach((listener) => listener())
     expect(confirmation.hidden).toBe(true)
+    expect(content.hidden).toBe(false)
   })
 
   test('progressively enhances goods disclosure and keeps its state accessible', async () => {
