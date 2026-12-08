@@ -26,10 +26,6 @@ const matchesSelectedValue = (selectedValue, value) =>
   selectedValue === ALL_FILTER_VALUE || selectedValue === value
 
 const matchesArrivalDateRange = (consignment, filters) => {
-  if (filters.validationErrors.length) {
-    return true
-  }
-
   const arrivalDate = toUtcDate(consignment.estimatedArrival)
 
   return (
@@ -38,12 +34,9 @@ const matchesArrivalDateRange = (consignment, filters) => {
   )
 }
 
-// Search and arrival date filters are skipped while validation errors exist;
-// buildTabViewModel then withholds the results themselves
 const consignmentMatchesFilters = (consignment, filters) =>
   [
-    filters.validationErrors.length ||
-      matchesSearchFilter(consignment, filters.search.toLowerCase()),
+    matchesSearchFilter(consignment, filters.search.toLowerCase()),
     matchesQuickFilters(consignment, filters.quickFilters),
     matchesSelectedValue(filters.importer, consignment.importer),
     matchesSelectedValue(filters.status, consignment.status),

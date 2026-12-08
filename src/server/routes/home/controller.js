@@ -19,6 +19,7 @@ const evidenceTypeLabels = {
 }
 
 const inspectionsPath = '/inspections'
+const appliedDashboardQueryKey = 'inspection-dashboard-query'
 const localOrigin = 'http://localhost'
 export const mockAuthEnabled = config.get('authMode') === 'mock'
 
@@ -86,8 +87,10 @@ export const homeController = {
       ? getClearFiltersQuery(request.query)
       : request.query
     const dashboard = buildInspectionDashboardViewModel(user.portId, {
-      query
+      query,
+      appliedQuery: request.yar.get(appliedDashboardQueryKey) ?? {}
     })
+    request.yar.set(appliedDashboardQueryKey, dashboard.appliedDashboardQuery)
 
     if (
       query.tab === 'completed' &&

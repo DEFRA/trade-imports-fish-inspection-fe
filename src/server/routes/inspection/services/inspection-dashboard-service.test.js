@@ -1,4 +1,5 @@
 import {
+  ALL_FILTER_VALUE,
   buildDashboardFilters,
   buildInspectionDashboardViewModel,
   filterConsignments,
@@ -380,35 +381,25 @@ describe('inspection dashboard view model', () => {
     expect(dashboard.activeFilterChipsByTab.active).toHaveLength(1)
   })
 
-  test('returns no results for a calendar-invalid date filter instead of rolling it into another month', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
-      today,
-      query: {
-        'filter-arrival-from': '2026-02-31'
-      }
-    })
+  test.each(['2026-02-31', 'not-a-date'])(
+    'does not apply an invalid arrival date filter (%s)',
+    (arrivalFrom) => {
+      const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+        today,
+        query: { 'filter-arrival-from': arrivalFrom }
+      })
+      const unfiltered = buildInspectionDashboardViewModel('FELIXSTOWE', {
+        today
+      })
 
-    expect(dashboard.validationErrors).toHaveLength(1)
-    expect(dashboard.active.rows).toEqual([])
-    expect(
-      dashboard.filterOptions.suggestionsByTab.active.length
-    ).toBeGreaterThan(0)
-  })
-
-  test('returns no results for a malformed date filter', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
-      today,
-      query: {
-        'filter-arrival-from': 'not-a-date'
-      }
-    })
-
-    expect(dashboard.validationErrors).toHaveLength(1)
-    expect(dashboard.active.rows).toEqual([])
-    expect(
-      dashboard.filterOptions.suggestionsByTab.active.length
-    ).toBeGreaterThan(0)
-  })
+      expect(dashboard.validationErrors).toHaveLength(1)
+      expect(dashboard.active.filteredTotalCount).toBe(
+        unfiltered.active.filteredTotalCount
+      )
+      expect(dashboard.activeFilterChipsByTab.active).toEqual([])
+      expect(dashboard.hasActiveDashboardFilters).toBe(false)
+    }
+  )
 
   test('filters consignments by UTC arrival date in a negative-offset timezone', () => {
     withTimeZone('America/Los_Angeles', () => {
@@ -714,8 +705,10 @@ describe('inspection dashboard view model', () => {
     ])
   })
 
-  test('returns no results but keeps suggestions and chips while date validation errors exist', () => {
+  test('keeps the previously applied filters and results while date validation errors exist', () => {
+    const appliedQuery = { tab: 'active', 'filter-origin': 'France' }
     const query = {
+      tab: 'active',
       search: 'GB-IUU-2026-11002',
       'filter-status': 'REQUIRES_DOCUMENT_CHECK',
       'filter-arrival-from': '2026-11-24',
@@ -723,32 +716,44 @@ describe('inspection dashboard view model', () => {
     }
     const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
       today,
-      query
+      query,
+      appliedQuery
     })
-    const statusOnlyDashboard = buildInspectionDashboardViewModel(
-      'FELIXSTOWE',
-      { today, query: { 'filter-status': 'REQUIRES_DOCUMENT_CHECK' } }
-    )
+    const previousDashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+      today,
+      query: appliedQuery
+    })
 
     expect(dashboard.validationErrors).toHaveLength(1)
-    expect(dashboard.active.resultsSuppressed).toBe(true)
-    expect(dashboard.active.rows).toEqual([])
-    expect(dashboard.active.filteredTotalCount).toBe(0)
-    expect(dashboard.completed.rows).toEqual([])
-    expect(dashboard.active.suggestionOptions).toHaveLength(
-      statusOnlyDashboard.active.suggestionOptions.length
+    expect(dashboard.appliedDashboardQuery).toEqual(appliedQuery)
+    expect(dashboard.active).toEqual(previousDashboard.active)
+    expect(dashboard.completed).toEqual(previousDashboard.completed)
+    expect(dashboard.summaryCards).toEqual(previousDashboard.summaryCards)
+    expect(dashboard.dashboardTabLinks).toEqual(
+      previousDashboard.dashboardTabLinks
     )
     expect(
-      dashboard.filterOptions.suggestionsByTab.active.length
-    ).toBeGreaterThan(0)
-    expect(
       dashboard.activeFilterChipsByTab.active.map(({ label }) => label)
-    ).toEqual([
-      'Search: GB-IUU-2026-11002',
-      'Status: Requires document check',
-      'Arrival from: 2026-11-24',
-      'Arrival to: 2026-11-23'
-    ])
+    ).toEqual(['Exporting country: France'])
+    expect(dashboard.dashboardFilters).toMatchObject({
+      search: 'GB-IUU-2026-11002',
+      status: 'REQUIRES_DOCUMENT_CHECK',
+      origin: ALL_FILTER_VALUE,
+      arrivalFrom: '2026-11-24',
+      arrivalTo: '2026-11-23'
+    })
+  })
+
+  test('records the submitted query as applied when it is valid', () => {
+    const query = { tab: 'active', 'filter-origin': 'France' }
+
+    expect(
+      buildInspectionDashboardViewModel('FELIXSTOWE', {
+        today,
+        query,
+        appliedQuery: { search: 'stale' }
+      }).appliedDashboardQuery
+    ).toBe(query)
   })
 
   test('removing a workload card preserves other cards, filters, sorting, and unrelated query parameters', () => {

@@ -68,26 +68,21 @@ const buildTabViewModel = (
 
   addGroupHeadings(rows, filters.sortBy)
 
-  const resultsSuppressed = filters.validationErrors.length > 0
-  const shownRows = resultsSuppressed ? [] : rows
-  const hasShownRows = shownRows.length > 0
-
   return {
-    rows: shownRows,
+    rows,
     suggestionOptions: buildSuggestionOptions(sortedConsignments),
-    resultsSuppressed,
     totalCount: consignments.length,
-    filteredTotalCount: resultsSuppressed ? 0 : sortedConsignments.length,
-    filteredStart: hasShownRows ? 1 : 0,
-    filteredEnd: shownRows.length,
+    filteredTotalCount: sortedConsignments.length,
+    filteredStart: rows.length > 0 ? 1 : 0,
+    filteredEnd: rows.length,
     pagination: {
       currentPage,
-      pageCount: resultsSuppressed ? 0 : pageCount,
+      pageCount,
       firstNewRowIndex: (currentPage - 1) * NOTIFICATION_PAGE_SIZE + 1,
       firstRowAnchorId:
         currentPage === 1 ? `${tabId}-first-batch` : `${tabId}-next-batch`,
       nextHref:
-        !resultsSuppressed && currentPage < pageCount
+        currentPage < pageCount
           ? buildDashboardHref(
               basePath,
               tabId,
@@ -204,14 +199,43 @@ const getDashboardCounts = (
   evidenceIssuesCount: consignments.filter(hasEvidenceIssues).length
 })
 
+// When the submitted filters are invalid, none of them are applied: results,
+// chips, cards and links keep using the previously applied query, while the
+// form redisplays the submitted values so they can be corrected.
+const getAppliedDashboardQuery = (submittedFilters, query, appliedQuery) => {
+  if (!submittedFilters.validationErrors.length) {
+    return query
+  }
+
+  const previousQuery = { ...appliedQuery, tab: submittedFilters.tab }
+  return buildDashboardFilters(previousQuery).validationErrors.length
+    ? { tab: submittedFilters.tab }
+    : previousQuery
+}
+
 const buildInspectionDashboardViewModel = (
   portId,
-  { query = {}, today = new Date(), statusOverrides = {}, basePath = '' } = {}
+  {
+    query = {},
+    appliedQuery = {},
+    today = new Date(),
+    statusOverrides = {},
+    basePath = ''
+  } = {}
 ) => {
-  const filters = buildDashboardFilters(query)
+  const submittedFilters = buildDashboardFilters(query)
+  const effectiveQuery = getAppliedDashboardQuery(
+    submittedFilters,
+    query,
+    appliedQuery
+  )
+  const filters =
+    effectiveQuery === query
+      ? submittedFilters
+      : buildDashboardFilters(effectiveQuery)
   const requestedPage = Math.max(
     1,
-    Number.parseInt(normalizeString(query.page), 10) || 1
+    Number.parseInt(normalizeString(effectiveQuery.page), 10) || 1
   )
   const consignments = applyStatusOverrides(
     mockConsignmentSummariesApi.listConsignmentSummaries(portId, today),
@@ -240,17 +264,21 @@ const buildInspectionDashboardViewModel = (
   )
   return {
     activeTab: filters.tab,
-    dashboardFilters: filters,
-    completedDashboardFilters,
+    dashboardFilters: submittedFilters,
+    completedDashboardFilters: {
+      ...submittedFilters,
+      status: ALL_FILTER_VALUE
+    },
+    appliedDashboardQuery: effectiveQuery,
     dashboardTabLinks: getDashboardTabLinks(
       basePath,
       filters,
       completedDashboardFilters
     ),
     filterOptions: getDashboardFilterOptions(consignments, active, completed),
-    validationErrors: filters.validationErrors,
+    validationErrors: submittedFilters.validationErrors,
     validationErrorsByField: Object.fromEntries(
-      filters.validationErrors.map(({ field, text }) => [field, text])
+      submittedFilters.validationErrors.map(({ field, text }) => [field, text])
     ),
     active,
     completed,

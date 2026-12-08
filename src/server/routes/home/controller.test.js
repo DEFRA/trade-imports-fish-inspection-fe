@@ -861,18 +861,11 @@ describe('#homeController', () => {
     expect(form.find('input[name="filter-arrival-to"]').val()).toBe(
       '2026-11-23'
     )
-    expect($('#active .inspection-dashboard__reference')).toHaveLength(0)
-    expect($('#active table')).toHaveLength(0)
-    expect($('#active').text()).not.toContain('Showing')
-    expect($('#active [data-search-option]').length).toBeGreaterThan(1)
-    expect($('#active').text()).not.toContain(
-      'No notifications match your search and filters.'
-    )
     expect(
-      $('#active .inspection-dashboard__active-filters-heading').text()
-    ).toBe('Active filters and sorting')
-    expect($('#active').text()).not.toContain('Sorted by')
-    expect($('#active .inspection-dashboard__filter-chip')).toHaveLength(4)
+      $('#active .inspection-dashboard__reference').length
+    ).toBeGreaterThan(1)
+    expect($('#active [data-search-option]').length).toBeGreaterThan(1)
+    expect($('#active .inspection-dashboard__filter-chip')).toHaveLength(0)
     expect(errorLink.attr('href')).toBe('#active-filter-arrival-to')
     expect(errorLink.text()).toBe(
       'Arrival date to must be the same as or after arrival date from'
@@ -909,6 +902,41 @@ describe('#homeController', () => {
         'form[aria-label="Search and filter consignments"] input[name="search"]'
       ).val()
     ).toBe('GB-IUU-2026-11002')
+  })
+
+  test('keeps the previously applied filters and results when new filters are invalid', async () => {
+    const { cookie: signInCookie } = await signInAs('felixstowe-test')
+    const applied = await server.inject({
+      url: '/inspections?tab=active&filter-status=REQUIRES_DOCUMENT_CHECK',
+      headers: { cookie: signInCookie }
+    })
+    const appliedPage = cheerio.load(applied.payload)
+    const invalid = await server.inject({
+      url: '/inspections?tab=active&filter-status=IN_PROGRESS&filter-origin=France&filter-arrival-from=2026-11-24&filter-arrival-to=2026-11-23',
+      headers: {
+        cookie: cookiesFor(
+          { headers: { 'set-cookie': signInCookie.split('; ') } },
+          applied
+        )
+      }
+    })
+    const $ = cheerio.load(invalid.payload)
+    const form = $('#active form[aria-label="Search and filter consignments"]')
+    const references = (page) =>
+      page('#active .inspection-dashboard__reference')
+        .map((_index, element) => page(element).text().trim())
+        .get()
+
+    expect(invalid.statusCode).toBe(200)
+    expect($('[data-inspection-error-summary]')).toHaveLength(1)
+    expect(references($)).toEqual(references(appliedPage))
+    expect(
+      $('#active .inspection-dashboard__filter-chip')
+        .map((_index, element) => $(element).text().replace(/\s+/g, ' ').trim())
+        .get()
+    ).toEqual([expect.stringContaining('Status: Requires document check')])
+    expect(form.find('select[name="filter-status"]').val()).toBe('IN_PROGRESS')
+    expect(form.find('select[name="filter-origin"]').val()).toBe('France')
   })
 
   test('shows the active filters heading only when filters are applied', async () => {

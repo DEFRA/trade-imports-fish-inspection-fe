@@ -39,7 +39,7 @@ The `about` route is an example page from the CDP template. The `health` route m
 
 ## Mock sign-in
 
-The `home` plugin registers the dashboard, account, sign-out and mock sign-in routes. The user is stored in the Yar session under `mock-user` (see [sessions and caching](sessions-and-caching.md)). The consignment "Back" link uses a `returnUrl` query parameter, not the session (see [Inspection dashboard](inspection-dashboard.md#consignment-detail)).
+The `home` plugin registers the dashboard, account, sign-out and mock sign-in routes. The user is stored in the Yar session under `mock-user`, and the last valid dashboard filter query under `inspection-dashboard-query` (see [sessions and caching](sessions-and-caching.md)). The consignment "Back" link uses a `returnUrl` query parameter, not the session (see [Inspection dashboard](inspection-dashboard.md#consignment-detail)).
 
 - The picker is controlled by `authMode` (`AUTH_MODE`; defaults to `mock` in the `dev`, `test`, `perf-test` and `ext-test` CDP `ENVIRONMENT`s and `disabled` elsewhere; see [configuration](configuration.md#authentication-mode)). The `/mock-auth` routes are registered only when it is `mock`, independent of `NODE_ENV`. If the handlers were reached while disabled, they return 404.
 - When `authMode` is not `mock`, `/inspections`, `/inspection/{reference}` (including its `/history` and `/evidence/catch-certificate/{id}` sub-routes) and `/account` return the `error/index` view with status 403 and the message "Dashboard sign-in is not available on this service." This applies even to a session that already holds a PHA user. `POST /sign-out` still clears the session user and redirects to `/inspections`.

@@ -187,19 +187,16 @@
 {% endmacro %}
 
 {% macro renderConsignmentsTable(tabData, tabLabel) %}
-  {% if not tabData.resultsSuppressed %}
-    <div role="status" aria-live="polite" aria-atomic="true">
-      <h2 class="govuk-body govuk-!-margin-bottom-4" id="{{ tabLabel | lower }}-results"
-        data-results-tab="{{ tabLabel | lower }}" tabindex="-1">
-        {% if tabData.filteredEnd < tabData.filteredTotalCount %}
-          Showing <strong>{{ tabData.filteredEnd }}</strong> of <strong>{{ tabData.filteredTotalCount }}</strong> results
-        {% else %}
-          Showing <strong>{{ tabData.filteredTotalCount }}</strong> {% if tabData.filteredTotalCount == 1 %}result{% else %}results{% endif %}
-        {% endif %}
-      </h2>
-    </div>
-  {% endif %}
-  {% if not tabData.resultsSuppressed %}
+  <div role="status" aria-live="polite" aria-atomic="true">
+    <h2 class="govuk-body govuk-!-margin-bottom-4" id="{{ tabLabel | lower }}-results"
+      data-results-tab="{{ tabLabel | lower }}" tabindex="-1">
+      {% if tabData.filteredEnd < tabData.filteredTotalCount %}
+        Showing <strong>{{ tabData.filteredEnd }}</strong> of <strong>{{ tabData.filteredTotalCount }}</strong> results
+      {% else %}
+        Showing <strong>{{ tabData.filteredTotalCount }}</strong> {% if tabData.filteredTotalCount == 1 %}result{% else %}results{% endif %}
+      {% endif %}
+    </h2>
+  </div>
   <table class="govuk-table inspection-dashboard__stacked-table">
     <caption class="govuk-table__caption govuk-visually-hidden">{{ tabLabel }} consignments</caption>
     <thead class="govuk-table__head govuk-visually-hidden">
@@ -334,7 +331,6 @@
     <div class="govuk-button-group">
       <a class="govuk-button govuk-button--secondary" href="{{ tabData.pagination.nextHref }}">Show more</a>
     </div>
-  {% endif %}
   {% endif %}
 {% endmacro %}
 
