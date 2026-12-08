@@ -213,6 +213,35 @@ const getAppliedDashboardQuery = (submittedFilters, query, appliedQuery) => {
     : previousQuery
 }
 
+const buildDashboardTabs = (consignments, filters, requestedPage, basePath) => {
+  const { activeConsignments, completedConsignments } =
+    splitConsignmentsByStatus(consignments)
+  const completedDashboardFilters = {
+    ...filters,
+    status: ALL_FILTER_VALUE
+  }
+
+  return {
+    activeConsignments,
+    completedConsignments,
+    completedDashboardFilters,
+    active: buildTabViewModel(
+      activeConsignments,
+      filters,
+      requestedPage,
+      basePath,
+      ACTIVE_TAB
+    ),
+    completed: buildTabViewModel(
+      completedConsignments,
+      completedDashboardFilters,
+      requestedPage,
+      basePath,
+      COMPLETED_TAB
+    )
+  }
+}
+
 const buildInspectionDashboardViewModel = (
   portId,
   {
@@ -242,26 +271,13 @@ const buildInspectionDashboardViewModel = (
     statusOverrides,
     today
   )
-  const { activeConsignments, completedConsignments } =
-    splitConsignmentsByStatus(consignments)
-  const completedDashboardFilters = {
-    ...filters,
-    status: ALL_FILTER_VALUE
-  }
-  const active = buildTabViewModel(
+  const {
     activeConsignments,
-    filters,
-    requestedPage,
-    basePath,
-    ACTIVE_TAB
-  )
-  const completed = buildTabViewModel(
     completedConsignments,
     completedDashboardFilters,
-    requestedPage,
-    basePath,
-    COMPLETED_TAB
-  )
+    active,
+    completed
+  } = buildDashboardTabs(consignments, filters, requestedPage, basePath)
   return {
     activeTab: filters.tab,
     dashboardFilters: submittedFilters,
