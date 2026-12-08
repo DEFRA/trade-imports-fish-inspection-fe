@@ -117,6 +117,34 @@ function requirePhaUser(handler) {
   }
 }
 
+function getCompletedTabRedirectUrl(query, dashboard) {
+  if (
+    query.tab !== 'completed' ||
+    dashboard.dashboardFilters.status === ALL_FILTER_VALUE
+  ) {
+    return null
+  }
+
+  const redirectQuery = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (key === 'tab') {
+      continue
+    }
+    for (const item of Array.isArray(value) ? value : [value]) {
+      redirectQuery.append(key, item)
+    }
+  }
+  if (dashboard.validationErrors.length) {
+    redirectQuery.set(
+      appliedDashboardQueryKey,
+      serializeDashboardQuery(dashboard.appliedDashboardQuery)
+    )
+  }
+  redirectQuery.set('tab', 'active')
+
+  return `${inspectionsPath}?${redirectQuery.toString()}#active-results`
+}
+
 export const homeController = {
   handler: requirePhaUser((request, h, user) => {
     const dashboardUrl = `${request.url.pathname}${request.url.search}`
@@ -132,30 +160,9 @@ export const homeController = {
       appliedQuery
     })
 
-    if (
-      query.tab === 'completed' &&
-      dashboard.dashboardFilters.status !== ALL_FILTER_VALUE
-    ) {
-      const redirectQuery = new URLSearchParams()
-      for (const [key, value] of Object.entries(query)) {
-        if (key === 'tab') {
-          continue
-        }
-        for (const item of Array.isArray(value) ? value : [value]) {
-          redirectQuery.append(key, item)
-        }
-      }
-      if (dashboard.validationErrors.length) {
-        redirectQuery.set(
-          appliedDashboardQueryKey,
-          serializeDashboardQuery(dashboard.appliedDashboardQuery)
-        )
-      }
-      redirectQuery.set('tab', 'active')
-
-      return h.redirect(
-        `${inspectionsPath}?${redirectQuery.toString()}#active-results`
-      )
+    const completedTabRedirectUrl = getCompletedTabRedirectUrl(query, dashboard)
+    if (completedTabRedirectUrl) {
+      return h.redirect(completedTabRedirectUrl)
     }
 
     return h.view('inspection/dashboard/index', {
