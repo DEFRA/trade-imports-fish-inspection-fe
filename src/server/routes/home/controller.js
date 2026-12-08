@@ -145,6 +145,12 @@ export const homeController = {
           redirectQuery.append(key, item)
         }
       }
+      if (dashboard.validationErrors.length) {
+        redirectQuery.set(
+          appliedDashboardQueryKey,
+          serializeDashboardQuery(dashboard.appliedDashboardQuery)
+        )
+      }
       redirectQuery.set('tab', 'active')
 
       return h.redirect(

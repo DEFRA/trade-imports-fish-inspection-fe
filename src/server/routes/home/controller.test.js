@@ -444,6 +444,57 @@ describe('#homeController', () => {
     ).toBe(true)
   })
 
+  test('preserves applied filters when a completed-tab status submission has a reversed arrival range', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const applied = await server.inject({
+      url: '/inspections?tab=completed&filter-origin=France',
+      headers: { cookie }
+    })
+    const expectedActive = await server.inject({
+      url: '/inspections?tab=active&filter-origin=France',
+      headers: { cookie }
+    })
+    const appliedPage = cheerio.load(applied.payload)
+    const expectedActivePage = cheerio.load(expectedActive.payload)
+    const appliedQuery = appliedPage(
+      '#completed form[aria-label="Search and filter consignments"] [name="applied-query"]'
+    ).val()
+    const submittedQuery = new URLSearchParams({
+      tab: 'completed',
+      'filter-status': 'REQUIRES_DOCUMENT_CHECK',
+      'filter-origin': 'France',
+      'filter-arrival-from': '2026-11-24',
+      'filter-arrival-to': '2026-11-23',
+      'applied-query': appliedQuery
+    })
+    const invalid = await server.inject({
+      url: `/inspections?${submittedQuery}`,
+      headers: { cookie }
+    })
+    const redirectUrl = new URL(invalid.headers.location, 'http://localhost')
+    const redirected = await server.inject({
+      url: `${redirectUrl.pathname}${redirectUrl.search}${redirectUrl.hash}`,
+      headers: { cookie }
+    })
+    const redirectedPage = cheerio.load(redirected.payload)
+    const references = (page, tab) =>
+      page(`#${tab} .inspection-dashboard__reference`)
+        .map((_index, element) => page(element).text().trim())
+        .get()
+    const activeFilters = redirectedPage(
+      '#active .inspection-dashboard__active-filters'
+    ).text()
+
+    expect(invalid.statusCode).toBe(302)
+    expect(redirectUrl.searchParams.get('applied-query')).toBe(appliedQuery)
+    expect(redirected.statusCode).toBe(200)
+    expect(references(redirectedPage, 'active')).toEqual(
+      references(expectedActivePage, 'active')
+    )
+    expect(activeFilters).toContain('Exporting country: France')
+    expect(activeFilters).not.toContain('Status: Requires document check')
+  })
+
   test('removes status from the completed-tab link while retaining other filters', async () => {
     const response = await getDashboardAs(
       'felixstowe-test',
