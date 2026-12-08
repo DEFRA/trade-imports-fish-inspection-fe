@@ -304,18 +304,35 @@ describe('inspection dashboard view model', () => {
   })
 
   test.each([
-    ['in-progress', 'active', 'filter-status=IN_PROGRESS'],
-    ['awaiting-inspection', 'active', 'quick-filter=awaiting-inspection'],
-    ['completed-today', 'completed', 'quick-filter=completed-today'],
-    ['mismatches-flagged', 'completed', 'quick-filter=mismatches-flagged']
+    [
+      'in-progress',
+      'active',
+      { 'filter-status': 'IN_PROGRESS', 'quick-filter': ['mismatches-flagged'] }
+    ],
+    [
+      'completed-today',
+      'completed',
+      {
+        'filter-status': null,
+        'quick-filter': ['mismatches-flagged', 'completed-today']
+      }
+    ],
+    [
+      'mismatches-flagged',
+      'active',
+      {
+        'filter-status': 'REQUIRES_DOCUMENT_CHECK',
+        'quick-filter': ['awaiting-inspection', 'mismatches-flagged']
+      }
+    ]
   ])(
-    'applying %s clears the previous filters and sort',
-    (key, tab, selection) => {
+    'applying %s keeps existing filters and sort, replacing only conflicting statuses',
+    (key, tab, expected) => {
       const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
         today,
         basePath: '/trade',
         query: {
-          tab: 'completed',
+          tab: 'active',
           'quick-filter':
             key === 'mismatches-flagged'
               ? 'awaiting-inspection'
@@ -330,26 +347,72 @@ describe('inspection dashboard view model', () => {
         }
       })
       const card = dashboard.summaryCards.find((item) => item.key === key)
-      expect(card.href).toBe(
-        `/trade/inspections?tab=${tab}&${selection}#${tab}-results`
-      )
-      for (const variant of card.tabVariants) {
-        expect(variant.href).toBe(
-          `/trade/inspections?tab=${variant.tab}&${selection}#${variant.tab}-results`
-        )
-      }
-      const applied = buildInspectionDashboardViewModel('FELIXSTOWE', {
-        today,
-        query: Object.fromEntries(
-          new URL(card.href, 'http://example.test').searchParams
-        )
+      const url = new URL(card.href, 'http://example.test')
+      const params = url.searchParams
+
+      expect(card.active).toBe(false)
+      expect(url.hash).toBe(`#${tab}-results`)
+      expect(params.get('tab')).toBe(tab)
+      expect(params.get('filter-status')).toBe(expected['filter-status'])
+      expect(params.getAll('quick-filter')).toEqual(expected['quick-filter'])
+      expect(Object.fromEntries(params)).toMatchObject({
+        search: 'old search',
+        'filter-origin': 'France',
+        'filter-risk-indicator': 'MISSING_EVIDENCE',
+        'filter-arrival-to': '2026-11-17',
+        'sort-by': 'reference',
+        'sort-order': 'desc'
       })
-      expect(applied[tab].filteredTotalCount).toBe(card.count)
-      expect(applied.dashboardFilters.status).toBe(
-        key === 'in-progress' ? 'IN_PROGRESS' : '__all__'
-      )
     }
   )
+
+  test('treats a card matching the selected status as already applied', () => {
+    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+      today,
+      basePath: '/trade',
+      query: {
+        tab: 'active',
+        search: 'frinsa',
+        'filter-status': 'REQUIRES_DOCUMENT_CHECK'
+      }
+    })
+    const card = dashboard.summaryCards.find(
+      ({ key }) => key === 'awaiting-inspection'
+    )
+    const params = new URL(card.href, 'http://example.test').searchParams
+
+    expect(card.active).toBe(true)
+    expect(params.has('filter-status')).toBe(false)
+    expect(params.has('quick-filter')).toBe(false)
+    expect(params.get('search')).toBe('frinsa')
+  })
+
+  test('applying a status card replaces a conflicting status card', () => {
+    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+      today,
+      basePath: '/trade',
+      query: { tab: 'active', 'quick-filter': 'mismatches-flagged' }
+    })
+    const card = dashboard.summaryCards.find(
+      ({ key }) => key === 'awaiting-inspection'
+    )
+    const cardParams = new URL(card.href, 'http://example.test').searchParams
+    const applied = buildInspectionDashboardViewModel('FELIXSTOWE', {
+      today,
+      basePath: '/trade',
+      query: {
+        tab: 'active',
+        'quick-filter': cardParams.getAll('quick-filter')
+      }
+    })
+    const params = new URL(
+      applied.summaryCards.find(({ key }) => key === 'in-progress').href,
+      'http://example.test'
+    ).searchParams
+
+    expect(params.getAll('quick-filter')).toEqual(['mismatches-flagged'])
+    expect(params.get('filter-status')).toBe('IN_PROGRESS')
+  })
 
   test.each([
     [{ 'quick-filter': 'in-progress' }, 'IN_PROGRESS'],

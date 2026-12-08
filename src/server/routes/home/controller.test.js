@@ -446,7 +446,7 @@ describe('#homeController', () => {
     }
   })
 
-  test('the In progress card sets the editable form status without a second filter', async () => {
+  test('the In progress card sets the editable form status on top of existing state', async () => {
     const { cookie } = await signInAs('felixstowe-test')
     const loadDashboard = async (url) => {
       const response = await server.inject({ url, headers: { cookie } })
@@ -454,7 +454,7 @@ describe('#homeController', () => {
       return cheerio.load(response.payload)
     }
     const before = await loadDashboard(
-      '/inspections?search=no-match&filter-origin=France'
+      '/inspections?sort-by=reference&sort-order=desc'
     )
     const link = before(
       '.inspection-dashboard__summary-card:contains("In progress") [data-summary-link]'
@@ -463,8 +463,8 @@ describe('#homeController', () => {
     const form = $('#active form[aria-label="Search and filter consignments"]')
 
     expect(form.find('[name="filter-status"]').val()).toBe('IN_PROGRESS')
-    expect(form.find('[name="search"]').val()).toBe('')
-    expect(form.find('[name="filter-origin"]').val()).toBe('__all__')
+    expect(form.find('[name="sort-by"]').val()).toBe('reference')
+    expect(form.find('[name="sort-order"]').val()).toBe('desc')
     expect($('#active [name="quick-filter"]')).toHaveLength(0)
     expect($('#active .inspection-dashboard__filter-chip')).toHaveLength(1)
     expect($('#active .inspection-dashboard__filter-chip').text()).toContain(
