@@ -19,9 +19,47 @@ const evidenceTypeLabels = {
 }
 
 const inspectionsPath = '/inspections'
-const appliedDashboardQueryKey = 'inspection-dashboard-query'
+const appliedDashboardQueryKey = 'applied-query'
 const localOrigin = 'http://localhost'
 export const mockAuthEnabled = config.get('authMode') === 'mock'
+
+function serializeDashboardQuery(query) {
+  const searchParams = new URLSearchParams()
+
+  for (const [key, value] of Object.entries(query)) {
+    const values = Array.isArray(value) ? value : [value]
+    for (const item of values) {
+      if (item !== undefined && item !== null) {
+        searchParams.append(key, String(item))
+      }
+    }
+  }
+
+  return searchParams.toString()
+}
+
+function getDashboardQueryState(query) {
+  const {
+    [appliedDashboardQueryKey]: serializedAppliedQuery,
+    ...dashboardQuery
+  } = query
+  const appliedQuery = Object.create(null)
+
+  if (typeof serializedAppliedQuery === 'string') {
+    for (const [key, value] of new URLSearchParams(serializedAppliedQuery)) {
+      const currentValue = appliedQuery[key]
+      if (currentValue === undefined) {
+        appliedQuery[key] = value
+      } else if (Array.isArray(currentValue)) {
+        currentValue.push(value)
+      } else {
+        appliedQuery[key] = [currentValue, value]
+      }
+    }
+  }
+
+  return { dashboardQuery, appliedQuery }
+}
 
 function getDashboardReturnUrl(returnUrl) {
   if (!isSafeRedirect(returnUrl)) {
@@ -82,15 +120,17 @@ function requirePhaUser(handler) {
 export const homeController = {
   handler: requirePhaUser((request, h, user) => {
     const dashboardUrl = `${request.url.pathname}${request.url.search}`
+    const { dashboardQuery, appliedQuery } = getDashboardQueryState(
+      request.query
+    )
 
-    const query = request.query['clear-filters']
-      ? getClearFiltersQuery(request.query)
-      : request.query
+    const query = dashboardQuery['clear-filters']
+      ? getClearFiltersQuery(dashboardQuery)
+      : dashboardQuery
     const dashboard = buildInspectionDashboardViewModel(user.portId, {
       query,
-      appliedQuery: request.yar.get(appliedDashboardQueryKey) ?? {}
+      appliedQuery
     })
-    request.yar.set(appliedDashboardQueryKey, dashboard.appliedDashboardQuery)
 
     if (
       query.tab === 'completed' &&
@@ -116,6 +156,9 @@ export const homeController = {
       pageTitle: 'Dashboard',
       basePath: '',
       user,
+      appliedQueryValue: serializeDashboardQuery(
+        dashboard.appliedDashboardQuery
+      ),
       returnUrlQuery: new URLSearchParams({
         returnUrl: dashboardUrl
       }).toString(),

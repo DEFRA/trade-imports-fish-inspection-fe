@@ -51,9 +51,10 @@
   {% endfor %}
 {% endmacro %}
 
-{% macro renderFilterPanel(tabId, filters, filterOptions, activeFilterChips, validationErrorsByField, suggestionOptions) %}
+{% macro renderFilterPanel(tabId, filters, filterOptions, activeFilterChips, validationErrorsByField, appliedQueryValue, suggestionOptions) %}
   <form method="get" action="{{ basePath }}/inspections#{{ tabId }}-results" class="govuk-!-margin-bottom-4" aria-label="Search and filter consignments" data-inspection-sort-form>
     <input type="hidden" name="tab" value="{{ tabId }}">
+    <input type="hidden" name="applied-query" value="{{ appliedQueryValue }}">
     {% for parameter in filters.unrelatedQueryEntries %}
       <input type="hidden" name="{{ parameter.name }}" value="{{ parameter.value }}">
     {% endfor %}
@@ -370,12 +371,12 @@
       </ul>
 
       <div class="govuk-tabs__panel {% if activeTab != 'active' %}govuk-tabs__panel--hidden{% endif %}" id="active">
-        {{ renderFilterPanel('active', dashboardFilters, filterOptions, activeFilterChipsByTab.active, validationErrorsByField, filterOptions.suggestionsByTab.active) }}
+        {{ renderFilterPanel('active', dashboardFilters, filterOptions, activeFilterChipsByTab.active, validationErrorsByField, appliedQueryValue, filterOptions.suggestionsByTab.active) }}
         {{ renderConsignmentsTable(active, 'Active') }}
       </div>
 
       <div class="govuk-tabs__panel {% if activeTab != 'completed' %}govuk-tabs__panel--hidden{% endif %}" id="completed">
-        {{ renderFilterPanel('completed', completedDashboardFilters, filterOptions, activeFilterChipsByTab.completed, validationErrorsByField, filterOptions.suggestionsByTab.completed) }}
+        {{ renderFilterPanel('completed', completedDashboardFilters, filterOptions, activeFilterChipsByTab.completed, validationErrorsByField, appliedQueryValue, filterOptions.suggestionsByTab.completed) }}
         {{ renderConsignmentsTable(completed, 'Completed') }}
       </div>
     </div>

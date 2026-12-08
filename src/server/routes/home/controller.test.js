@@ -361,6 +361,53 @@ describe('#homeController', () => {
     )
   })
 
+  test('keeps invalid filters scoped to the dashboard that submitted them', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const franceResponse = await server.inject({
+      url: '/inspections?tab=active&filter-origin=France',
+      headers: { cookie }
+    })
+    const francePage = cheerio.load(franceResponse.payload)
+    const appliedQuery = francePage(
+      '#active form[aria-label="Search and filter consignments"] [name="applied-query"]'
+    ).val()
+
+    await server.inject({
+      url: '/inspections?tab=active&filter-origin=Iceland',
+      headers: { cookie }
+    })
+
+    const submittedQuery = new URLSearchParams({
+      tab: 'active',
+      'filter-origin': 'France',
+      'filter-arrival-from': '2026-11-24',
+      'filter-arrival-to': '2026-11-23',
+      'applied-query': appliedQuery
+    })
+    const invalidResponse = await server.inject({
+      url: `/inspections?${submittedQuery}`,
+      headers: { cookie }
+    })
+    const invalidPage = cheerio.load(invalidResponse.payload)
+    const getReferences = ($) =>
+      $('#active .inspection-dashboard__reference')
+        .map((_, reference) => $(reference).text().trim())
+        .get()
+    const activeFilters = invalidPage(
+      '#active .inspection-dashboard__active-filters'
+    ).text()
+
+    expect(invalidResponse.statusCode).toBe(200)
+    expect(getReferences(invalidPage)).toEqual(getReferences(francePage))
+    expect(activeFilters).toContain('Exporting country: France')
+    expect(activeFilters).not.toContain('Exporting country: Iceland')
+    expect(
+      invalidPage(
+        '#active form[aria-label="Search and filter consignments"] [name="applied-query"]'
+      ).val()
+    ).toContain('filter-origin=France')
+  })
+
   test('redirects a completed-tab status filter to active while retaining other filters', async () => {
     const response = await getDashboardAs(
       'felixstowe-test',
@@ -911,8 +958,19 @@ describe('#homeController', () => {
       headers: { cookie: signInCookie }
     })
     const appliedPage = cheerio.load(applied.payload)
+    const appliedQuery = appliedPage(
+      '#active form[aria-label="Search and filter consignments"] [name="applied-query"]'
+    ).val()
+    const submittedQuery = new URLSearchParams({
+      tab: 'active',
+      'filter-status': 'IN_PROGRESS',
+      'filter-origin': 'France',
+      'filter-arrival-from': '2026-11-24',
+      'filter-arrival-to': '2026-11-23',
+      'applied-query': appliedQuery
+    })
     const invalid = await server.inject({
-      url: '/inspections?tab=active&filter-status=IN_PROGRESS&filter-origin=France&filter-arrival-from=2026-11-24&filter-arrival-to=2026-11-23',
+      url: `/inspections?${submittedQuery}`,
       headers: {
         cookie: cookiesFor(
           { headers: { 'set-cookie': signInCookie.split('; ') } },
