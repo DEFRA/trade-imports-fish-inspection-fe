@@ -53,6 +53,12 @@ const VALIDATION_STATUSES = [
   { status: 'Pending validation', tagClass: 'govuk-tag--yellow' }
 ]
 
+const CATCH_START_DAYS_BEFORE_ARRIVAL = 14
+const CATCH_END_DAYS_BEFORE_ARRIVAL = 2
+const VESSEL_LICENCE_VALIDITY_DAYS = 365
+const NET_CATCH_WEIGHT_RATIO = 0.98
+const VERIFIED_CATCH_WEIGHT_RATIO = 0.97
+
 const SCIENTIFIC_NAMES = {
   'albacore tuna': 'Thunnus alalunga',
   'anchovy fillets': 'Engraulis encrasicolus',
@@ -189,17 +195,17 @@ export const buildCatchCertificateMockDetails = (
   const arrivalIso = consignment.estimatedArrivalIsoDate
   const arrivalDate = arrivalIso ? formatDate(arrivalIso) : 'Not available'
   const catchFrom = arrivalIso
-    ? formatDate(shiftDate(arrivalIso, -14))
+    ? formatDate(shiftDate(arrivalIso, -CATCH_START_DAYS_BEFORE_ARRIVAL))
     : 'Not available'
   const catchTo = arrivalIso
-    ? formatDate(shiftDate(arrivalIso, -2))
+    ? formatDate(shiftDate(arrivalIso, -CATCH_END_DAYS_BEFORE_ARRIVAL))
     : 'Not available'
   const vesselLicenceEnd = arrivalIso
-    ? formatDate(shiftDate(arrivalIso, 365))
+    ? formatDate(shiftDate(arrivalIso, VESSEL_LICENCE_VALIDITY_DAYS))
     : 'Not available'
   const totalKg = parseKg(consignment.declaredWeight)
-  const netKg = totalKg * 0.98
-  const verifiedKg = totalKg * 0.97
+  const netKg = totalKg * NET_CATCH_WEIGHT_RATIO
+  const verifiedKg = totalKg * VERIFIED_CATCH_WEIGHT_RATIO
   const port = consignment.port
   const exportPort = `${fishery.homePort}, ${country}`
 
@@ -217,7 +223,7 @@ export const buildCatchCertificateMockDetails = (
     species,
     sections: [
       {
-        title: 'Document details',
+        title: 'Catch certificate number',
         fields: [
           { label: 'Document number', value: certificateId },
           {
@@ -231,7 +237,7 @@ export const buildCatchCertificateMockDetails = (
         ]
       },
       {
-        title: 'Catch area and dates',
+        title: 'Catch area',
         fields: [
           { label: 'Catch area', value: fishery.catchArea },
           { label: 'Catch date from', value: catchFrom },
@@ -242,7 +248,7 @@ export const buildCatchCertificateMockDetails = (
         title: 'Fishing gear',
         fields: [
           {
-            label: 'Fishing licence number',
+            label: 'Fishing license no.',
             value: `${country.slice(0, 2).toUpperCase()}-LIC-${consignmentNumber}-${index + 1}`
           },
           {
@@ -264,12 +270,12 @@ export const buildCatchCertificateMockDetails = (
             value: formatKg(verifiedKg)
           },
           ...species.map((item) => ({
-            label: `Total declared volume per species (${item.species})`,
-            value: item.weight
+            label: 'Total declared volume per species',
+            value: `${item.species}: ${item.weight}`
           })),
           ...species.map((item) => ({
-            label: `Declared volume per species per trip (${item.species})`,
-            value: item.weight
+            label: 'Declared volume per species per trip',
+            value: `${item.species}: ${item.weight}`
           })),
           {
             label: 'Species per trip',
@@ -379,7 +385,7 @@ export const buildCatchCertificateMockDetails = (
             value: exportPort
           },
           { label: 'Point of destination', value: `${port}, United Kingdom` },
-          { label: 'Container number(s)', value: consignment.containerNumber }
+          { label: 'Container numbers', value: consignment.containerNumber }
         ]
       }
     ]

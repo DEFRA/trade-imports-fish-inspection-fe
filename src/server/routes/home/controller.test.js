@@ -638,8 +638,8 @@ describe('#homeController', () => {
         .get()
     ).toEqual([
       'Species',
-      'Document details',
-      'Catch area and dates',
+      'Catch certificate number',
+      'Catch area',
       'Fishing gear',
       'Weight/quantity',
       'Vessel ID and flag state',
@@ -650,17 +650,95 @@ describe('#homeController', () => {
       'Importer declaration',
       'Transport details'
     ])
-    const sectionValues = (title) =>
+    const sectionFields = (title) =>
       $('.govuk-summary-card')
         .filter(
           (_, card) =>
             $(card).find('.govuk-summary-card__title').text().trim() === title
         )
-        .find('.govuk-summary-list__value')
-        .map((_, value) => $(value).text().trim())
+        .find('.govuk-summary-list__key')
+        .map((_, label) => $(label).text().trim())
         .get()
-    expect(sectionValues('Document details')[0]).toBe(certificateReference)
-    expect(sectionValues('Vessel ID and flag state')[0]).toBeTruthy()
+    const expectedFieldsBySection = {
+      'Catch certificate number': [
+        'Document number',
+        'Validating authority name',
+        'Validating authority address'
+      ],
+      'Catch area': ['Catch area', 'Catch date from', 'Catch date to'],
+      'Fishing gear': ['Fishing license no.', 'Fishing gear'],
+      'Vessel ID and flag state': [
+        'Vessel name',
+        'Flag - home port and registration number',
+        'Call sign',
+        'IMO number or other unique identifier'
+      ],
+      Vessel: ['Vessel licence validity end date'],
+      'Exporter details': ['Name of exporter', 'Exporter address'],
+      'Importer details': [
+        'Importer company',
+        'Importer name',
+        'Importer address',
+        'Importer EORI number',
+        'Importer contact details'
+      ],
+      'Importer agent details': [
+        'Importer representative company',
+        'Importer representative name',
+        'Importer representative address',
+        'Importer representative EORI number',
+        'Importer representative contact details'
+      ],
+      'Importer declaration': [
+        'Product description',
+        'CN code',
+        'Net weight in kg',
+        'Net fishery product weight in kg'
+      ],
+      'Transport details': [
+        'Port of landing',
+        'Date of landing',
+        'Name',
+        'Address',
+        'Means of transport upon arrival',
+        'Transport document reference',
+        'Country of exportation port/airport/other point of departure',
+        'Point of destination',
+        'Container numbers'
+      ]
+    }
+
+    for (const [section, expectedFields] of Object.entries(
+      expectedFieldsBySection
+    )) {
+      expect(sectionFields(section)).toEqual(expectedFields)
+    }
+    const speciesCount = $('.govuk-table__body tr').length
+    expect(
+      $('thead .govuk-table__header')
+        .map((_, label) => $(label).text().trim())
+        .get()
+    ).toEqual(['Species', 'Product code'])
+    expect(sectionFields('Weight/quantity')).toEqual([
+      'Estimated weight to be landed in kg',
+      'Net catch weight in kg',
+      'Verified weight landed in kg',
+      ...Array(speciesCount).fill('Total declared volume per species'),
+      ...Array(speciesCount).fill('Declared volume per species per trip'),
+      'Species per trip'
+    ])
+    expect(
+      $('.govuk-summary-card')
+        .filter(
+          (_, card) =>
+            $(card).find('.govuk-summary-card__title').text().trim() ===
+            'Catch certificate number'
+        )
+        .find('.govuk-summary-list__value')
+        .first()
+        .text()
+        .trim()
+    ).toBe(certificateReference)
     expect(
       $('.govuk-summary-card')
         .filter(
@@ -670,7 +748,7 @@ describe('#homeController', () => {
         )
         .text()
     ).toContain('Importer EORI number')
-    expect($('.govuk-table__body tr').length).toBeGreaterThan(0)
+    expect(speciesCount).toBeGreaterThan(0)
     expect($('a.govuk-button').attr('href')).toBe(
       `/inspection/GB-IUU-2026-11002/evidence/catch-certificate/${encodeURIComponent(certificateReference)}/file`
     )
