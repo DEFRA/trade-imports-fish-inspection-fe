@@ -146,6 +146,42 @@ describe('validateConsignmentAction', () => {
     ])
   })
 
+  test.each(['   ', 'invalid-outcome', 'Satisfactory'])(
+    'rejects the unsupported documentary check outcome %j for issue-decision',
+    (outcome) => {
+      const errors = validateConsignmentAction({
+        action: 'issue-decision',
+        notes: 'Decided',
+        decisionConfirmed: true,
+        outcome
+      })
+
+      expect(errors).toEqual([
+        {
+          name: 'documentary-check-outcome',
+          text: 'Select the documentary check outcome'
+        }
+      ])
+    }
+  )
+
+  test('accepts each documentary check outcome offered by the form', () => {
+    for (const outcome of [
+      'satisfactory',
+      'satisfactory-following-intervention',
+      'not-satisfactory'
+    ]) {
+      expect(
+        validateConsignmentAction({
+          action: 'issue-decision',
+          notes: 'Decided',
+          decisionConfirmed: true,
+          outcome
+        })
+      ).toEqual([])
+    }
+  })
+
   test('accepts a complete issue-decision', () => {
     expect(
       validateConsignmentAction({

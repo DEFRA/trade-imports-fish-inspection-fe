@@ -762,6 +762,60 @@ describe('#homeController', () => {
     expect($('input[name="documentary-check-outcome"]:checked')).toHaveLength(0)
   })
 
+  test('shows each consignment its own action errors when several are queued', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const page = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie }
+    })
+    const crumb = cheerio.load(page.payload)('input[name="crumb"]').val()
+    const invalidAction = (reference, sessionCookie) =>
+      server.inject({
+        method: 'POST',
+        url: `/inspection/${reference}/action`,
+        headers: { cookie: sessionCookie },
+        payload: {
+          crumb,
+          'inspection-action': 'add-note',
+          'inspection-action-notes': ''
+        }
+      })
+
+    const submittedA = await invalidAction('GB-IUU-2026-11002', cookie)
+    const cookieAfterA = cookiesFor(
+      { headers: { 'set-cookie': [cookie] } },
+      submittedA
+    )
+    const submittedB = await invalidAction('GB-IUU-2026-11003', cookieAfterA)
+    const cookieAfterB = cookiesFor(
+      { headers: { 'set-cookie': [cookieAfterA] } },
+      submittedB
+    )
+
+    const returnedB = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11003',
+      headers: { cookie: cookieAfterB }
+    })
+    const cookieAfterGetB = cookiesFor(
+      { headers: { 'set-cookie': [cookieAfterB] } },
+      returnedB
+    )
+    const returnedA = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie: cookieAfterGetB }
+    })
+
+    expect(
+      cheerio.load(returnedB.payload)('.govuk-error-summary').text()
+    ).toContain('Enter notes about this action')
+    expect(
+      cheerio.load(returnedA.payload)('.govuk-error-summary').text()
+    ).toContain('Enter notes about this action')
+  })
+
   test('returns not found when submitting an action for an unknown consignment', async () => {
     const { cookie } = await signInAs('felixstowe-test')
     const page = await server.inject({

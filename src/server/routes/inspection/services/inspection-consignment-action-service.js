@@ -2,6 +2,12 @@ const ISSUE_DECISION = 'issue-decision'
 const REQUEST_INFORMATION = 'request-information'
 const REFER_TO_ENFORCEMENT = 'refer-to-enforcement'
 
+const documentaryCheckOutcomes = new Set([
+  'satisfactory',
+  'satisfactory-following-intervention',
+  'not-satisfactory'
+])
+
 const actionLabels = new Set([
   'add-note',
   ISSUE_DECISION,
@@ -85,7 +91,8 @@ const validationRules = [
     }
   },
   {
-    isInvalid: ({ action, outcome }) => action === ISSUE_DECISION && !outcome,
+    isInvalid: ({ action, outcome }) =>
+      action === ISSUE_DECISION && !documentaryCheckOutcomes.has(outcome),
     error: {
       name: 'documentary-check-outcome',
       text: 'Select the documentary check outcome'

@@ -101,9 +101,13 @@ function getSavedActionData(request, reference) {
   return request.yar.get(actionDataSessionKey)?.[reference] || {}
 }
 
+function actionErrorsFlashKeyFor(reference) {
+  return `${actionErrorsFlashKey}:${reference}`
+}
+
 function getFlashedActionErrors(request, reference) {
-  const [flashed] = request.yar.flash(actionErrorsFlashKey)
-  return flashed?.reference === reference ? flashed.errors : []
+  const [flashed] = request.yar.flash(actionErrorsFlashKeyFor(reference))
+  return flashed?.errors ?? []
 }
 
 function saveActionData(request, reference, actionData) {
@@ -168,8 +172,7 @@ export const consignmentActionController = {
     if (errors.length) {
       // Redirect rather than render so the browser never holds a POST response
       // (which cannot be re-sent on Back, causing ERR_CACHE_MISS).
-      request.yar.flash(actionErrorsFlashKey, {
-        reference: consignment.reference,
+      request.yar.flash(actionErrorsFlashKeyFor(consignment.reference), {
         errors
       })
       return h.redirect(`/inspection/${consignment.reference}`)
