@@ -666,8 +666,16 @@ describe('#homeController', () => {
       payload: { crumb: $page('input[name="crumb"]').val() }
     })
 
-    expect(response.statusCode).toBe(200)
-    const $ = cheerio.load(response.payload)
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe('/inspection/GB-IUU-2026-11002')
+    const returned = await server.inject({
+      method: 'GET',
+      url: response.headers.location,
+      headers: {
+        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, response)
+      }
+    })
+    const $ = cheerio.load(returned.payload)
     expect($('.govuk-error-summary').text()).toContain(
       'Select what you would like to do'
     )
@@ -728,8 +736,15 @@ describe('#homeController', () => {
       }
     })
 
-    expect(response.statusCode).toBe(200)
-    const $ = cheerio.load(response.payload)
+    expect(response.statusCode).toBe(302)
+    const returned = await server.inject({
+      method: 'GET',
+      url: response.headers.location,
+      headers: {
+        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, response)
+      }
+    })
+    const $ = cheerio.load(returned.payload)
     expect($('input[name="documentary-check-outcome"]:checked')).toHaveLength(0)
   })
 
@@ -752,9 +767,17 @@ describe('#homeController', () => {
         'inspection-action-notes': '   '
       }
     })
-    expect(invalid.statusCode).toBe(200)
+    expect(invalid.statusCode).toBe(302)
+    expect(invalid.headers.location).toBe('/inspection/GB-IUU-2026-11002')
+    const returned = await server.inject({
+      method: 'GET',
+      url: invalid.headers.location,
+      headers: {
+        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, invalid)
+      }
+    })
     expect(
-      cheerio.load(invalid.payload)('.govuk-error-summary').text()
+      cheerio.load(returned.payload)('.govuk-error-summary').text()
     ).toContain('Enter notes')
 
     const valid = await server.inject({

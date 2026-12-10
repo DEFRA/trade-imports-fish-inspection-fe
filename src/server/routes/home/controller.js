@@ -14,6 +14,7 @@ import { statusCodes } from '#/server/common/constants/status-codes.js'
 
 const mockAuthPath = '/mock-auth'
 const actionDataSessionKey = 'inspection-actions'
+const actionErrorsFlashKey = 'inspection-action-errors'
 const evidenceTypeLabels = {
   'Catch certificates': 'Catch certificate',
   'Processing statements': 'Processing statement',
@@ -99,6 +100,11 @@ function getSavedActionData(request, reference) {
   return request.yar.get(actionDataSessionKey)?.[reference] || {}
 }
 
+function getFlashedActionErrors(request, reference) {
+  const [flashed] = request.yar.flash(actionErrorsFlashKey)
+  return flashed?.reference === reference ? flashed.errors : []
+}
+
 function saveActionData(request, reference, actionData) {
   request.yar.set(actionDataSessionKey, {
     ...request.yar.get(actionDataSessionKey),
@@ -139,6 +145,7 @@ export const consignmentController = {
     }
 
     return renderConsignment(h, user, consignment, {
+      errors: getFlashedActionErrors(request, consignment.reference),
       actionData: getSavedActionData(request, consignment.reference)
     })
   })
@@ -158,7 +165,13 @@ export const consignmentActionController = {
     saveActionData(request, consignment.reference, actionData)
     const errors = validateConsignmentAction(actionData)
     if (errors.length) {
-      return renderConsignment(h, user, consignment, { errors, actionData })
+      // Redirect rather than render so the browser never holds a POST response
+      // (which cannot be re-sent on Back, causing ERR_CACHE_MISS).
+      request.yar.flash(actionErrorsFlashKey, {
+        reference: consignment.reference,
+        errors
+      })
+      return h.redirect(`/inspection/${consignment.reference}`)
     }
 
     return h.redirect('/inspections')
