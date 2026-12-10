@@ -28,9 +28,9 @@ The [consignment.njk](https://github.com/DEFRA/trade-imports-fish-inspection-fe/
 
 1. Reads the payload with `readConsignmentActionPayload` and saves the result in the session under `inspection-actions`, keyed by consignment reference (replacing any earlier value for that reference).
 2. Validates it with `validateConsignmentAction`.
-3. On errors, re-renders `inspection/consignment` with an error summary (each link targets `#<field name>`) and inline errors. Otherwise it redirects to `/inspections`.
+3. On errors, flashes `{ reference, errors }` under `inspection-action-errors` and redirects to `/inspection/<reference>`, so the browser never holds a POST response (which cannot be re-sent on Back). Otherwise it redirects to `/inspections`.
 
-`GET /inspection/{reference}` pre-fills the form from the saved session data for that reference.
+`GET /inspection/{reference}` reads the flashed errors (used only when the flashed `reference` matches) and the saved session data for that reference, and renders `inspection/consignment` with an error summary (each link targets `#<field name>`), inline errors and the form pre-filled from the saved data.
 
 `readConsignmentActionPayload` returns `action`, `notes` (trimmed), `outcome` (kept only for `issue-decision`), and the booleans `decisionConfirmed`, `informationConfirmed` and `enforcementConfirmed` (true when the matching declaration checkbox value is `confirmed`). `inspection-action` is kept only if it is one of `add-note`, `issue-decision`, `request-information`, `referred-to-mmo`, `refer-to-enforcement`, `document-under-assessment`, `physical-inspection` or `appeal-review`. The form also offers `archive-notification`, which is not in that list and is therefore treated as no action selected.
 

@@ -23,6 +23,7 @@ const evidenceTypeLabels = {
 }
 
 export const mockAuthEnabled = config.get('authMode') === 'mock'
+const homePath = '/inspections'
 
 function forbidden(
   h,
@@ -174,7 +175,7 @@ export const consignmentActionController = {
       return h.redirect(`/inspection/${consignment.reference}`)
     }
 
-    return h.redirect('/inspections')
+    return h.redirect(homePath)
   })
 }
 
@@ -236,7 +237,7 @@ export const accountController = {
 export const signOutController = {
   handler(request, h) {
     request.yar.clear('mock-user')
-    return h.redirect(mockAuthEnabled ? mockAuthPath : '/inspections')
+    return h.redirect(mockAuthEnabled ? mockAuthPath : homePath)
   }
 }
 
@@ -272,7 +273,7 @@ export const mockAuthController = {
       }
 
       request.yar.set('mock-user', user)
-      return h.redirect('/inspections')
+      return h.redirect(homePath)
     }
   }
 }

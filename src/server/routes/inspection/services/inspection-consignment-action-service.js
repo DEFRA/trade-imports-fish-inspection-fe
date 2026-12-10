@@ -1,9 +1,13 @@
+const ISSUE_DECISION = 'issue-decision'
+const REQUEST_INFORMATION = 'request-information'
+const REFER_TO_ENFORCEMENT = 'refer-to-enforcement'
+
 const actionLabels = new Set([
   'add-note',
-  'issue-decision',
-  'request-information',
+  ISSUE_DECISION,
+  REQUEST_INFORMATION,
   'referred-to-mmo',
-  'refer-to-enforcement',
+  REFER_TO_ENFORCEMENT,
   'document-under-assessment',
   'physical-inspection',
   'appeal-review'
@@ -11,10 +15,10 @@ const actionLabels = new Set([
 
 const actionsRequiringNotes = new Set([
   'add-note',
-  'issue-decision',
-  'request-information',
+  ISSUE_DECISION,
+  REQUEST_INFORMATION,
   'referred-to-mmo',
-  'refer-to-enforcement',
+  REFER_TO_ENFORCEMENT,
   'physical-inspection',
   'appeal-review'
 ])
@@ -32,7 +36,7 @@ export function readConsignmentActionPayload(payload = {}) {
     action,
     notes: asString(payload['inspection-action-notes']).trim(),
     outcome:
-      action === 'issue-decision'
+      action === ISSUE_DECISION
         ? asString(payload['documentary-check-outcome'])
         : '',
     decisionConfirmed: isDeclarationConfirmed(
@@ -47,50 +51,60 @@ export function readConsignmentActionPayload(payload = {}) {
   }
 }
 
+const validationRules = [
+  {
+    isInvalid: ({ action, notes }) =>
+      actionsRequiringNotes.has(action) && !notes,
+    error: {
+      name: 'inspection-action-notes',
+      text: 'Enter notes about this action'
+    }
+  },
+  {
+    isInvalid: ({ action, enforcementConfirmed }) =>
+      action === REFER_TO_ENFORCEMENT && !enforcementConfirmed,
+    error: {
+      name: 'inspection-enforcement-declaration',
+      text: 'Confirm that this only changes the category and does not start enforcement action'
+    }
+  },
+  {
+    isInvalid: ({ action, informationConfirmed }) =>
+      action === REQUEST_INFORMATION && !informationConfirmed,
+    error: {
+      name: 'inspection-information-declaration',
+      text: 'Confirm that the importer will be notified and can see your notes'
+    }
+  },
+  {
+    isInvalid: ({ action, decisionConfirmed }) =>
+      action === ISSUE_DECISION && !decisionConfirmed,
+    error: {
+      name: 'inspection-decision-declaration',
+      text: 'Confirm that you are recording the outcome and sharing the decision with the importer'
+    }
+  },
+  {
+    isInvalid: ({ action, outcome }) => action === ISSUE_DECISION && !outcome,
+    error: {
+      name: 'documentary-check-outcome',
+      text: 'Select the documentary check outcome'
+    }
+  }
+]
+
 /**
  * Returns the validation errors for a submitted consignment action.
  * Mirrors the rules in the IUU prototype (part2 v4) inspection action POST handler.
  */
 export function validateConsignmentAction(actionData) {
-  const { action, notes, outcome } = actionData
-  if (!action) {
+  if (!actionData.action) {
     return [
       { name: 'inspection-action', text: 'Select what you would like to do' }
     ]
   }
 
-  const errors = []
-  if (actionsRequiringNotes.has(action) && !notes) {
-    errors.push({
-      name: 'inspection-action-notes',
-      text: 'Enter notes about this action'
-    })
-  }
-  if (action === 'refer-to-enforcement' && !actionData.enforcementConfirmed) {
-    errors.push({
-      name: 'inspection-enforcement-declaration',
-      text: 'Confirm that this only changes the category and does not start enforcement action'
-    })
-  }
-  if (action === 'request-information' && !actionData.informationConfirmed) {
-    errors.push({
-      name: 'inspection-information-declaration',
-      text: 'Confirm that the importer will be notified and can see your notes'
-    })
-  }
-  if (action === 'issue-decision') {
-    if (!actionData.decisionConfirmed) {
-      errors.push({
-        name: 'inspection-decision-declaration',
-        text: 'Confirm that you are recording the outcome and sharing the decision with the importer'
-      })
-    }
-    if (!outcome) {
-      errors.push({
-        name: 'documentary-check-outcome',
-        text: 'Select the documentary check outcome'
-      })
-    }
-  }
-  return errors
+  return validationRules
+    .filter(({ isInvalid }) => isInvalid(actionData))
+    .map(({ error }) => error)
 }
