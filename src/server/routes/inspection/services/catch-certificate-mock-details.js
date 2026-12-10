@@ -197,11 +197,15 @@ const formatDate = (isoDate) =>
     timeZone: 'UTC'
   })
 
+// Lookarounds keep this linear-time (no backtracking over whitespace runs);
+// surrounding whitespace is removed by trim() instead.
+const ORIGIN_COUNTRY_SEPARATOR = /,|(?<=\s)and(?=\s)/
+
 const splitOriginCountries = (originCountry) =>
   originCountry
-    .split(',')
-    .flatMap((country) => country.split(/\s+and\s+/))
+    .split(ORIGIN_COUNTRY_SEPARATOR)
     .map((country) => country.trim())
+    .filter(Boolean)
 
 const buildCertificateContext = (consignment, certificateId, index) => {
   const originCountries = splitOriginCountries(consignment.originCountry)

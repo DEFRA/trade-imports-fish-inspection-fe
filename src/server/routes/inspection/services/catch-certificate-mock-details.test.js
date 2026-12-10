@@ -111,6 +111,21 @@ describe('buildCatchCertificateMockDetails', () => {
     )
   })
 
+  test('ignores empty origin country segments such as an Oxford comma', () => {
+    const consignment = createConsignment({
+      originCountry: 'Iceland, Norway, and France',
+      evidenceRows: []
+    })
+
+    const details = buildCatchCertificateMockDetails(
+      consignment,
+      'CC-FR-21002-01',
+      2
+    )
+
+    expect(details.issuingAuthority).toBe('Competent authority, France')
+  })
+
   test('uses fallback values for unknown countries and missing optional data', () => {
     const consignment = createConsignment({
       evidenceRows: [{ type: 'Catch certificates', count: 1 }],
