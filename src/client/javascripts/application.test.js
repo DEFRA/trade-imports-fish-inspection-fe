@@ -49,6 +49,8 @@ const initializeApplication = async (browserElements = {}) => {
     goodsRows = {},
     actionRadios = [],
     actionDeclarations = [],
+    actionInputs = [],
+    outcomeInputs = [],
     summaryCards = [],
     tabs = [],
     selectedTab = null,
@@ -78,6 +80,8 @@ const initializeApplication = async (browserElements = {}) => {
         '[data-inspection-sort-control]': sortControls,
         '.inspection-action-options': actionRadios,
         '[data-action-declaration], [data-action-content]': actionDeclarations,
+        'input[name="inspection-action"]': actionInputs,
+        'input[name="documentary-check-outcome"]': outcomeInputs,
         '.govuk-tabs__tab': tabs,
         '.inspection-dashboard__summary-card': summaryCards
       }
@@ -500,5 +504,133 @@ describe('application browser initialization', () => {
     })
 
     expect(replaceState).toHaveBeenCalledWith(null, '', '#completed')
+  })
+
+  test('leaves a goods toggle alone when its rows container is missing', async () => {
+    const button = {
+      addEventListener: vi.fn(),
+      getAttribute: vi.fn(() => 'missing-rows'),
+      hidden: true
+    }
+
+    await initializeApplication({ goodsToggles: [button] })
+
+    expect(button.addEventListener).not.toHaveBeenCalled()
+    expect(button.hidden).toBe(true)
+  })
+
+  test('does not enhance action options when there are no extra options', async () => {
+    const options = Array.from({ length: 3 }, () => ({
+      classList: { contains: () => true }
+    }))
+    const radios = {
+      children: options,
+      closest: vi.fn(),
+      append: vi.fn()
+    }
+
+    await initializeApplication({ actionRadios: [radios] })
+
+    expect(radios.closest).not.toHaveBeenCalled()
+    expect(radios.append).not.toHaveBeenCalled()
+  })
+
+  test('unchecks a hidden additional action when Show less is clicked', async () => {
+    const options = Array.from({ length: 4 }, () => ({
+      classList: {
+        contains: (className) => className === 'govuk-radios__item'
+      },
+      querySelector: vi.fn(() => ({ focus: vi.fn() }))
+    }))
+    const radios = {
+      children: options,
+      closest: vi.fn(() => ({ id: 'inspection-action-options' })),
+      append: vi.fn((...elements) => radios.children.push(...elements))
+    }
+
+    await initializeApplication({ actionRadios: [radios] })
+
+    const extra = radios.children.at(-1)
+    const less = extra.children.at(-1)
+    const selectedInput = {
+      checked: true,
+      dispatchEvent: vi.fn()
+    }
+    extra.querySelector = vi.fn(() => selectedInput)
+
+    less.listeners.get('click')()
+
+    expect(selectedInput.checked).toBe(false)
+    expect(selectedInput.dispatchEvent.mock.calls[0][0].type).toBe('change')
+    expect(extra.hidden).toBe(true)
+  })
+
+  test('clears the documentary check outcome when a different action is selected', async () => {
+    const actionRadio = {
+      value: 'add-note',
+      addEventListener: vi.fn()
+    }
+    const decisionRadio = {
+      value: 'issue-decision',
+      addEventListener: vi.fn()
+    }
+    const outcome = { checked: true }
+
+    await initializeApplication({
+      actionInputs: [actionRadio, decisionRadio],
+      outcomeInputs: [outcome]
+    })
+
+    actionRadio.addEventListener.mock.calls[0][1]()
+    expect(outcome.checked).toBe(false)
+
+    outcome.checked = true
+    decisionRadio.addEventListener.mock.calls[0][1]()
+    expect(outcome.checked).toBe(true)
+  })
+
+  test('ignores hash changes that do not name a dashboard tab', async () => {
+    const count = { textContent: '3' }
+    const card = {
+      querySelector: vi.fn(() => count)
+    }
+    const { windowListeners } = await initializeApplication({
+      summaryCards: [card]
+    })
+
+    window.location.hash = '#results'
+    windowListeners.get('hashchange')()
+
+    expect(card.querySelector).not.toHaveBeenCalled()
+    expect(count.textContent).toBe('3')
+  })
+
+  test('skips summary cards that are missing a variant, count or link', async () => {
+    const card = {
+      querySelector: vi.fn(() => null)
+    }
+    const selectedTab = {
+      getAttribute: vi.fn(() => '#active')
+    }
+
+    await initializeApplication({ summaryCards: [card], selectedTab })
+
+    expect(card.querySelector).toHaveBeenCalled()
+  })
+
+  test('keeps the current page when a tab links to the URL already shown', async () => {
+    const completedTab = createElement('a')
+    completedTab.setAttribute('href', '#completed')
+    completedTab.dataset.dashboardHref = '/inspections?tab=completed#completed'
+    const { locationAssign } = await initializeApplication({
+      tabs: [completedTab],
+      search: '?tab=completed'
+    })
+    const event = { preventDefault: vi.fn() }
+
+    completedTab.listeners.get('click')(event)
+
+    expect(event.preventDefault).not.toHaveBeenCalled()
+    expect(locationAssign).not.toHaveBeenCalled()
   })
 })

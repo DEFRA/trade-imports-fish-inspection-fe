@@ -351,6 +351,20 @@ describe('#homeController', () => {
     expect(completedForm.find('[name="quick-filter"]')).toHaveLength(0)
   })
 
+  test('keeps every value of a repeated filter when redirecting a completed-tab status filter', async () => {
+    const response = await getDashboardAs(
+      'felixstowe-test',
+      '/inspections?tab=completed&filter-status=REQUIRES_DOCUMENT_CHECK&filter-origin=France&filter-origin=Canada'
+    )
+
+    expect(response.statusCode).toBe(302)
+    expect(
+      new URL(response.headers.location, 'http://x').searchParams.getAll(
+        'filter-origin'
+      )
+    ).toEqual(['France', 'Canada'])
+  })
+
   test('redirects a completed-tab status filter to active while retaining other filters', async () => {
     const response = await getDashboardAs(
       'felixstowe-test',
@@ -746,6 +760,25 @@ describe('#homeController', () => {
     })
     const $ = cheerio.load(returned.payload)
     expect($('input[name="documentary-check-outcome"]:checked')).toHaveLength(0)
+  })
+
+  test('returns not found when submitting an action for an unknown consignment', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const page = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie }
+    })
+    const crumb = cheerio.load(page.payload)('input[name="crumb"]').val()
+
+    const response = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-21001/action',
+      headers: { cookie },
+      payload: { crumb, 'inspection-action': 'add-note' }
+    })
+
+    expect(response.statusCode).toBe(404)
   })
 
   test('requires notes for add-note and redirects to the dashboard on a valid action', async () => {

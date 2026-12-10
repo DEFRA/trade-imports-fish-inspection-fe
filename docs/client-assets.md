@@ -35,6 +35,8 @@ For each `[data-goods-toggle]` button it hides the rows controlled by `aria-cont
 
 When the URL hash matches an element with `data-results-tab` (the dashboard's `<tab>-results` heading, or an apply or pagination target), the hash is replaced with the tab id before `Tabs` is initialised so that the matching tab is selected. When there is no hash, the tab selected by the server (`.govuk-tabs__list-item--selected`) is used instead. On the first `pageshow`, after a 100 ms delay, the target is scrolled into view and its first link (or the target itself when it has none) is focused. See [Inspection dashboard](inspection-dashboard.md#links-and-anchors).
 
+When a tab link has `data-dashboard-href` and that URL differs from the current page's path or query string, clicking the tab cancels the default tab switch and navigates to that URL with `window.location.assign`. Otherwise the tab switches in place. See [Inspection dashboard](inspection-dashboard.md).
+
 It also updates the dashboard summary cards for the selected tab: for each `.inspection-dashboard__summary-card` it copies `data-count` and `data-href` from the matching `[data-summary-tab]` element into the card's `[data-summary-count]` and `[data-summary-link]`. This runs on load, on tab clicks and on `hashchange`. See [Inspection dashboard](inspection-dashboard.md#quick-filters-and-summary-cards).
 
 [cookies.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/client/javascripts/cookies.js) implements consent handling. See [cookie consent](cookie-consent.md).
