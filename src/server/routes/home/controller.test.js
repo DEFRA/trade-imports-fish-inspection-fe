@@ -695,7 +695,43 @@ describe('#homeController', () => {
     )
   })
 
-  test('keeps the submitted action form values when returning to the consignment', async () => {
+  test('keeps the submitted action form values when the submission has errors', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const page = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie }
+    })
+    const crumb = cheerio.load(page.payload)('input[name="crumb"]').val()
+
+    const submitted = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-11002/action',
+      headers: { cookie },
+      payload: {
+        crumb,
+        'inspection-action': 'refer-to-enforcement',
+        'inspection-action-notes': 'Kept note'
+      }
+    })
+    const returned = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: {
+        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, submitted)
+      }
+    })
+    const $ = cheerio.load(returned.payload)
+
+    expect($('input[name="inspection-action"]:checked').val()).toBe(
+      'refer-to-enforcement'
+    )
+    expect($('textarea[name="inspection-action-notes"]').text()).toContain(
+      'Kept note'
+    )
+  })
+
+  test('clears the action form after a successful submission', async () => {
     const { cookie } = await signInAs('felixstowe-test')
     const page = await server.inject({
       method: 'GET',
@@ -711,7 +747,7 @@ describe('#homeController', () => {
       payload: {
         crumb,
         'inspection-action': 'add-note',
-        'inspection-action-notes': 'Kept note'
+        'inspection-action-notes': 'Submitted note'
       }
     })
     const returned = await server.inject({
@@ -723,10 +759,8 @@ describe('#homeController', () => {
     })
     const $ = cheerio.load(returned.payload)
 
-    expect($('input[name="inspection-action"]:checked').val()).toBe('add-note')
-    expect($('textarea[name="inspection-action-notes"]').text()).toContain(
-      'Kept note'
-    )
+    expect($('input[name="inspection-action"]:checked')).toHaveLength(0)
+    expect($('textarea[name="inspection-action-notes"]').text()).toBe('')
   })
 
   test('clears the documentary check outcome when another action is re-rendered with errors', async () => {

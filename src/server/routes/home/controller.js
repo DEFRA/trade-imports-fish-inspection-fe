@@ -117,6 +117,10 @@ function saveActionData(request, reference, actionData) {
   })
 }
 
+function clearActionData(request, reference) {
+  saveActionData(request, reference, {})
+}
+
 function renderConsignment(
   h,
   user,
@@ -167,9 +171,9 @@ export const consignmentActionController = {
     }
 
     const actionData = readConsignmentActionPayload(request.payload)
-    saveActionData(request, consignment.reference, actionData)
     const errors = validateConsignmentAction(actionData)
     if (errors.length) {
+      saveActionData(request, consignment.reference, actionData)
       // Redirect rather than render so the browser never holds a POST response
       // (which cannot be re-sent on Back, causing ERR_CACHE_MISS).
       request.yar.flash(actionErrorsFlashKeyFor(consignment.reference), {
@@ -178,6 +182,7 @@ export const consignmentActionController = {
       return h.redirect(`/inspection/${consignment.reference}`)
     }
 
+    clearActionData(request, consignment.reference)
     return h.redirect(homePath)
   })
 }
