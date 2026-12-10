@@ -20,7 +20,7 @@
     "lint:js": "eslint .",
     "lint:js:fix": "eslint . --fix",
     "lint:scss": "stylelint \"src/**/*.scss\" --cache --cache-location .cache/stylelint --cache-strategy content --color --ignore-path .gitignore",
-    "test": "cross-env AWS_EMF_ENVIRONMENT=Local TZ=UTC vitest run --coverage",
+    "test": "cross-env AWS_EMF_ENVIRONMENT=Local TZ=UTC vitest run --coverage && node --test tests/inspection-dashboard-node-test.js",
     "test:watch": "cross-env AWS_EMF_ENVIRONMENT=Local TZ=UTC vitest",
     "security-audit": "node scripts/security-audit.js",
     "server:watch": "nodemon --inspect=0.0.0.0 --ext js,json --legacy-watch --watch ./src/server --watch ./src/config --env-file-if-exists=.env ./src",
