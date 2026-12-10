@@ -22,16 +22,18 @@ const appendQueryValue = (query, key, value) => {
   }
 }
 
-const buildDashboardHref = (basePath, tab, values, fragment = tab) => {
+const buildDashboardHref = (basePath, tab, values, fragment = '') => {
   const query = new URLSearchParams({ tab })
   Object.entries(values).forEach(([key, value]) => {
     appendQueryValue(query, key, value)
   })
 
-  return `${basePath}/inspections?${query.toString()}#${fragment}`
+  const href = `${basePath}/inspections?${query.toString()}`
+  return fragment ? `${href}#${fragment}` : href
 }
 
 const getFilterQuery = (filters) => ({
+  ...filters.unrelatedQueryParams,
   'quick-filter': filters.quickFilters,
   search: filters.search,
   'filter-importer':
@@ -62,37 +64,60 @@ const buildTabVariants = (consignments, group, hrefForTab) =>
     href: hrefForTab(tab)
   }))
 
-const getCardQuery = (filters, group, active) => {
-  if (!active) {
-    return group.useFormStatus
-      ? { 'filter-status': group.status }
-      : { 'quick-filter': group.key }
+// A card whose only criterion is a status is equivalent to that status filter.
+const isStatusOnlyGroup = (group) => Boolean(group.status) && !group.matches
+
+const isSummaryCardActive = (filters, group) =>
+  filters.quickFilters.includes(group.key) ||
+  (isStatusOnlyGroup(group) && filters.status === group.status)
+
+const getQuickFilterGroup = (key) =>
+  QUICK_FILTER_GROUPS.find((item) => item.key === key)
+
+const hasConflictingStatus = (group, status) =>
+  Boolean(group?.status) && Boolean(status) && group.status !== status
+
+const getAppliedCardQuery = (filters, group) => {
+  const query = getFilterQuery(filters)
+  const quickFilters = filters.quickFilters.filter(
+    (key) => !hasConflictingStatus(getQuickFilterGroup(key), group.status)
+  )
+
+  if (group.useFormStatus) {
+    query['filter-status'] = group.status
+    query['quick-filter'] = quickFilters
+    return query
   }
 
-  const query = getFilterQuery(filters)
-  if (group.useFormStatus) {
+  if (hasConflictingStatus(group, query['filter-status'])) {
     delete query['filter-status']
-  } else {
-    query['quick-filter'] = filters.quickFilters.filter(
-      (key) => key !== group.key
-    )
   }
+  query['quick-filter'] = [...quickFilters, group.key]
   return query
 }
 
+const getRemovedCardQuery = (filters, group) => {
+  const query = getFilterQuery(filters)
+  if (isStatusOnlyGroup(group) && filters.status === group.status) {
+    delete query['filter-status']
+  }
+  query['quick-filter'] = filters.quickFilters.filter(
+    (key) => key !== group.key
+  )
+  return query
+}
+
+const getCardQuery = (filters, group, active) =>
+  active
+    ? getRemovedCardQuery(filters, group)
+    : getAppliedCardQuery(filters, group)
+
 const buildSummaryCard = (consignments, filters, basePath, group) => {
-  const active = group.useFormStatus
-    ? filters.status === group.status
-    : filters.quickFilters.includes(group.key)
+  const active = isSummaryCardActive(filters, group)
   const tab = active ? filters.tab : group.tab || filters.tab
   const query = getCardQuery(filters, group, active)
   const hrefForTab = (targetTab) =>
-    buildDashboardHref(
-      basePath,
-      targetTab,
-      query,
-      active ? targetTab : `${targetTab}-results`
-    )
+    buildDashboardHref(basePath, targetTab, query, `${targetTab}-results`)
 
   return {
     key: group.key,

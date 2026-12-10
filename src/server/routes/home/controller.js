@@ -1,12 +1,14 @@
 import Boom from '@hapi/boom'
 import {
   ALL_FILTER_VALUE,
-  buildInspectionDashboardViewModel
+  buildInspectionDashboardViewModel,
+  getClearFiltersQuery
 } from '../inspection/services/inspection-dashboard-service.js'
 import { buildInspectionConsignmentViewModel } from '../inspection/services/inspection-consignment-service.js'
 import { findMockUser, mockUsers } from '../inspection/mock-users.js'
 import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
 
 const mockAuthPath = '/mock-auth'
 const evidenceTypeLabels = {
@@ -16,7 +18,70 @@ const evidenceTypeLabels = {
   'Additional documents': 'Additional document'
 }
 
+const inspectionsPath = '/inspections'
+const appliedDashboardQueryKey = 'applied-query'
+const localOrigin = 'http://localhost'
 export const mockAuthEnabled = config.get('authMode') === 'mock'
+
+function serializeDashboardQuery(query) {
+  const searchParams = new URLSearchParams()
+
+  for (const [key, value] of Object.entries(query)) {
+    const values = Array.isArray(value) ? value : [value]
+    for (const item of values) {
+      if (item !== undefined && item !== null) {
+        searchParams.append(key, String(item))
+      }
+    }
+  }
+
+  return searchParams.toString()
+}
+
+function getDashboardQueryState(query) {
+  const {
+    [appliedDashboardQueryKey]: serializedAppliedQuery,
+    ...dashboardQuery
+  } = query
+  const appliedQuery = Object.create(null)
+
+  if (typeof serializedAppliedQuery === 'string') {
+    for (const [key, value] of new URLSearchParams(serializedAppliedQuery)) {
+      const currentValue = appliedQuery[key]
+      if (currentValue === undefined) {
+        appliedQuery[key] = value
+      } else if (Array.isArray(currentValue)) {
+        currentValue.push(value)
+      } else {
+        appliedQuery[key] = [currentValue, value]
+      }
+    }
+  }
+
+  return { dashboardQuery, appliedQuery }
+}
+
+function getDashboardReturnUrl(returnUrl) {
+  if (!isSafeRedirect(returnUrl)) {
+    return inspectionsPath
+  }
+
+  let parsedUrl
+  try {
+    parsedUrl = new URL(returnUrl, localOrigin)
+  } catch {
+    return inspectionsPath
+  }
+
+  if (
+    parsedUrl.origin !== localOrigin ||
+    parsedUrl.pathname !== inspectionsPath
+  ) {
+    return inspectionsPath
+  }
+
+  return `${parsedUrl.pathname}${parsedUrl.search}${parsedUrl.hash}`
+}
 
 function forbidden(
   h,
@@ -52,39 +117,64 @@ function requirePhaUser(handler) {
   }
 }
 
+function getCompletedTabRedirectUrl(query, dashboard) {
+  if (
+    query.tab !== 'completed' ||
+    dashboard.dashboardFilters.status === ALL_FILTER_VALUE
+  ) {
+    return null
+  }
+
+  const redirectQuery = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (key === 'tab') {
+      continue
+    }
+    for (const item of Array.isArray(value) ? value : [value]) {
+      redirectQuery.append(key, item)
+    }
+  }
+  if (dashboard.validationErrors.length) {
+    redirectQuery.set(
+      appliedDashboardQueryKey,
+      serializeDashboardQuery(dashboard.appliedDashboardQuery)
+    )
+  }
+  redirectQuery.set('tab', 'active')
+
+  return `${inspectionsPath}?${redirectQuery.toString()}#active-results`
+}
+
 export const homeController = {
   handler: requirePhaUser((request, h, user) => {
-    const query = request.query['clear-filters']
-      ? { tab: request.query.tab }
-      : request.query
+    const dashboardUrl = `${request.url.pathname}${request.url.search}`
+    const { dashboardQuery, appliedQuery } = getDashboardQueryState(
+      request.query
+    )
+
+    const query = dashboardQuery['clear-filters']
+      ? getClearFiltersQuery(dashboardQuery)
+      : dashboardQuery
     const dashboard = buildInspectionDashboardViewModel(user.portId, {
-      query
+      query,
+      appliedQuery
     })
 
-    if (
-      query.tab === 'completed' &&
-      dashboard.dashboardFilters.status !== ALL_FILTER_VALUE
-    ) {
-      const redirectQuery = new URLSearchParams()
-      for (const [key, value] of Object.entries(query)) {
-        if (key === 'tab') {
-          continue
-        }
-        for (const item of Array.isArray(value) ? value : [value]) {
-          redirectQuery.append(key, item)
-        }
-      }
-      redirectQuery.set('tab', 'active')
-
-      return h.redirect(
-        `/inspections?${redirectQuery.toString()}#active-results`
-      )
+    const completedTabRedirectUrl = getCompletedTabRedirectUrl(query, dashboard)
+    if (completedTabRedirectUrl) {
+      return h.redirect(completedTabRedirectUrl)
     }
 
     return h.view('inspection/dashboard/index', {
       pageTitle: 'Dashboard',
       basePath: '',
       user,
+      appliedQueryValue: serializeDashboardQuery(
+        dashboard.appliedDashboardQuery
+      ),
+      returnUrlQuery: new URLSearchParams({
+        returnUrl: dashboardUrl
+      }).toString(),
       ...dashboard
     })
   })
@@ -104,7 +194,8 @@ export const consignmentController = {
       pageTitle: `Consignment ${consignment.reference}`,
       basePath: '',
       user,
-      consignment
+      consignment,
+      dashboardUrl: getDashboardReturnUrl(request.query.returnUrl)
     })
   })
 }
@@ -167,7 +258,7 @@ export const accountController = {
 export const signOutController = {
   handler(request, h) {
     request.yar.clear('mock-user')
-    return h.redirect(mockAuthEnabled ? mockAuthPath : '/inspections')
+    return h.redirect(mockAuthEnabled ? mockAuthPath : inspectionsPath)
   }
 }
 
@@ -203,7 +294,7 @@ export const mockAuthController = {
       }
 
       request.yar.set('mock-user', user)
-      return h.redirect('/inspections')
+      return h.redirect(inspectionsPath)
     }
   }
 }
