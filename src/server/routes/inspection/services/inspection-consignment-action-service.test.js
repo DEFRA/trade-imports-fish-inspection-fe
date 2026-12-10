@@ -102,6 +102,15 @@ describe('validateConsignmentAction', () => {
     ).toEqual([])
   })
 
+  test('accepts archive-notification without notes or declarations', () => {
+    const actionData = readConsignmentActionPayload({
+      'inspection-action': 'archive-notification'
+    })
+
+    expect(actionData.action).toBe('archive-notification')
+    expect(validateConsignmentAction(actionData)).toEqual([])
+  })
+
   test('requires the enforcement declaration for refer-to-enforcement', () => {
     const errors = validateConsignmentAction({
       action: 'refer-to-enforcement',

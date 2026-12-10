@@ -16,7 +16,8 @@ const actionLabels = new Set([
   REFER_TO_ENFORCEMENT,
   'document-under-assessment',
   'physical-inspection',
-  'appeal-review'
+  'appeal-review',
+  'archive-notification'
 ])
 
 const actionsRequiringNotes = new Set([

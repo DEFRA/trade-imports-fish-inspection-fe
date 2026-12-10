@@ -32,18 +32,18 @@ The [consignment.njk](https://github.com/DEFRA/trade-imports-fish-inspection-fe/
 
 `GET /inspection/{reference}` reads the flashed errors for that reference's key and the saved session data for that reference, and renders `inspection/consignment` with an error summary (each link targets `#<field name>`), inline errors and the form pre-filled from the saved data.
 
-`readConsignmentActionPayload` returns `action`, `notes` (trimmed), `outcome` (kept only for `issue-decision`), and the booleans `decisionConfirmed`, `informationConfirmed` and `enforcementConfirmed` (true when the matching declaration checkbox value is `confirmed`). `inspection-action` is kept only if it is one of `add-note`, `issue-decision`, `request-information`, `referred-to-mmo`, `refer-to-enforcement`, `document-under-assessment`, `physical-inspection` or `appeal-review`. The form also offers `archive-notification`, which is not in that list and is therefore treated as no action selected.
+`readConsignmentActionPayload` returns `action`, `notes` (trimmed), `outcome` (kept only for `issue-decision`), and the booleans `decisionConfirmed`, `informationConfirmed` and `enforcementConfirmed` (true when the matching declaration checkbox value is `confirmed`). `inspection-action` is kept only if it is one of `add-note`, `issue-decision`, `request-information`, `referred-to-mmo`, `refer-to-enforcement`, `document-under-assessment`, `physical-inspection`, `appeal-review` or `archive-notification`.
 
 Validation rules from [inspection-consignment-action-service.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-consignment-action-service.js):
 
-| Condition                                                         | Error field                          |
-| ----------------------------------------------------------------- | ------------------------------------ |
-| No valid action                                                   | `inspection-action` (only error)     |
-| Notes empty for any action except `document-under-assessment`     | `inspection-action-notes`            |
-| `refer-to-enforcement` without the enforcement declaration        | `inspection-enforcement-declaration` |
-| `request-information` without the information declaration         | `inspection-information-declaration` |
-| `issue-decision` without the decision declaration                 | `inspection-decision-declaration`    |
-| `issue-decision` without an outcome (`documentary-check-outcome`) | `documentary-check-outcome`          |
+| Condition                                                                      | Error field                          |
+| ------------------------------------------------------------------------------ | ------------------------------------ |
+| No valid action                                                                | `inspection-action` (only error)     |
+| Notes empty, except for `document-under-assessment` and `archive-notification` | `inspection-action-notes`            |
+| `refer-to-enforcement` without the enforcement declaration                     | `inspection-enforcement-declaration` |
+| `request-information` without the information declaration                      | `inspection-information-declaration` |
+| `issue-decision` without the decision declaration                              | `inspection-decision-declaration`    |
+| `issue-decision` without an outcome (`documentary-check-outcome`)              | `documentary-check-outcome`          |
 
 The form states that it is for demonstration purposes only and that submitting does not change the consignment.
 
