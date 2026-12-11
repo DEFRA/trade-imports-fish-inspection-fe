@@ -1,21 +1,54 @@
 import Boom from '@hapi/boom'
+import { fileURLToPath } from 'node:url'
 import {
   ALL_FILTER_VALUE,
   buildInspectionDashboardViewModel,
   getClearFiltersQuery
 } from '../inspection/services/inspection-dashboard-service.js'
 import { buildInspectionConsignmentViewModel } from '../inspection/services/inspection-consignment-service.js'
+import { buildCatchCertificateMockDetails } from '../inspection/services/catch-certificate-mock-details.js'
 import { findMockUser, mockUsers } from '../inspection/mock-users.js'
 import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
 
 const mockAuthPath = '/mock-auth'
+const CATCH_CERTIFICATE_LABEL = 'Catch certificate'
+const CATCH_CERTIFICATES_EVIDENCE_TYPE = 'Catch certificates'
+const catchCertificatePdfPath = fileURLToPath(
+  new URL(
+    '../../data/sample-documents/catch-certificate-sample.pdf',
+    import.meta.url
+  )
+)
 const evidenceTypeLabels = {
-  'Catch certificates': 'Catch certificate',
+  [CATCH_CERTIFICATES_EVIDENCE_TYPE]: CATCH_CERTIFICATE_LABEL,
   'Processing statements': 'Processing statement',
   'Non-Manipulation Document (NMD)': 'Non-Manipulation Document (NMD)',
   'Additional documents': 'Additional document'
+}
+
+const buildDocumentPagination = (consignment, reference) => {
+  const certificates = consignment.evidenceRows.find(
+    ({ type }) => type === CATCH_CERTIFICATES_EVIDENCE_TYPE
+  ).references
+  const currentIndex = certificates.findIndex(({ id }) => id === reference)
+  const toPageLink = (certificate, direction) => ({
+    href: `/inspection/${encodeURIComponent(consignment.reference)}/evidence/catch-certificate/${encodeURIComponent(certificate.id)}`,
+    text: direction,
+    labelText: `${CATCH_CERTIFICATE_LABEL}: ${certificate.id}`
+  })
+
+  return {
+    previous:
+      currentIndex > 0
+        ? toPageLink(certificates[currentIndex - 1], 'Previous')
+        : null,
+    next:
+      currentIndex < certificates.length - 1
+        ? toPageLink(certificates[currentIndex + 1], 'Next')
+        : null
+  }
 }
 
 const inspectionsPath = '/inspections'
@@ -227,7 +260,7 @@ export const evidenceController = {
     )
     const evidence = consignment?.evidenceRows.find(
       ({ type, references }) =>
-        type === 'Catch certificates' &&
+        type === CATCH_CERTIFICATES_EVIDENCE_TYPE &&
         references.some(({ id }) => id === request.params.id)
     )
 
@@ -235,13 +268,50 @@ export const evidenceController = {
       throw Boom.notFound()
     }
 
+    const certificateIndex = evidence.references.findIndex(
+      ({ id }) => id === request.params.id
+    )
+
     return h.view('inspection/evidence', {
       pageTitle: request.params.id,
       basePath: '',
       user,
       consignment,
       evidenceType: evidenceTypeLabels[evidence.type],
-      evidenceReference: request.params.id
+      evidenceReference: request.params.id,
+      certificate: buildCatchCertificateMockDetails(
+        consignment,
+        request.params.id,
+        certificateIndex
+      ),
+      documentPagination: buildDocumentPagination(
+        consignment,
+        request.params.id
+      )
+    })
+  })
+}
+
+export const catchCertificatePdfController = {
+  handler: requirePhaUser((request, h) => {
+    const consignment = buildInspectionConsignmentViewModel(
+      request.yar.get('mock-user').portId,
+      request.params.reference
+    )
+    const evidence = consignment?.evidenceRows.find(
+      ({ type, references }) =>
+        type === CATCH_CERTIFICATES_EVIDENCE_TYPE &&
+        references.some(({ id }) => id === request.params.id)
+    )
+
+    if (!evidence) {
+      throw Boom.notFound()
+    }
+
+    return h.file(catchCertificatePdfPath, {
+      confine: false,
+      mode: 'inline',
+      filename: `${request.params.id}.pdf`
     })
   })
 }
