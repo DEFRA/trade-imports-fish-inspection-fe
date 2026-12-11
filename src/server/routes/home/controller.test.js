@@ -1161,6 +1161,101 @@ describe('#homeController', () => {
     expect(external.headers.location).toBe('/inspection/GB-IUU-2026-11002')
   })
 
+  test('shows the errors and values from the latest invalid submission', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const page = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie }
+    })
+    const crumb = cheerio.load(page.payload)('input[name="crumb"]').val()
+
+    const first = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-11002/action',
+      headers: { cookie },
+      payload: { crumb }
+    })
+    const afterFirst = cookiesFor(
+      { headers: { 'set-cookie': [cookie] } },
+      first
+    )
+    const second = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-11002/action',
+      headers: { cookie: afterFirst },
+      payload: {
+        crumb,
+        'inspection-action': 'add-note',
+        'inspection-action-notes': ''
+      }
+    })
+    const afterSecond = cookiesFor(
+      { headers: { 'set-cookie': [cookie] } },
+      first,
+      second
+    )
+    const returned = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie: afterSecond }
+    })
+    const $ = cheerio.load(returned.payload)
+
+    expect($('.govuk-error-summary').text()).toContain(
+      'Enter notes about this action'
+    )
+    expect($('.govuk-error-summary').text()).not.toContain(
+      'Select what you would like to do'
+    )
+    expect($('input[name="inspection-action"]:checked').val()).toBe('add-note')
+  })
+
+  test('does not show errors from an earlier invalid submission after a valid one', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const page = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie }
+    })
+    const crumb = cheerio.load(page.payload)('input[name="crumb"]').val()
+
+    const invalid = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-11002/action',
+      headers: { cookie },
+      payload: { crumb }
+    })
+    const afterInvalid = cookiesFor(
+      { headers: { 'set-cookie': [cookie] } },
+      invalid
+    )
+    const valid = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-11002/action',
+      headers: { cookie: afterInvalid },
+      payload: {
+        crumb,
+        'inspection-action': 'add-note',
+        'inspection-action-notes': 'Done'
+      }
+    })
+    const afterValid = cookiesFor(
+      { headers: { 'set-cookie': [cookie] } },
+      invalid,
+      valid
+    )
+    const returned = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie: afterValid }
+    })
+
+    expect(cheerio.load(returned.payload)('.govuk-error-summary').length).toBe(
+      0
+    )
+  })
+
   test('clears the action form after a successful submission', async () => {
     const { cookie } = await signInAs('felixstowe-test')
     const page = await server.inject({

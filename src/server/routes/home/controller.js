@@ -18,7 +18,6 @@ import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
 
 const mockAuthPath = '/mock-auth'
 const actionDataSessionKey = 'inspection-actions'
-const actionErrorsFlashKey = 'inspection-action-errors'
 const CATCH_CERTIFICATE_LABEL = 'Catch certificate'
 const CATCH_CERTIFICATES_EVIDENCE_TYPE = 'Catch certificates'
 const catchCertificatePdfPath = fileURLToPath(
@@ -219,28 +218,35 @@ export const homeController = {
   })
 }
 
-function getSavedActionData(request, reference) {
+// Errors and values share one record per reference so they always come from
+// the same submission. A later invalid POST overwrites both together.
+function getSavedActionRecord(request, reference) {
   return request.yar.get(actionDataSessionKey)?.[reference] || {}
 }
 
-function actionErrorsFlashKeyFor(reference) {
-  return `${actionErrorsFlashKey}:${reference}`
+function getSavedActionData(request, reference) {
+  return getSavedActionRecord(request, reference).actionData || {}
 }
 
-function getFlashedActionErrors(request, reference) {
-  const [flashed] = request.yar.flash(actionErrorsFlashKeyFor(reference))
-  return flashed?.errors ?? []
+// Errors are shown once, so they are removed when read.
+function takeSavedActionErrors(request, reference) {
+  const record = getSavedActionRecord(request, reference)
+  if (!record.errors?.length) {
+    return []
+  }
+  saveActionRecord(request, reference, { actionData: record.actionData })
+  return record.errors
 }
 
-function saveActionData(request, reference, actionData) {
+function saveActionRecord(request, reference, record) {
   request.yar.set(actionDataSessionKey, {
     ...request.yar.get(actionDataSessionKey),
-    [reference]: actionData
+    [reference]: record
   })
 }
 
 function clearActionData(request, reference) {
-  saveActionData(request, reference, {})
+  saveActionRecord(request, reference, {})
 }
 
 function renderConsignment(
@@ -277,7 +283,7 @@ export const consignmentController = {
     }
 
     return renderConsignment(h, user, consignment, {
-      errors: getFlashedActionErrors(request, consignment.reference),
+      errors: takeSavedActionErrors(request, consignment.reference),
       actionData: getSavedActionData(request, consignment.reference),
       dashboardUrl: getDashboardReturnUrl(request.query.returnUrl)
     })
@@ -297,12 +303,9 @@ export const consignmentActionController = {
     const actionData = readConsignmentActionPayload(request.payload)
     const errors = validateConsignmentAction(actionData)
     if (errors.length) {
-      saveActionData(request, consignment.reference, actionData)
       // Redirect rather than render so the browser never holds a POST response
       // (which cannot be re-sent on Back, causing ERR_CACHE_MISS).
-      request.yar.flash(actionErrorsFlashKeyFor(consignment.reference), {
-        errors
-      })
+      saveActionRecord(request, consignment.reference, { actionData, errors })
       // The return URL travels in the redirect rather than the session so that
       // each browser tab keeps its own dashboard navigation context.
       const dashboardUrl = getDashboardReturnUrl(request.payload?.returnUrl)

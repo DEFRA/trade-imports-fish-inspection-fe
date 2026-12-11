@@ -98,6 +98,7 @@ document.querySelectorAll('.inspection-action-options').forEach((radios) => {
   })
 })
 
+const declarationUpdaters = []
 document
   .querySelectorAll('[data-action-declaration], [data-action-content]')
   .forEach((declaration) => {
@@ -118,7 +119,73 @@ document
       radio.addEventListener('change', updateVisibility)
     )
     updateVisibility()
+    declarationUpdaters.push(updateVisibility)
   })
+
+// Browsers don't restore form values on refresh because views are sent with
+// Cache-Control: no-store, so keep the in-progress action form in this tab's
+// sessionStorage. It is removed when the form is submitted.
+const actionForm = document
+  .querySelector('[data-action-radios]')
+  ?.closest('form')
+if (actionForm) {
+  const draftKey = `inspection-action-draft:${window.location.pathname}`
+  const draftControlSelector =
+    'input[type="radio"], input[type="checkbox"], textarea'
+  const readDraft = () => {
+    try {
+      return JSON.parse(window.sessionStorage.getItem(draftKey))
+    } catch {
+      return null
+    }
+  }
+  const saveDraft = () => {
+    const draft = {}
+    actionForm.querySelectorAll(draftControlSelector).forEach((control) => {
+      if (control.tagName === 'TEXTAREA' || control.checked) {
+        draft[control.name] = control.value
+      }
+    })
+    try {
+      window.sessionStorage.setItem(draftKey, JSON.stringify(draft))
+    } catch {
+      // Storage can be unavailable; the form then behaves as before.
+    }
+  }
+  const restoreDraft = () => {
+    const draft = readDraft()
+    if (!draft) {
+      return
+    }
+    actionForm.querySelectorAll(draftControlSelector).forEach((control) => {
+      if (control.tagName === 'TEXTAREA') {
+        control.value = draft[control.name] ?? ''
+      } else {
+        control.checked = draft[control.name] === control.value
+      }
+    })
+    declarationUpdaters.forEach((updateVisibility) => updateVisibility())
+  }
+
+  actionForm.addEventListener('change', saveDraft)
+  actionForm.addEventListener('input', saveDraft)
+  actionForm.addEventListener('submit', () => {
+    try {
+      window.sessionStorage.removeItem(draftKey)
+    } catch {
+      // Nothing was stored if storage is unavailable.
+    }
+  })
+  restoreDraft()
+}
+
+// Going back and forward can restore a checked radio without firing change, and
+// the restore may happen after this script has run, so re-sync on every show.
+if (declarationUpdaters.length > 0) {
+  window.addEventListener('pageshow', () => {
+    declarationUpdaters.forEach((updateVisibility) => updateVisibility())
+  })
+}
 
 document
   .querySelectorAll('input[name="inspection-action"]')
