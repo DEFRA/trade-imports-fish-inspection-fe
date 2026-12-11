@@ -31,7 +31,7 @@ The [consignment.njk](https://github.com/DEFRA/trade-imports-fish-inspection-fe/
 
 1. Reads the payload with `readConsignmentActionPayload` and saves the result in the session under `inspection-actions`, keyed by consignment reference (replacing any earlier value for that reference).
 2. Validates it with `validateConsignmentAction`.
-3. On errors, flashes `{ errors }` under `inspection-action-errors:<reference>` (a per-consignment key) and redirects to `/inspection/<reference>`, so the browser never holds a POST response (which cannot be re-sent on Back). Otherwise it redirects to `/inspections`.
+3. On errors, flashes `{ errors }` under `inspection-action-errors:<reference>` (a per-consignment key) and redirects to `/inspection/<reference>`, so the browser never holds a POST response (which cannot be re-sent on Back). The form posts the sanitized dashboard `returnUrl` as a hidden field, and the redirect keeps it as a `returnUrl` query parameter when it is not the plain `/inspections` page, so the Back link still returns to the same filters, tab and pagination. The URL is not stored in the session, so separate browser tabs keep their own context. Otherwise it redirects to `/inspections`.
 
 `GET /inspection/{reference}` reads the flashed errors for that reference's key and the saved session data for that reference, and renders `inspection/consignment` with an error summary (each link targets `#<field name>`), inline errors and the form pre-filled from the saved data.
 

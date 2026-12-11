@@ -303,7 +303,14 @@ export const consignmentActionController = {
       request.yar.flash(actionErrorsFlashKeyFor(consignment.reference), {
         errors
       })
-      return h.redirect(`/inspection/${consignment.reference}`)
+      // The return URL travels in the redirect rather than the session so that
+      // each browser tab keeps its own dashboard navigation context.
+      const dashboardUrl = getDashboardReturnUrl(request.payload?.returnUrl)
+      const query =
+        dashboardUrl === inspectionsPath
+          ? ''
+          : `?${new URLSearchParams({ returnUrl: dashboardUrl })}`
+      return h.redirect(`/inspection/${consignment.reference}${query}`)
     }
 
     clearActionData(request, consignment.reference)

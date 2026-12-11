@@ -1121,6 +1121,46 @@ describe('#homeController', () => {
     )
   })
 
+  test('keeps the sanitized dashboard return URL through an invalid action submission', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const dashboardUrl = '/inspections?tab=completed&page=2'
+    const page = await server.inject({
+      method: 'GET',
+      url: `/inspection/GB-IUU-2026-11002?${new URLSearchParams({ returnUrl: dashboardUrl })}`,
+      headers: { cookie }
+    })
+    const $page = cheerio.load(page.payload)
+    expect(
+      $page(
+        'form[action="/inspection/GB-IUU-2026-11002/action"] input[name="returnUrl"]'
+      ).val()
+    ).toBe(dashboardUrl)
+
+    const submitted = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-11002/action',
+      headers: { cookie },
+      payload: {
+        crumb: $page('input[name="crumb"]').val(),
+        returnUrl: dashboardUrl
+      }
+    })
+    expect(submitted.headers.location).toBe(
+      `/inspection/GB-IUU-2026-11002?${new URLSearchParams({ returnUrl: dashboardUrl })}`
+    )
+
+    const external = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-11002/action',
+      headers: { cookie },
+      payload: {
+        crumb: $page('input[name="crumb"]').val(),
+        returnUrl: 'https://evil.example.com/inspections'
+      }
+    })
+    expect(external.headers.location).toBe('/inspection/GB-IUU-2026-11002')
+  })
+
   test('clears the action form after a successful submission', async () => {
     const { cookie } = await signInAs('felixstowe-test')
     const page = await server.inject({
