@@ -96,6 +96,7 @@ const initializeApplication = async (browserElements = {}) => {
     searchContainers = [],
     errorSummary = null,
     actionForm = null,
+    actionErrors = null,
     sessionStorage = createSessionStorage()
   } = browserElements
   const windowListeners = new Map()
@@ -140,6 +141,9 @@ const initializeApplication = async (browserElements = {}) => {
       }
       if (selector === '[data-action-radios]') {
         return { closest: vi.fn(() => actionForm) }
+      }
+      if (selector === '[data-action-errors]') {
+        return actionErrors
       }
       return selectedTab
     }),
@@ -701,6 +705,45 @@ describe('application browser initialization', () => {
     expect(extraInput.checked).toBe(true)
     expect(extra.hidden).toBe(false)
     expect(more.hidden).toBe(true)
+  })
+
+  test('does not restore a draft over submitted values shown with errors', async () => {
+    const draftKey = 'inspection-action-draft:/inspection/GB-1'
+    const addNote = {
+      tagName: 'INPUT',
+      type: 'radio',
+      name: 'inspection-action',
+      value: 'add-note',
+      checked: true
+    }
+    const decision = {
+      tagName: 'INPUT',
+      type: 'radio',
+      name: 'inspection-action',
+      value: 'issue-decision',
+      checked: false
+    }
+    const actionForm = {
+      listeners: new Map(),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
+      querySelectorAll: vi.fn(() => [addNote, decision])
+    }
+    const sessionStorage = createSessionStorage({
+      [draftKey]: JSON.stringify({ 'inspection-action': 'issue-decision' })
+    })
+
+    await initializeApplication({
+      actionForm,
+      actionErrors: { tagName: 'DIV' },
+      sessionStorage,
+      pathname: '/inspection/GB-1'
+    })
+
+    expect(addNote.checked).toBe(true)
+    expect(decision.checked).toBe(false)
+    expect(sessionStorage.items.has(draftKey)).toBe(false)
   })
 
   test('keeps an in-progress action form across a refresh', async () => {

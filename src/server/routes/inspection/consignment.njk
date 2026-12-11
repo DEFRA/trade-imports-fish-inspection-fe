@@ -15,7 +15,7 @@
 <div class="govuk-grid-row">
   <div class="govuk-grid-column-full">
     {% if hasErrors %}
-      {{ govukErrorSummary({ titleText: "There is a problem", errorList: errorList }) }}
+      {{ govukErrorSummary({ titleText: "There is a problem", errorList: errorList, attributes: { "data-action-errors": "" } }) }}
     {% endif %}
     <h1 class="govuk-heading-xl govuk-!-margin-bottom-3">Consignment {{ consignment.reference }}</h1>
 

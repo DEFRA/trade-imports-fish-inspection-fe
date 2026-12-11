@@ -169,16 +169,25 @@ if (actionForm) {
     actionSyncers.forEach((sync) => sync())
   }
 
-  actionForm.addEventListener('change', saveDraft)
-  actionForm.addEventListener('input', saveDraft)
-  actionForm.addEventListener('submit', () => {
+  const clearDraft = () => {
     try {
       window.sessionStorage.removeItem(draftKey)
     } catch {
       // Nothing was stored if storage is unavailable.
     }
-  })
-  restoreDraft()
+  }
+
+  actionForm.addEventListener('change', saveDraft)
+  actionForm.addEventListener('input', saveDraft)
+  actionForm.addEventListener('submit', clearDraft)
+  // Validation errors describe the last submitted values, which are shared by all
+  // tabs for this consignment. A draft from this tab could replace those values
+  // and leave the errors pointing at hidden fields, so the server state wins.
+  if (document.querySelector('[data-action-errors]')) {
+    clearDraft()
+  } else {
+    restoreDraft()
+  }
 }
 
 // Going back and forward can restore a checked radio without firing change, and
