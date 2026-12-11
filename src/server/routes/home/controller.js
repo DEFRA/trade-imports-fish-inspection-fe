@@ -6,6 +6,10 @@ import {
   getClearFiltersQuery
 } from '../inspection/services/inspection-dashboard-service.js'
 import { buildInspectionConsignmentViewModel } from '../inspection/services/inspection-consignment-service.js'
+import {
+  readConsignmentActionPayload,
+  validateConsignmentAction
+} from '../inspection/services/inspection-consignment-action-service.js'
 import { buildCatchCertificateMockDetails } from '../inspection/services/catch-certificate-mock-details.js'
 import { findMockUser, mockUsers } from '../inspection/mock-users.js'
 import { config } from '#/config/config.js'
@@ -13,6 +17,7 @@ import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
 
 const mockAuthPath = '/mock-auth'
+const actionDataSessionKey = 'inspection-actions'
 const CATCH_CERTIFICATE_LABEL = 'Catch certificate'
 const CATCH_CERTIFICATES_EVIDENCE_TYPE = 'Catch certificates'
 const catchCertificatePdfPath = fileURLToPath(
@@ -213,6 +218,60 @@ export const homeController = {
   })
 }
 
+// Errors and values share one record per reference so they always come from
+// the same submission. A later invalid POST overwrites both together.
+function getSavedActionRecord(request, reference) {
+  return request.yar.get(actionDataSessionKey)?.[reference] || {}
+}
+
+function getSavedActionData(request, reference) {
+  return getSavedActionRecord(request, reference).actionData || {}
+}
+
+// Errors are shown once, so they are removed when read.
+function takeSavedActionErrors(request, reference) {
+  const record = getSavedActionRecord(request, reference)
+  if (!record.errors?.length) {
+    return []
+  }
+  saveActionRecord(request, reference, { actionData: record.actionData })
+  return record.errors
+}
+
+function saveActionRecord(request, reference, record) {
+  request.yar.set(actionDataSessionKey, {
+    ...request.yar.get(actionDataSessionKey),
+    [reference]: record
+  })
+}
+
+function clearActionData(request, reference) {
+  saveActionRecord(request, reference, {})
+}
+
+function renderConsignment(
+  h,
+  user,
+  consignment,
+  { errors = [], actionData = {}, dashboardUrl } = {}
+) {
+  const errorMap = Object.fromEntries(
+    errors.map(({ name, text }) => [name, text])
+  )
+
+  return h.view('inspection/consignment', {
+    pageTitle: `Consignment ${consignment.reference}`,
+    basePath: '',
+    user,
+    consignment,
+    dashboardUrl,
+    hasErrors: errors.length > 0,
+    errorList: errors.map(({ name, text }) => ({ text, href: `#${name}` })),
+    errorMap,
+    actionData
+  })
+}
+
 export const consignmentController = {
   handler: requirePhaUser((request, h, user) => {
     const consignment = buildInspectionConsignmentViewModel(
@@ -223,13 +282,42 @@ export const consignmentController = {
       throw Boom.notFound()
     }
 
-    return h.view('inspection/consignment', {
-      pageTitle: `Consignment ${consignment.reference}`,
-      basePath: '',
-      user,
-      consignment,
+    return renderConsignment(h, user, consignment, {
+      errors: takeSavedActionErrors(request, consignment.reference),
+      actionData: getSavedActionData(request, consignment.reference),
       dashboardUrl: getDashboardReturnUrl(request.query.returnUrl)
     })
+  })
+}
+
+export const consignmentActionController = {
+  handler: requirePhaUser((request, h, user) => {
+    const consignment = buildInspectionConsignmentViewModel(
+      user.portId,
+      request.params.reference
+    )
+    if (!consignment) {
+      throw Boom.notFound()
+    }
+
+    const actionData = readConsignmentActionPayload(request.payload)
+    const errors = validateConsignmentAction(actionData)
+    if (errors.length) {
+      // Redirect rather than render so the browser never holds a POST response
+      // (which cannot be re-sent on Back, causing ERR_CACHE_MISS).
+      saveActionRecord(request, consignment.reference, { actionData, errors })
+      // The return URL travels in the redirect rather than the session so that
+      // each browser tab keeps its own dashboard navigation context.
+      const dashboardUrl = getDashboardReturnUrl(request.payload?.returnUrl)
+      const query =
+        dashboardUrl === inspectionsPath
+          ? ''
+          : `?${new URLSearchParams({ returnUrl: dashboardUrl })}`
+      return h.redirect(`/inspection/${consignment.reference}${query}`)
+    }
+
+    clearActionData(request, consignment.reference)
+    return h.redirect(inspectionsPath)
   })
 }
 

@@ -1,6 +1,7 @@
 import {
   homeController,
   consignmentController,
+  consignmentActionController,
   notificationHistoryController,
   evidenceController,
   catchCertificatePdfController,
@@ -51,6 +52,11 @@ export const home = {
           method: 'GET',
           path: '/inspection/{reference}',
           ...consignmentController
+        },
+        {
+          method: 'POST',
+          path: '/inspection/{reference}/action',
+          ...consignmentActionController
         },
         {
           method: 'GET',
