@@ -10,6 +10,21 @@ import {
   STATUS_LABELS,
   matchesQuickFilterGroup
 } from './inspection-dashboard-constants.js'
+import { parseIsoDateInput } from './inspection-dashboard-display.js'
+
+const formatChipDate = (isoDate) => {
+  const parsedDate = parseIsoDateInput(isoDate)
+  if (!parsedDate) {
+    return isoDate
+  }
+
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(parsedDate)
+}
 
 const appendQueryValue = (query, key, value) => {
   if (Array.isArray(value)) {
@@ -71,28 +86,35 @@ const isSummaryCardActive = (filters, group) =>
   filters.quickFilters.includes(group.key) ||
   (isStatusOnlyGroup(group) && filters.status === group.status)
 
-const getQuickFilterGroup = (key) =>
-  QUICK_FILTER_GROUPS.find((item) => item.key === key)
-
 const hasConflictingStatus = (group, status) =>
   Boolean(group?.status) && Boolean(status) && group.status !== status
 
+const isStatusFromOtherStatusOnlyCard = (status, currentGroupKey) =>
+  QUICK_FILTER_GROUPS.some(
+    (group) =>
+      group.key !== currentGroupKey &&
+      isStatusOnlyGroup(group) &&
+      group.status === status
+  )
+
+// Only one card can be applied at a time, so applying a card replaces any
+// other card, including one that is applied through the status filter.
 const getAppliedCardQuery = (filters, group) => {
   const query = getFilterQuery(filters)
-  const quickFilters = filters.quickFilters.filter(
-    (key) => !hasConflictingStatus(getQuickFilterGroup(key), group.status)
-  )
+  if (
+    isStatusFromOtherStatusOnlyCard(filters.status, group.key) ||
+    hasConflictingStatus(group, query['filter-status'])
+  ) {
+    delete query['filter-status']
+  }
 
   if (group.useFormStatus) {
     query['filter-status'] = group.status
-    query['quick-filter'] = quickFilters
+    query['quick-filter'] = []
     return query
   }
 
-  if (hasConflictingStatus(group, query['filter-status'])) {
-    delete query['filter-status']
-  }
-  query['quick-filter'] = [...quickFilters, group.key]
+  query['quick-filter'] = [group.key]
   return query
 }
 
@@ -197,12 +219,12 @@ const getActiveFilterChips = (filters, basePath, tab) => {
     {
       active: Boolean(filters.arrivalFrom),
       key: 'filter-arrival-from',
-      label: `Arrival from: ${filters.arrivalFrom}`
+      label: `Arrival from: ${formatChipDate(filters.arrivalFrom)}`
     },
     {
       active: Boolean(filters.arrivalTo),
       key: 'filter-arrival-to',
-      label: `Arrival to: ${filters.arrivalTo}`
+      label: `Arrival to: ${formatChipDate(filters.arrivalTo)}`
     }
   ]
 
