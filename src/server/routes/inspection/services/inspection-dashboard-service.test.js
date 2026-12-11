@@ -144,8 +144,8 @@ describe('inspection dashboard view model', () => {
       'Status: Requires document check',
       'Exporting country: France',
       'Risk indicator: Weight Mismatch',
-      'Arrival from: 2026-11-17',
-      'Arrival to: 2026-11-17'
+      'Arrival from: 17/11/2026',
+      'Arrival to: 17/11/2026'
     ])
 
     const searchChip = dashboard.activeFilterChipsByTab.active[0]
@@ -307,26 +307,20 @@ describe('inspection dashboard view model', () => {
     [
       'in-progress',
       'active',
-      { 'filter-status': 'IN_PROGRESS', 'quick-filter': ['mismatches-flagged'] }
+      { 'filter-status': 'IN_PROGRESS', 'quick-filter': [] }
     ],
     [
       'completed-today',
       'completed',
-      {
-        'filter-status': null,
-        'quick-filter': ['mismatches-flagged', 'completed-today']
-      }
+      { 'filter-status': null, 'quick-filter': ['completed-today'] }
     ],
     [
       'mismatches-flagged',
       'active',
-      {
-        'filter-status': 'REQUIRES_DOCUMENT_CHECK',
-        'quick-filter': ['awaiting-inspection', 'mismatches-flagged']
-      }
+      { 'filter-status': null, 'quick-filter': ['mismatches-flagged'] }
     ]
   ])(
-    'applying %s keeps existing filters and sort, replacing only conflicting statuses',
+    'applying %s replaces the existing card and keeps the other filters and sort',
     (key, tab, expected) => {
       const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
         today,
@@ -387,7 +381,7 @@ describe('inspection dashboard view model', () => {
     expect(params.get('search')).toBe('frinsa')
   })
 
-  test('applying a status card replaces a conflicting status card', () => {
+  test('applying a card replaces a previously applied card', () => {
     const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
       today,
       basePath: '/trade',
@@ -405,13 +399,33 @@ describe('inspection dashboard view model', () => {
         'quick-filter': cardParams.getAll('quick-filter')
       }
     })
+    const cards = Object.fromEntries(
+      applied.summaryCards.map((item) => [item.key, item])
+    )
+    const params = new URL(cards['in-progress'].href, 'http://example.test')
+      .searchParams
+
+    expect(cardParams.getAll('quick-filter')).toEqual(['awaiting-inspection'])
+    expect(cards['awaiting-inspection'].active).toBe(true)
+    expect(cards['mismatches-flagged'].active).toBe(false)
+    expect(params.getAll('quick-filter')).toEqual([])
+    expect(params.get('filter-status')).toBe('IN_PROGRESS')
+  })
+
+  test('applying a card replaces a card applied through the status filter', () => {
+    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+      today,
+      basePath: '/trade',
+      query: { tab: 'active', 'filter-status': 'IN_PROGRESS' }
+    })
     const params = new URL(
-      applied.summaryCards.find(({ key }) => key === 'in-progress').href,
+      dashboard.summaryCards.find(({ key }) => key === 'mismatches-flagged')
+        .href,
       'http://example.test'
     ).searchParams
 
+    expect(params.has('filter-status')).toBe(false)
     expect(params.getAll('quick-filter')).toEqual(['mismatches-flagged'])
-    expect(params.get('filter-status')).toBe('IN_PROGRESS')
   })
 
   test.each([
@@ -916,8 +930,8 @@ describe('inspection dashboard view model', () => {
       'Status: In progress',
       'Exporting country: France',
       'Risk indicator: Weight Mismatch',
-      'Arrival from: 2026-10-28',
-      'Arrival to: 2026-10-31'
+      'Arrival from: 28/10/2026',
+      'Arrival to: 31/10/2026'
     ])
     expect(dashboard.summaryCards.map(({ key }) => key)).toEqual([
       'awaiting-inspection',
@@ -948,8 +962,8 @@ describe('inspection dashboard view model', () => {
       'Status: In progress': 'filter-status',
       'Exporting country: France': 'filter-origin',
       'Risk indicator: Weight Mismatch': 'filter-risk-indicator',
-      'Arrival from: 2026-10-28': 'filter-arrival-from',
-      'Arrival to: 2026-10-31': 'filter-arrival-to'
+      'Arrival from: 28/10/2026': 'filter-arrival-from',
+      'Arrival to: 31/10/2026': 'filter-arrival-to'
     }
 
     for (const [label, removedKey] of Object.entries(expectedRemovedKeys)) {
