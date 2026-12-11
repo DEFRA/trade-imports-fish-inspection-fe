@@ -4,6 +4,7 @@ import {
   consignmentActionController,
   notificationHistoryController,
   evidenceController,
+  catchCertificatePdfController,
   accountController,
   signOutController,
   mockAuthController,
@@ -66,6 +67,11 @@ export const home = {
           method: 'GET',
           path: '/inspection/{reference}/evidence/catch-certificate/{id}',
           ...evidenceController
+        },
+        {
+          method: 'GET',
+          path: '/inspection/{reference}/evidence/catch-certificate/{id}/file',
+          ...catchCertificatePdfController
         },
         {
           method: 'GET',
