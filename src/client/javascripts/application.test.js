@@ -647,6 +647,62 @@ describe('application browser initialization', () => {
     expect(confirmation.hidden).toBe(false)
   })
 
+  test('expands the action options when a restored draft selects one of them', async () => {
+    const draftKey = 'inspection-action-draft:/inspection/GB-1'
+    const extraInput = {
+      tagName: 'INPUT',
+      type: 'radio',
+      name: 'inspection-action',
+      value: 'request-more-information',
+      checked: false,
+      focus: vi.fn()
+    }
+    const makeOption = (input) => ({
+      classList: {
+        contains: (className) => className === 'govuk-radios__item'
+      },
+      querySelector: vi.fn((selector) => {
+        if (selector === 'input') {
+          return input
+        }
+        return selector === 'input:checked' && input.checked ? input : null
+      })
+    })
+    const options = Array.from({ length: 6 }, (_, index) =>
+      makeOption(index === 5 ? extraInput : { focus: vi.fn() })
+    )
+    const radios = {
+      children: options,
+      closest: vi.fn(() => ({ id: 'inspection-action-options' })),
+      append: vi.fn((...elements) => radios.children.push(...elements))
+    }
+    const actionForm = {
+      listeners: new Map(),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
+      querySelectorAll: vi.fn(() => [extraInput])
+    }
+    const sessionStorage = createSessionStorage({
+      [draftKey]: JSON.stringify({
+        'inspection-action': 'request-more-information'
+      })
+    })
+
+    await initializeApplication({
+      actionRadios: [radios],
+      actionForm,
+      sessionStorage,
+      pathname: '/inspection/GB-1'
+    })
+
+    const more = radios.children.at(-2)
+    const extra = radios.children.at(-1)
+    expect(extraInput.checked).toBe(true)
+    expect(extra.hidden).toBe(false)
+    expect(more.hidden).toBe(true)
+  })
+
   test('keeps an in-progress action form across a refresh', async () => {
     const draftKey = 'inspection-action-draft:/inspection/GB-1'
     const addNote = {

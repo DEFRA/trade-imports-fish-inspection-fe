@@ -39,6 +39,7 @@ document.querySelectorAll('[data-goods-toggle]').forEach((button) => {
   })
 })
 
+const actionSyncers = []
 document.querySelectorAll('.inspection-action-options').forEach((radios) => {
   const additionalItems = Array.from(radios.children)
     .filter((item) => item.classList.contains('govuk-radios__item'))
@@ -77,9 +78,12 @@ document.querySelectorAll('.inspection-action-options').forEach((radios) => {
     less.setAttribute(ARIA_EXPANDED, String(expanded))
   }
 
-  setExpanded(
-    additionalItems.some((item) => item.querySelector('input:checked'))
-  )
+  const syncExpanded = () =>
+    setExpanded(
+      additionalItems.some((item) => item.querySelector('input:checked'))
+    )
+  syncExpanded()
+  actionSyncers.push(syncExpanded)
 
   more.addEventListener('click', () => {
     setExpanded(true)
@@ -97,7 +101,6 @@ document.querySelectorAll('.inspection-action-options').forEach((radios) => {
   })
 })
 
-const declarationUpdaters = []
 document
   .querySelectorAll('[data-action-declaration], [data-action-content]')
   .forEach((declaration) => {
@@ -118,7 +121,7 @@ document
       radio.addEventListener('change', updateVisibility)
     )
     updateVisibility()
-    declarationUpdaters.push(updateVisibility)
+    actionSyncers.push(updateVisibility)
   })
 
 // Browsers don't restore form values on refresh because views are sent with
@@ -163,7 +166,7 @@ if (actionForm) {
         control.checked = draft[control.name] === control.value
       }
     })
-    declarationUpdaters.forEach((updateVisibility) => updateVisibility())
+    actionSyncers.forEach((sync) => sync())
   }
 
   actionForm.addEventListener('change', saveDraft)
@@ -180,9 +183,9 @@ if (actionForm) {
 
 // Going back and forward can restore a checked radio without firing change, and
 // the restore may happen after this script has run, so re-sync on every show.
-if (declarationUpdaters.length > 0) {
+if (actionSyncers.length > 0) {
   window.addEventListener('pageshow', () => {
-    declarationUpdaters.forEach((updateVisibility) => updateVisibility())
+    actionSyncers.forEach((sync) => sync())
   })
 }
 
