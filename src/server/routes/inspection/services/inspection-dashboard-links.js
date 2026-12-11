@@ -74,19 +74,20 @@ const isSummaryCardActive = (filters, group) =>
 const hasConflictingStatus = (group, status) =>
   Boolean(group?.status) && Boolean(status) && group.status !== status
 
+const isStatusFromOtherStatusOnlyCard = (status, currentGroupKey) =>
+  QUICK_FILTER_GROUPS.some(
+    (group) =>
+      group.key !== currentGroupKey &&
+      isStatusOnlyGroup(group) &&
+      group.status === status
+  )
+
 // Only one card can be applied at a time, so applying a card replaces any
 // other card, including one that is applied through the status filter.
 const getAppliedCardQuery = (filters, group) => {
   const query = getFilterQuery(filters)
-  const otherCardUsesStatus = QUICK_FILTER_GROUPS.some(
-    (other) =>
-      other.key !== group.key &&
-      isStatusOnlyGroup(other) &&
-      filters.status === other.status
-  )
-
   if (
-    otherCardUsesStatus ||
+    isStatusFromOtherStatusOnlyCard(filters.status, group.key) ||
     hasConflictingStatus(group, query['filter-status'])
   ) {
     delete query['filter-status']
