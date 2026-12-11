@@ -10,6 +10,21 @@ import {
   STATUS_LABELS,
   matchesQuickFilterGroup
 } from './inspection-dashboard-constants.js'
+import { parseIsoDateInput } from './inspection-dashboard-display.js'
+
+const formatChipDate = (isoDate) => {
+  const parsedDate = parseIsoDateInput(isoDate)
+  if (!parsedDate) {
+    return isoDate
+  }
+
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(parsedDate)
+}
 
 const appendQueryValue = (query, key, value) => {
   if (Array.isArray(value)) {
@@ -204,12 +219,12 @@ const getActiveFilterChips = (filters, basePath, tab) => {
     {
       active: Boolean(filters.arrivalFrom),
       key: 'filter-arrival-from',
-      label: `Arrival from: ${filters.arrivalFrom}`
+      label: `Arrival from: ${formatChipDate(filters.arrivalFrom)}`
     },
     {
       active: Boolean(filters.arrivalTo),
       key: 'filter-arrival-to',
-      label: `Arrival to: ${filters.arrivalTo}`
+      label: `Arrival to: ${formatChipDate(filters.arrivalTo)}`
     }
   ]
 

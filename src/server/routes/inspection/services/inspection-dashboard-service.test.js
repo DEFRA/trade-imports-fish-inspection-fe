@@ -144,8 +144,8 @@ describe('inspection dashboard view model', () => {
       'Status: Requires document check',
       'Exporting country: France',
       'Risk indicator: Weight Mismatch',
-      'Arrival from: 2026-11-17',
-      'Arrival to: 2026-11-17'
+      'Arrival from: 17/11/2026',
+      'Arrival to: 17/11/2026'
     ])
 
     const searchChip = dashboard.activeFilterChipsByTab.active[0]
@@ -930,8 +930,8 @@ describe('inspection dashboard view model', () => {
       'Status: In progress',
       'Exporting country: France',
       'Risk indicator: Weight Mismatch',
-      'Arrival from: 2026-10-28',
-      'Arrival to: 2026-10-31'
+      'Arrival from: 28/10/2026',
+      'Arrival to: 31/10/2026'
     ])
     expect(dashboard.summaryCards.map(({ key }) => key)).toEqual([
       'awaiting-inspection',
@@ -962,8 +962,8 @@ describe('inspection dashboard view model', () => {
       'Status: In progress': 'filter-status',
       'Exporting country: France': 'filter-origin',
       'Risk indicator: Weight Mismatch': 'filter-risk-indicator',
-      'Arrival from: 2026-10-28': 'filter-arrival-from',
-      'Arrival to: 2026-10-31': 'filter-arrival-to'
+      'Arrival from: 28/10/2026': 'filter-arrival-from',
+      'Arrival to: 31/10/2026': 'filter-arrival-to'
     }
 
     for (const [label, removedKey] of Object.entries(expectedRemovedKeys)) {
