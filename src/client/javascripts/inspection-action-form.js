@@ -262,7 +262,7 @@ const getCheckedValue = (actionForm, name) =>
     (control) => control.name === name && control.checked
   )?.value ?? ''
 
-const isConfirmed = (actionForm, name) =>
+const isDeclarationConfirmed = (actionForm, name) =>
   getFormControls(actionForm).some(
     (control) =>
       control.name === name && control.checked && control.value === 'confirmed'
@@ -278,7 +278,7 @@ const getActionErrors = (actionForm, notesMaxLength) => {
     ),
     notes: (getNotesControl(actionForm)?.value ?? '').trim(),
     notesMaxLength,
-    isConfirmed: (name) => isConfirmed(actionForm, name)
+    isConfirmed: (name) => isDeclarationConfirmed(actionForm, name)
   }
   return ACTION_ERROR_RULES.map((rule) => rule(state)).filter(Boolean)
 }
