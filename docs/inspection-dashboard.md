@@ -37,6 +37,8 @@ The [consignment.njk](https://github.com/DEFRA/trade-imports-fish-inspection-fe/
 
 `readConsignmentActionPayload` returns `action`, `notes` (trimmed), `outcome` (kept only for `issue-decision`), and the booleans `decisionConfirmed`, `informationConfirmed` and `enforcementConfirmed` (true when the matching declaration checkbox value is `confirmed`). `inspection-action` is kept only if it is one of `add-note`, `issue-decision`, `request-information`, `referred-to-mmo`, `refer-to-enforcement`, `document-under-assessment`, `physical-inspection`, `appeal-review` or `archive-notification`.
 
+The browser keeps a copy of these rules in [inspection-action-form.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/client/javascripts/inspection-action-form.js) for the over-limit notes case (see [Client assets](client-assets.md#javascript)); the server remains the validator for submissions within the limit.
+
 Validation rules from [inspection-consignment-action-service.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/inspection/services/inspection-consignment-action-service.js):
 
 | Condition                                                                      | Error field                          |

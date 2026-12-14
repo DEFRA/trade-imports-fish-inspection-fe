@@ -60,19 +60,19 @@ export function readConsignmentActionPayload(payload = {}) {
 
 const validationRules = [
   {
+    isInvalid: ({ action, outcome }) =>
+      action === ISSUE_DECISION && !documentaryCheckOutcomes.has(outcome),
+    error: {
+      name: 'documentary-check-outcome',
+      text: 'Select the documentary check outcome'
+    }
+  },
+  {
     isInvalid: ({ action, notes }) =>
       actionsRequiringNotes.has(action) && !notes,
     error: {
       name: 'inspection-action-notes',
       text: 'Enter notes about this action'
-    }
-  },
-  {
-    isInvalid: ({ action, enforcementConfirmed }) =>
-      action === REFER_TO_ENFORCEMENT && !enforcementConfirmed,
-    error: {
-      name: 'inspection-enforcement-declaration',
-      text: 'Confirm that this only changes the category and does not start enforcement action'
     }
   },
   {
@@ -94,11 +94,11 @@ const validationRules = [
     }
   },
   {
-    isInvalid: ({ action, outcome }) =>
-      action === ISSUE_DECISION && !documentaryCheckOutcomes.has(outcome),
+    isInvalid: ({ action, enforcementConfirmed }) =>
+      action === REFER_TO_ENFORCEMENT && !enforcementConfirmed,
     error: {
-      name: 'documentary-check-outcome',
-      text: 'Select the documentary check outcome'
+      name: 'inspection-enforcement-declaration',
+      text: 'Confirm that this only changes the category and does not start enforcement action'
     }
   }
 ]

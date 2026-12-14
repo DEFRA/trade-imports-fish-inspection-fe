@@ -154,6 +154,20 @@ describe('validateConsignmentAction', () => {
     ])
   })
 
+  test('lists errors in the order their fields appear on the form', () => {
+    const errors = validateConsignmentAction({
+      action: 'issue-decision',
+      notes: '',
+      decisionConfirmed: false,
+      outcome: ''
+    })
+
+    expect(errors.map(({ name }) => name)).toEqual([
+      'documentary-check-outcome',
+      'inspection-action-notes'
+    ])
+  })
+
   test('requires the decision declaration once an outcome is selected', () => {
     const errors = validateConsignmentAction({
       action: 'issue-decision',

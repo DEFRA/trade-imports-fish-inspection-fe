@@ -917,6 +917,82 @@ describe('application browser initialization', () => {
     expect(sessionStorage.items.has(draftKey)).toBe(false)
   })
 
+  test('debounces draft saves while typing and flushes them on pagehide', async () => {
+    vi.useFakeTimers()
+    const draftKey = 'inspection-action-draft:/inspection/GB-1'
+    const notes = {
+      tagName: 'TEXTAREA',
+      name: 'inspection-action-notes',
+      value: ''
+    }
+    const actionForm = {
+      dataset: { notesMaxLength: '1500' },
+      listeners: new Map(),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
+      querySelectorAll: vi.fn(() => [notes])
+    }
+    const sessionStorage = createSessionStorage()
+    const { windowListeners } = await initializeApplication({
+      actionForm,
+      sessionStorage,
+      pathname: '/inspection/GB-1'
+    })
+
+    notes.value = 'a'
+    actionForm.listeners.get('input')()
+    notes.value = 'ab'
+    actionForm.listeners.get('input')()
+    expect(sessionStorage.setItem).not.toHaveBeenCalled()
+
+    vi.advanceTimersByTime(249)
+    expect(sessionStorage.setItem).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(sessionStorage.setItem).toHaveBeenCalledOnce()
+    expect(JSON.parse(sessionStorage.items.get(draftKey))).toEqual({
+      'inspection-action-notes': 'ab'
+    })
+
+    notes.value = 'abc'
+    actionForm.listeners.get('input')()
+    windowListeners.get('pagehide')()
+    expect(sessionStorage.items.get(draftKey)).toContain('"abc"')
+    vi.useRealTimers()
+  })
+
+  test('does not save a pending draft after the form is submitted', async () => {
+    vi.useFakeTimers()
+    const draftKey = 'inspection-action-draft:/inspection/GB-1'
+    const notes = {
+      tagName: 'TEXTAREA',
+      name: 'inspection-action-notes',
+      value: ''
+    }
+    const actionForm = {
+      dataset: { notesMaxLength: '1500' },
+      listeners: new Map(),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
+      querySelectorAll: vi.fn(() => [notes])
+    }
+    const sessionStorage = createSessionStorage()
+    await initializeApplication({
+      actionForm,
+      sessionStorage,
+      pathname: '/inspection/GB-1'
+    })
+
+    notes.value = 'Typed'
+    actionForm.listeners.get('input')()
+    actionForm.listeners.get('submit')({ preventDefault: vi.fn() })
+    vi.advanceTimersByTime(250)
+
+    expect(sessionStorage.items.has(draftKey)).toBe(false)
+    vi.useRealTimers()
+  })
+
   test('blocks submitting notes over the limit and shows an error summary at the top', async () => {
     const draftKey = 'inspection-action-draft:/inspection/GB-1'
     const notes = {
