@@ -248,6 +248,7 @@ const renderActionErrors = (summary, errors) => {
   body.append(list)
   alert.append(title, body)
   summary.replaceChildren(alert)
+  summary.setAttribute('tabindex', '-1')
   summary.focus()
 }
 
