@@ -272,8 +272,11 @@ function clearSignedInState(request) {
 // Clears the one-time banner; it shows only on the consignment it was submitted for.
 function takeActionSubmittedReference(request, reference) {
   const submittedReference = request.yar.get(actionSubmittedSessionKey)
+  if (submittedReference !== reference) {
+    return undefined
+  }
   request.yar.clear(actionSubmittedSessionKey)
-  return submittedReference === reference ? submittedReference : undefined
+  return submittedReference
 }
 
 function renderConsignment(
