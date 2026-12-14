@@ -4,6 +4,7 @@ import {
   CharacterCount,
   Checkboxes,
   ErrorSummary,
+  NotificationBanner,
   Radios,
   SkipLink,
   Tabs
@@ -47,6 +48,7 @@ createAll(Button)
 createAll(CharacterCount)
 createAll(Checkboxes)
 createAll(ErrorSummary)
+createAll(NotificationBanner)
 createAll(Radios)
 createAll(SkipLink)
 

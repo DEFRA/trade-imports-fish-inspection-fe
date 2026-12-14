@@ -11,6 +11,7 @@ vi.mock('govuk-frontend', () => ({
   CharacterCount: 'CharacterCount',
   Checkboxes: 'Checkboxes',
   ErrorSummary: 'ErrorSummary',
+  NotificationBanner: 'NotificationBanner',
   Radios: 'Radios',
   SkipLink: 'SkipLink',
   Tabs: 'Tabs'
@@ -250,6 +251,7 @@ describe('application browser initialization', () => {
       'CharacterCount',
       'Checkboxes',
       'ErrorSummary',
+      'NotificationBanner',
       'Radios',
       'SkipLink',
       'Tabs'
