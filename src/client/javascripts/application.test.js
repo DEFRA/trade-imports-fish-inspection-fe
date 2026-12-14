@@ -10,7 +10,11 @@ vi.mock('govuk-frontend', () => ({
   Button: 'Button',
   CharacterCount: 'CharacterCount',
   Checkboxes: 'Checkboxes',
-  ErrorSummary: class ErrorSummary {},
+  ErrorSummary: class ErrorSummary {
+    constructor($root) {
+      this.$root = $root
+    }
+  },
   NotificationBanner: 'NotificationBanner',
   Radios: 'Radios',
   SkipLink: 'SkipLink',
@@ -1305,7 +1309,7 @@ describe('application browser initialization', () => {
       'Notes must be 1500 characters or fewer'
     )
     expect(summary.focus).toHaveBeenCalled()
-    expect(summary.getAttribute('data-module')).toBe('govuk-error-summary')
+    expect(summary.dataset.module).toBe('govuk-error-summary')
     expect(sessionStorage.items.has(draftKey)).toBe(true)
   })
 
