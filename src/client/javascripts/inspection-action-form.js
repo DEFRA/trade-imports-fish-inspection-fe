@@ -9,6 +9,8 @@ const ISSUE_DECISION_ACTION = 'issue-decision'
 // the signed-in user it belongs to, so another user never restores it.
 const ACTION_DRAFT_KEY_PREFIX = 'inspection-action-draft:'
 const DRAFT_SAVE_DELAY_MS = 250
+const DRAFT_CONTROL_SELECTOR =
+  'input[type="radio"], input[type="checkbox"], textarea'
 // Sign-out clears drafts in every tab, because sessionStorage is per tab.
 const SIGN_OUT_CHANNEL_NAME = 'inspection-action-drafts'
 const SIGNED_OUT_MESSAGE = 'signed-out'
@@ -124,36 +126,53 @@ const initializeDeclarations = (actionSyncers) => {
     })
 }
 
+const readDraft = (draftKey) => {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(draftKey))
+  } catch {
+    return null
+  }
+}
+
+const writeDraft = (draftKey, draft) => {
+  try {
+    window.sessionStorage.setItem(draftKey, JSON.stringify(draft))
+  } catch {
+    // Storage can be unavailable; the form then behaves as before.
+  }
+}
+
+const collectDraftValues = (actionForm) => {
+  const values = {}
+  actionForm.querySelectorAll(DRAFT_CONTROL_SELECTOR).forEach((control) => {
+    if (control.tagName === 'TEXTAREA' || control.checked) {
+      values[control.name] = control.value
+    }
+  })
+  return values
+}
+
+const applyDraftValues = (actionForm, values) => {
+  actionForm.querySelectorAll(DRAFT_CONTROL_SELECTOR).forEach((control) => {
+    if (control.tagName === 'TEXTAREA') {
+      control.value = values[control.name] ?? ''
+    } else {
+      control.checked = values[control.name] === control.value
+    }
+  })
+}
+
 const initializeActionDraft = (actionForm) => {
   const draftKey = `${ACTION_DRAFT_KEY_PREFIX}${window.location.pathname}`
   const draftOwner = actionForm.dataset.draftOwner
-  const draftControlSelector =
-    'input[type="radio"], input[type="checkbox"], textarea'
-  const readDraft = () => {
-    try {
-      return JSON.parse(window.sessionStorage.getItem(draftKey))
-    } catch {
-      return null
-    }
-  }
   const saveDraft = () => {
-    const values = {}
-    actionForm.querySelectorAll(draftControlSelector).forEach((control) => {
-      if (control.tagName === 'TEXTAREA' || control.checked) {
-        values[control.name] = control.value
-      }
+    writeDraft(draftKey, {
+      owner: draftOwner,
+      values: collectDraftValues(actionForm)
     })
-    try {
-      window.sessionStorage.setItem(
-        draftKey,
-        JSON.stringify({ owner: draftOwner, values })
-      )
-    } catch {
-      // Storage can be unavailable; the form then behaves as before.
-    }
   }
   const restoreDraft = (actionSyncers) => {
-    const draft = readDraft()
+    const draft = readDraft(draftKey)
     if (!draft) {
       return
     }
@@ -162,14 +181,7 @@ const initializeActionDraft = (actionForm) => {
       clearDraft()
       return
     }
-    const values = draft.values ?? {}
-    actionForm.querySelectorAll(draftControlSelector).forEach((control) => {
-      if (control.tagName === 'TEXTAREA') {
-        control.value = values[control.name] ?? ''
-      } else {
-        control.checked = values[control.name] === control.value
-      }
-    })
+    applyDraftValues(actionForm, draft.values ?? {})
     actionSyncers.forEach((sync) => sync())
   }
 
@@ -374,9 +386,11 @@ const initializeActionForm = (actionSyncers) => {
   window.addEventListener('pagehide', draft.flushPendingSave)
   // Validation errors describe the last submitted values, which are shared by all
   // tabs for this consignment. A draft from this tab could replace those values
-  // and leave the errors pointing at hidden fields, so the server state wins.
+  // and leave the errors pointing at hidden fields. The GET has already consumed
+  // the flash record, so the rendered values are saved as the draft instead.
+  // That keeps them across a refresh without restoring over the errors.
   if (document.querySelector('[data-action-errors]')) {
-    draft.clearDraft()
+    draft.saveDraftNow()
   } else {
     draft.restoreDraft(actionSyncers)
   }

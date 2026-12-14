@@ -760,7 +760,7 @@ describe('application browser initialization', () => {
     expect(more.hidden).toBe(true)
   })
 
-  test('does not restore a draft over submitted values shown with errors', async () => {
+  test('replaces a stale draft with the server values shown with errors', async () => {
     const draftKey = 'inspection-action-draft:/inspection/GB-1'
     const addNote = {
       tagName: 'INPUT',
@@ -777,7 +777,7 @@ describe('application browser initialization', () => {
       checked: false
     }
     const actionForm = {
-      dataset: { notesMaxLength: '1500' },
+      dataset: { notesMaxLength: '1500', draftOwner: 'felixstowe-test' },
       listeners: new Map(),
       addEventListener: vi.fn((event, listener) =>
         actionForm.listeners.set(event, listener)
@@ -785,7 +785,10 @@ describe('application browser initialization', () => {
       querySelectorAll: vi.fn(() => [addNote, decision])
     }
     const sessionStorage = createSessionStorage({
-      [draftKey]: JSON.stringify({ 'inspection-action': 'issue-decision' })
+      [draftKey]: JSON.stringify({
+        owner: 'felixstowe-test',
+        values: { 'inspection-action': 'issue-decision' }
+      })
     })
 
     await initializeApplication({
@@ -797,7 +800,10 @@ describe('application browser initialization', () => {
 
     expect(addNote.checked).toBe(true)
     expect(decision.checked).toBe(false)
-    expect(sessionStorage.items.has(draftKey)).toBe(false)
+    expect(JSON.parse(sessionStorage.items.get(draftKey))).toEqual({
+      owner: 'felixstowe-test',
+      values: { 'inspection-action': 'add-note' }
+    })
   })
 
   test('does not restore a draft saved by a different user', async () => {
