@@ -35,6 +35,9 @@ const createElement = (tagName) => {
     append: vi.fn(function (...children) {
       this.children.push(...children)
     }),
+    replaceChildren: vi.fn(function (...children) {
+      this.children = [...children]
+    }),
     addEventListener: vi.fn((event, listener) =>
       listeners.set(event, listener)
     ),
@@ -79,6 +82,32 @@ const createSessionStorage = (initial = {}) => {
   }
 }
 
+const SIGN_OUT_SELECTOR = 'form[data-sign-out-form]'
+const CONDITIONAL_VISIBLE_CLASS = 'inspection-action-conditional--visible'
+
+// Declarations are shown by a class rather than the hidden attribute.
+const createDeclaration = (properties) => {
+  const classes = new Set()
+  return {
+    ...properties,
+    classList: {
+      toggle: vi.fn((name, force) => {
+        const enable = force ?? !classes.has(name)
+        if (enable) {
+          classes.add(name)
+        } else {
+          classes.delete(name)
+        }
+        return enable
+      }),
+      contains: (name) => classes.has(name)
+    }
+  }
+}
+
+const isDeclarationShown = (declaration) =>
+  declaration.classList.contains(CONDITIONAL_VISIBLE_CLASS)
+
 const initializeApplication = async (browserElements = {}) => {
   const {
     sortControls = [],
@@ -88,6 +117,7 @@ const initializeApplication = async (browserElements = {}) => {
     actionDeclarations = [],
     actionInputs = [],
     outcomeInputs = [],
+    declarationInputs = [],
     summaryCards = [],
     consignmentLinks = [],
     tabs = [],
@@ -167,6 +197,8 @@ const initializeApplication = async (browserElements = {}) => {
         '[data-action-declaration], [data-action-content]': actionDeclarations,
         'input[name="inspection-action"]': actionInputs,
         'input[name="documentary-check-outcome"]': outcomeInputs,
+        'input[name="documentary-check-outcome"], [data-action-declaration] input[type="checkbox"]':
+          [...outcomeInputs, ...declarationInputs],
         '[data-dashboard-return-link]': consignmentLinks,
         '.govuk-tabs__tab': tabs,
         '.inspection-dashboard__summary-card': summaryCards
@@ -609,31 +641,29 @@ describe('application browser initialization', () => {
     const form = {
       querySelectorAll: vi.fn(() => [decisionRadio, otherRadio])
     }
-    const confirmation = {
-      hidden: true,
+    const confirmation = createDeclaration({
       dataset: { actionDeclaration: 'issue-decision' },
       closest: vi.fn(() => form)
-    }
-    const content = {
-      hidden: false,
+    })
+    const content = createDeclaration({
       dataset: { actionContent: 'add-note issue-decision' },
       closest: vi.fn(() => form)
-    }
+    })
 
     await initializeApplication({ actionDeclarations: [confirmation, content] })
 
-    expect(confirmation.hidden).toBe(true)
-    expect(content.hidden).toBe(true)
+    expect(isDeclarationShown(confirmation)).toBe(false)
+    expect(isDeclarationShown(content)).toBe(false)
     decisionRadio.checked = true
     decisionRadio.listeners.forEach((listener) => listener())
-    expect(confirmation.hidden).toBe(false)
-    expect(content.hidden).toBe(false)
+    expect(isDeclarationShown(confirmation)).toBe(true)
+    expect(isDeclarationShown(content)).toBe(true)
 
     decisionRadio.checked = false
     otherRadio.checked = true
     otherRadio.listeners.forEach((listener) => listener())
-    expect(confirmation.hidden).toBe(true)
-    expect(content.hidden).toBe(false)
+    expect(isDeclarationShown(confirmation)).toBe(false)
+    expect(isDeclarationShown(content)).toBe(true)
   })
 
   test('shows the decision declaration only once an outcome is selected', async () => {
@@ -657,22 +687,21 @@ describe('application browser initialization', () => {
           : [outcomeRadio]
       )
     }
-    const confirmation = {
-      hidden: true,
+    const confirmation = createDeclaration({
       dataset: { actionDeclaration: 'issue-decision', requiresOutcome: '' },
       closest: vi.fn(() => form)
-    }
+    })
 
     await initializeApplication({ actionDeclarations: [confirmation] })
-    expect(confirmation.hidden).toBe(true)
+    expect(isDeclarationShown(confirmation)).toBe(false)
 
     outcomeRadio.checked = true
     outcomeRadio.listeners.forEach((listener) => listener())
-    expect(confirmation.hidden).toBe(false)
+    expect(isDeclarationShown(confirmation)).toBe(true)
 
     outcomeRadio.checked = false
     outcomeRadio.listeners.forEach((listener) => listener())
-    expect(confirmation.hidden).toBe(true)
+    expect(isDeclarationShown(confirmation)).toBe(false)
   })
 
   test('re-syncs action declarations when a restored page is shown again', async () => {
@@ -684,22 +713,21 @@ describe('application browser initialization', () => {
     const form = {
       querySelectorAll: vi.fn(() => [decisionRadio])
     }
-    const confirmation = {
-      hidden: true,
+    const confirmation = createDeclaration({
       dataset: { actionDeclaration: 'issue-decision' },
       closest: vi.fn(() => form)
-    }
+    })
 
     const { windowListeners } = await initializeApplication({
       actionDeclarations: [confirmation]
     })
-    expect(confirmation.hidden).toBe(true)
+    expect(isDeclarationShown(confirmation)).toBe(false)
 
     // Back/forward restores the checked state without firing a change event.
     decisionRadio.checked = true
     windowListeners.get('pageshow')({ persisted: true })
 
-    expect(confirmation.hidden).toBe(false)
+    expect(isDeclarationShown(confirmation)).toBe(true)
   })
 
   test('expands the action options when a restored draft selects one of them', async () => {
@@ -729,6 +757,7 @@ describe('application browser initialization', () => {
     const radios = {
       children: options,
       closest: vi.fn(() => ({ id: 'inspection-action-options' })),
+      addEventListener: vi.fn(),
       append: vi.fn((...elements) => radios.children.push(...elements))
     }
     const actionForm = {
@@ -742,6 +771,7 @@ describe('application browser initialization', () => {
     const sessionStorage = createSessionStorage({
       [draftKey]: JSON.stringify({
         owner: 'felixstowe-test',
+        savedAt: Date.now(),
         values: { 'inspection-action': 'request-more-information' }
       })
     })
@@ -787,6 +817,7 @@ describe('application browser initialization', () => {
     const sessionStorage = createSessionStorage({
       [draftKey]: JSON.stringify({
         owner: 'felixstowe-test',
+        savedAt: Date.now(),
         values: { 'inspection-action': 'issue-decision' }
       })
     })
@@ -802,6 +833,7 @@ describe('application browser initialization', () => {
     expect(decision.checked).toBe(false)
     expect(JSON.parse(sessionStorage.items.get(draftKey))).toEqual({
       owner: 'felixstowe-test',
+      savedAt: expect.any(Number),
       values: { 'inspection-action': 'add-note' }
     })
   })
@@ -920,7 +952,7 @@ describe('application browser initialization', () => {
     })
 
     documentListeners.get('submit')({
-      target: { matches: vi.fn((selector) => selector.includes('/sign-out')) }
+      target: { matches: vi.fn((selector) => selector === SIGN_OUT_SELECTOR) }
     })
 
     expect(channel.postMessage).toHaveBeenCalledWith('signed-out')
@@ -937,7 +969,7 @@ describe('application browser initialization', () => {
     })
 
     documentListeners.get('submit')({
-      target: { matches: vi.fn((selector) => selector.includes('/sign-out')) }
+      target: { matches: vi.fn((selector) => selector === SIGN_OUT_SELECTOR) }
     })
 
     expect(Array.from(sessionStorage.items.keys())).toEqual([
@@ -991,6 +1023,7 @@ describe('application browser initialization', () => {
     const sessionStorage = createSessionStorage({
       [draftKey]: JSON.stringify({
         owner: 'felixstowe-test',
+        savedAt: Date.now(),
         values: {
           'inspection-action': 'add-note',
           'inspection-action-notes': 'Kept'
@@ -1042,6 +1075,7 @@ describe('application browser initialization', () => {
 
     expect(JSON.parse(sessionStorage.items.get(draftKey))).toEqual({
       owner: 'felixstowe-test',
+      savedAt: expect.any(Number),
       values: {
         'inspection-action': 'add-note',
         'inspection-action-notes': 'Typed'
@@ -1087,6 +1121,7 @@ describe('application browser initialization', () => {
     expect(sessionStorage.setItem).toHaveBeenCalledOnce()
     expect(JSON.parse(sessionStorage.items.get(draftKey))).toEqual({
       owner: 'felixstowe-test',
+      savedAt: expect.any(Number),
       values: { 'inspection-action-notes': 'ab' }
     })
 
@@ -1148,6 +1183,7 @@ describe('application browser initialization', () => {
     const sessionStorage = createSessionStorage({
       [draftKey]: JSON.stringify({
         owner: 'felixstowe-test',
+        savedAt: Date.now(),
         values: { 'inspection-action-notes': notes.value }
       })
     })
@@ -1166,7 +1202,7 @@ describe('application browser initialization', () => {
     const summary = row.children[0].children[0]
     expect(event.preventDefault).toHaveBeenCalled()
     expect(mainElement.prepend).toHaveBeenCalledTimes(1)
-    expect(summary.innerHTML).toContain(
+    expect(summary.textContent).toContain(
       'Notes must be 1500 characters or fewer'
     )
     expect(summary.focus).toHaveBeenCalled()
@@ -1222,10 +1258,10 @@ describe('application browser initialization', () => {
     const summary = row.children[0].children[0]
     expect(event.preventDefault).toHaveBeenCalled()
     expect(mainElement.prepend).toHaveBeenCalledTimes(1)
-    expect(summary.innerHTML).toContain(
+    expect(summary.textContent).toContain(
       'Notes must be 1500 characters or fewer'
     )
-    expect(summary.innerHTML).toContain(
+    expect(summary.textContent).toContain(
       'Confirm that you are recording the outcome'
     )
   })
@@ -1275,8 +1311,10 @@ describe('application browser initialization', () => {
 
     const [row] = mainElement.prepend.mock.calls[0]
     const summary = row.children[0].children[0]
-    expect(summary.innerHTML).toContain('Select the documentary check outcome')
-    expect(summary.innerHTML).not.toContain('Confirm that you are recording')
+    expect(summary.textContent).toContain(
+      'Select the documentary check outcome'
+    )
+    expect(summary.textContent).not.toContain('Confirm that you are recording')
   })
 
   test('counts trailing whitespace towards the notes limit', async () => {
@@ -1315,7 +1353,7 @@ describe('application browser initialization', () => {
     const [row] = mainElement.prepend.mock.calls[0]
     const summary = row.children[0].children[0]
     expect(event.preventDefault).toHaveBeenCalled()
-    expect(summary.innerHTML).toContain(
+    expect(summary.textContent).toContain(
       'Notes must be 1500 characters or fewer'
     )
   })
@@ -1407,6 +1445,7 @@ describe('application browser initialization', () => {
     const radios = {
       children: options,
       closest: vi.fn(() => actionGroup),
+      addEventListener: vi.fn(),
       append: vi.fn((...elements) => radios.children.push(...elements))
     }
 
@@ -1451,6 +1490,7 @@ describe('application browser initialization', () => {
     const radios = {
       children: options,
       closest: vi.fn(() => ({ id: 'inspection-action-options' })),
+      addEventListener: vi.fn(),
       append: vi.fn((...elements) => radios.children.push(...elements))
     }
 
@@ -1833,16 +1873,31 @@ describe('application browser initialization', () => {
     expect(radios.append).not.toHaveBeenCalled()
   })
 
-  test('keeps a selected additional action when Show less is clicked', async () => {
-    const options = Array.from({ length: 4 }, () => ({
+  test('hides Show less while a selected additional action is shown', async () => {
+    let extraIsSelected = false
+    const extraInput = { focus: vi.fn() }
+    const changeListeners = []
+    const options = Array.from({ length: 4 }, (_, index) => ({
       classList: {
         contains: (className) => className === 'govuk-radios__item'
       },
-      querySelector: vi.fn(() => ({ focus: vi.fn() }))
+      querySelector: vi.fn((selector) => {
+        if (index !== 3) {
+          return null
+        }
+        return selector === 'input:checked'
+          ? extraIsSelected
+            ? extraInput
+            : null
+          : extraInput
+      })
     }))
     const radios = {
       children: options,
       closest: vi.fn(() => ({ id: 'inspection-action-options' })),
+      addEventListener: vi.fn((event, listener) =>
+        changeListeners.push(listener)
+      ),
       append: vi.fn((...elements) => radios.children.push(...elements))
     }
 
@@ -1850,20 +1905,18 @@ describe('application browser initialization', () => {
 
     const extra = radios.children.at(-1)
     const less = extra.children.at(-1)
-    const selectedInput = {
-      checked: true,
-      dispatchEvent: vi.fn()
-    }
-    extra.querySelector = vi.fn(() => selectedInput)
+    expect(less.hidden).toBe(false)
 
-    less.listeners.get('click')()
+    extraIsSelected = true
+    changeListeners.forEach((listener) => listener())
+    expect(less.hidden).toBe(true)
 
-    expect(selectedInput.checked).toBe(true)
-    expect(selectedInput.dispatchEvent).not.toHaveBeenCalled()
-    expect(extra.hidden).toBe(true)
+    extraIsSelected = false
+    changeListeners.forEach((listener) => listener())
+    expect(less.hidden).toBe(false)
   })
 
-  test('clears the documentary check outcome when a different action is selected', async () => {
+  test('clears the documentary check outcome and declarations when a different action is selected', async () => {
     const actionRadio = {
       value: 'add-note',
       addEventListener: vi.fn()
@@ -1873,14 +1926,17 @@ describe('application browser initialization', () => {
       addEventListener: vi.fn()
     }
     const outcome = { checked: true }
+    const declarationCheckbox = { checked: true }
 
     await initializeApplication({
       actionInputs: [actionRadio, decisionRadio],
-      outcomeInputs: [outcome]
+      outcomeInputs: [outcome],
+      declarationInputs: [declarationCheckbox]
     })
 
     actionRadio.addEventListener.mock.calls[0][1]()
     expect(outcome.checked).toBe(false)
+    expect(declarationCheckbox.checked).toBe(false)
 
     outcome.checked = true
     decisionRadio.addEventListener.mock.calls[0][1]()

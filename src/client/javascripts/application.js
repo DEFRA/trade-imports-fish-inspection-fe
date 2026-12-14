@@ -10,6 +10,7 @@ import {
 } from 'govuk-frontend'
 import cookies from './cookies.js'
 import { initializeInspectionActionForm } from './inspection-action-form.js'
+import { initializeSignOutDraftClearing } from './action-draft.js'
 import { initializeInspectionSearches } from './inspection-search.js'
 
 const ARIA_CONTROLS = 'aria-controls'
@@ -40,6 +41,7 @@ document.querySelectorAll('[data-goods-toggle]').forEach((button) => {
   })
 })
 
+initializeSignOutDraftClearing()
 initializeInspectionActionForm()
 createAll(Button)
 createAll(CharacterCount)

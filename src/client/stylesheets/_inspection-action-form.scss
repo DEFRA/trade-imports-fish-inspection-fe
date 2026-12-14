@@ -1,0 +1,6 @@
+// Action-specific content is only hidden when the client script is running
+// (govuk-frontend-supported), so it stays visible without JavaScript.
+.govuk-frontend-supported
+  .inspection-action-conditional:not(.inspection-action-conditional--visible) {
+  display: none;
+}

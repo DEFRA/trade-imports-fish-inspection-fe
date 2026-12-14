@@ -18,6 +18,7 @@ import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
 
 const mockAuthPath = '/mock-auth'
 const actionDataSessionKey = 'inspection-actions'
+const actionSubmittedSessionKey = 'inspection-action-success'
 const CATCH_CERTIFICATE_LABEL = 'Catch certificate'
 const CATCH_CERTIFICATES_EVIDENCE_TYPE = 'Catch certificates'
 const catchCertificatePdfPath = fileURLToPath(
@@ -203,6 +204,8 @@ export const homeController = {
       return h.redirect(completedTabRedirectUrl)
     }
 
+    // The success banner is a one-time message from the last action submission,
+    // shown on the consignment page it was submitted from.
     return h.view('inspection/dashboard/index', {
       pageTitle: 'Dashboard',
       basePath: '',
@@ -233,7 +236,12 @@ function takeSavedActionRecord(request, reference) {
 }
 
 function deleteSavedActionRecord(request, reference) {
-  const records = { ...request.yar.get(actionDataSessionKey) }
+  const saved = request.yar.get(actionDataSessionKey)
+  // Skipped when there is nothing to remove, so the session is not rewritten.
+  if (!saved || !(reference in saved)) {
+    return
+  }
+  const records = { ...saved }
   delete records[reference]
   if (Object.keys(records).length) {
     request.yar.set(actionDataSessionKey, records)
@@ -258,13 +266,21 @@ function clearActionData(request, reference) {
 function clearSignedInState(request) {
   request.yar.clear('mock-user')
   request.yar.clear(actionDataSessionKey)
+  request.yar.clear(actionSubmittedSessionKey)
+}
+
+// Clears the one-time banner; it shows only on the consignment it was submitted for.
+function takeActionSubmittedReference(request, reference) {
+  const submittedReference = request.yar.get(actionSubmittedSessionKey)
+  request.yar.clear(actionSubmittedSessionKey)
+  return submittedReference === reference ? submittedReference : undefined
 }
 
 function renderConsignment(
   h,
   user,
   consignment,
-  { errors = [], actionData = {}, dashboardUrl } = {}
+  { errors = [], actionData = {}, dashboardUrl, actionSubmittedReference } = {}
 ) {
   const errorMap = Object.fromEntries(
     errors.map(({ name, text }) => [name, text])
@@ -276,6 +292,7 @@ function renderConsignment(
     user,
     consignment,
     dashboardUrl,
+    actionSubmittedReference,
     hasErrors: errors.length > 0,
     errorList: errors.map(({ name, text }) => ({ text, href: `#${name}` })),
     errorMap,
@@ -294,12 +311,26 @@ export const consignmentController = {
     }
 
     const savedRecord = takeSavedActionRecord(request, consignment.reference)
+    const actionSubmittedReference = takeActionSubmittedReference(
+      request,
+      consignment.reference
+    )
     return renderConsignment(h, user, consignment, {
       errors: savedRecord.errors || [],
       actionData: savedRecord.actionData || {},
-      dashboardUrl: getDashboardReturnUrl(request.query.returnUrl)
+      dashboardUrl: getDashboardReturnUrl(request.query.returnUrl),
+      actionSubmittedReference
     })
   })
+}
+
+function getConsignmentRedirectUrl(reference, returnUrl) {
+  const dashboardUrl = getDashboardReturnUrl(returnUrl)
+  const query =
+    dashboardUrl === inspectionsPath
+      ? ''
+      : `?${new URLSearchParams({ returnUrl: dashboardUrl })}`
+  return `/inspection/${encodeURIComponent(reference)}${query}`
 }
 
 export const consignmentActionController = {
@@ -314,22 +345,20 @@ export const consignmentActionController = {
 
     const actionData = readConsignmentActionPayload(request.payload)
     const errors = validateConsignmentAction(actionData)
+    const redirectUrl = getConsignmentRedirectUrl(
+      consignment.reference,
+      request.payload?.returnUrl
+    )
     if (errors.length) {
       // Redirect rather than render so the browser never holds a POST response
       // (which cannot be re-sent on Back, causing ERR_CACHE_MISS).
       saveActionRecord(request, consignment.reference, { actionData, errors })
-      // The return URL travels in the redirect rather than the session so that
-      // each browser tab keeps its own dashboard navigation context.
-      const dashboardUrl = getDashboardReturnUrl(request.payload?.returnUrl)
-      const query =
-        dashboardUrl === inspectionsPath
-          ? ''
-          : `?${new URLSearchParams({ returnUrl: dashboardUrl })}`
-      return h.redirect(`/inspection/${consignment.reference}${query}`)
+      return h.redirect(redirectUrl)
     }
 
     clearActionData(request, consignment.reference)
-    return h.redirect(inspectionsPath)
+    request.yar.set(actionSubmittedSessionKey, consignment.reference)
+    return h.redirect(redirectUrl)
   })
 }
 

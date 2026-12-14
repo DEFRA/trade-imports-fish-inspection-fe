@@ -1065,7 +1065,7 @@ describe('#homeController', () => {
 
     expect(form.find('input[type="hidden"][name="crumb"]').val()).toBeTruthy()
     expect(form.find('button[type="submit"]').is('[disabled]')).toBe(false)
-    expect(form.find('.govuk-inset-text').text()).toContain(
+    expect($('.govuk-inset-text').text()).toContain(
       'This form is for demonstration purposes only.'
     )
   })
@@ -1478,7 +1478,7 @@ describe('#homeController', () => {
     expect(response.statusCode).toBe(404)
   })
 
-  test('requires notes for add-note and redirects to the dashboard on a valid action', async () => {
+  test('requires notes for add-note and redirects to the consignment on a valid action', async () => {
     const { cookie } = await signInAs('felixstowe-test')
     const page = await server.inject({
       method: 'GET',
@@ -1521,7 +1521,51 @@ describe('#homeController', () => {
       }
     })
     expect(valid.statusCode).toBe(302)
-    expect(valid.headers.location).toBe('/inspections')
+    expect(valid.headers.location).toBe('/inspection/GB-IUU-2026-11002')
+
+    const consignment = await server.inject({
+      method: 'GET',
+      url: valid.headers.location,
+      headers: {
+        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, valid)
+      }
+    })
+    const $consignment = cheerio.load(consignment.payload)
+    expect($consignment('.govuk-notification-banner').text()).toContain(
+      'Action captured for GB-IUU-2026-11002'
+    )
+    expect(
+      $consignment('.govuk-notification-banner, h1')
+        .first()
+        .hasClass('govuk-notification-banner')
+    ).toBe(true)
+
+    const nextConsignment = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: {
+        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, consignment)
+      }
+    })
+    expect(
+      cheerio.load(nextConsignment.payload)('.govuk-notification-banner')
+    ).toHaveLength(0)
+  })
+
+  test('rejects an inspection action submitted without a crumb', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+
+    const response = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-11002/action',
+      headers: { cookie },
+      payload: {
+        'inspection-action': 'add-note',
+        'inspection-action-notes': 'Checked'
+      }
+    })
+
+    expect(response.statusCode).toBe(403)
   })
 
   test('shows the document insights warning only for consignments with risk flags', async () => {

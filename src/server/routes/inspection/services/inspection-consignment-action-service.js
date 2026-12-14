@@ -2,17 +2,18 @@ const ISSUE_DECISION = 'issue-decision'
 const REQUEST_INFORMATION = 'request-information'
 const REFER_TO_ENFORCEMENT = 'refer-to-enforcement'
 
+const REQUEST_MMO_ADVICE = 'request-mmo-advice'
 const documentaryCheckOutcomes = new Set([
   'satisfactory',
   'satisfactory-following-intervention',
   'not-satisfactory'
 ])
 
-const actionLabels = new Set([
+const validActions = new Set([
   'add-note',
   ISSUE_DECISION,
   REQUEST_INFORMATION,
-  'referred-to-mmo',
+  REQUEST_MMO_ADVICE,
   REFER_TO_ENFORCEMENT,
   'document-under-assessment',
   'physical-inspection',
@@ -24,7 +25,7 @@ const actionsRequiringNotes = new Set([
   'add-note',
   ISSUE_DECISION,
   REQUEST_INFORMATION,
-  'referred-to-mmo',
+  REQUEST_MMO_ADVICE,
   REFER_TO_ENFORCEMENT,
   'physical-inspection',
   'appeal-review'
@@ -36,7 +37,7 @@ const isDeclarationConfirmed = (value) =>
 const asString = (value) => (typeof value === 'string' ? value : '')
 
 export function readConsignmentActionPayload(payload = {}) {
-  const action = actionLabels.has(asString(payload['inspection-action']))
+  const action = validActions.has(asString(payload['inspection-action']))
     ? asString(payload['inspection-action'])
     : ''
   return {
