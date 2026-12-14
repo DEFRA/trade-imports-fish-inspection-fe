@@ -878,6 +878,39 @@ describe('application browser initialization', () => {
     vi.useRealTimers()
   })
 
+  test('stops saving drafts on the open page after sign-out', async () => {
+    const draftKey = 'inspection-action-draft:/inspection/GB-1'
+    const notes = {
+      tagName: 'TEXTAREA',
+      name: 'inspection-action-notes',
+      value: 'Old notes'
+    }
+    const actionForm = {
+      dataset: { notesMaxLength: '1500', draftOwner: 'felixstowe-test' },
+      listeners: new Map(),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
+      querySelectorAll: vi.fn(() => [notes])
+    }
+    const channel = { addEventListener: vi.fn(), postMessage: vi.fn() }
+    const sessionStorage = createSessionStorage()
+    await initializeApplication({
+      actionForm,
+      broadcastChannel: vi.fn(function () {
+        return channel
+      }),
+      sessionStorage,
+      pathname: '/inspection/GB-1'
+    })
+    const onMessage = channel.addEventListener.mock.calls[0][1]
+
+    onMessage({ data: 'signed-out' })
+    actionForm.listeners.get('change')()
+
+    expect(sessionStorage.items.has(draftKey)).toBe(false)
+  })
+
   test('tells other tabs when the sign-out form is submitted', async () => {
     const channel = { addEventListener: vi.fn(), postMessage: vi.fn() }
     const { documentListeners } = await initializeApplication({

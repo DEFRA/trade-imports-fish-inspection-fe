@@ -165,7 +165,13 @@ const applyDraftValues = (actionForm, values) => {
 const initializeActionDraft = (actionForm) => {
   const draftKey = `${ACTION_DRAFT_KEY_PREFIX}${window.location.pathname}`
   const draftOwner = actionForm.dataset.draftOwner
+  // Set after sign-out, so listeners still attached to this page cannot
+  // recreate a draft for the previous user.
+  let savingStopped = false
   const saveDraft = () => {
+    if (savingStopped) {
+      return
+    }
     writeDraft(draftKey, {
       owner: draftOwner,
       values: collectDraftValues(actionForm)
@@ -214,9 +220,14 @@ const initializeActionDraft = (actionForm) => {
       // Nothing was stored if storage is unavailable.
     }
   }
+  const stopSaving = () => {
+    savingStopped = true
+    clearDraft()
+  }
 
   return {
     clearDraft,
+    stopSaving,
     restoreDraft,
     saveDraftNow,
     saveDraftSoon,
@@ -423,7 +434,7 @@ const initializeSignOutDraftClearing = (actionDraft) => {
       : null
   const clearOnSignOut = () => {
     removeActionDrafts()
-    actionDraft?.clearDraft()
+    actionDraft?.stopSaving()
   }
   channel?.addEventListener('message', clearOnSignOut)
   document.addEventListener('submit', (event) => {
