@@ -253,6 +253,13 @@ function clearActionData(request, reference) {
   deleteSavedActionRecord(request, reference)
 }
 
+// Saved action records can hold notes, so they are dropped with the identity
+// they belong to, not left for a later consignment visit to remove.
+function clearSignedInState(request) {
+  request.yar.clear('mock-user')
+  request.yar.clear(actionDataSessionKey)
+}
+
 function renderConsignment(
   h,
   user,
@@ -420,7 +427,7 @@ export const accountController = {
 
 export const signOutController = {
   handler(request, h) {
-    request.yar.clear('mock-user')
+    clearSignedInState(request)
     return h.redirect(mockAuthEnabled ? mockAuthPath : inspectionsPath)
   }
 }
@@ -444,7 +451,7 @@ export const mockAuthController = {
         return h.response().code(statusCodes.notFound)
       }
 
-      request.yar.clear('mock-user')
+      clearSignedInState(request)
       const user = findMockUser(request.payload?.mockUser)
       if (!user) {
         return h

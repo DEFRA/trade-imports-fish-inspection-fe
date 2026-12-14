@@ -113,7 +113,7 @@
       {{ renderEvidenceSummaryList(consignment.evidenceRows) }}
     </section>
 
-    {{ renderInspectionActionForm('', consignment.reference, crumb, actionData, errorMap, dashboardUrl) }}
+    {{ renderInspectionActionForm('', consignment.reference, crumb, actionData, errorMap, dashboardUrl, user.id) }}
   </div>
 </div>
 {% endblock %}

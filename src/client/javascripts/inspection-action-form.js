@@ -5,9 +5,13 @@ const ISSUE_DECISION_ACTION = 'issue-decision'
 
 // Browsers don't restore form values on refresh because views are sent with
 // Cache-Control: no-store, so keep the in-progress action form in this tab's
-// sessionStorage. It is removed when the form is submitted.
+// sessionStorage. It is removed when the form is submitted. Each draft records
+// the signed-in user it belongs to, so another user never restores it.
 const ACTION_DRAFT_KEY_PREFIX = 'inspection-action-draft:'
 const DRAFT_SAVE_DELAY_MS = 250
+// Sign-out clears drafts in every tab, because sessionStorage is per tab.
+const SIGN_OUT_CHANNEL_NAME = 'inspection-action-drafts'
+const SIGNED_OUT_MESSAGE = 'signed-out'
 const ACTIONS_REQUIRING_NOTES = new Set([
   'add-note',
   ISSUE_DECISION_ACTION,
@@ -122,6 +126,7 @@ const initializeDeclarations = (actionSyncers) => {
 
 const initializeActionDraft = (actionForm) => {
   const draftKey = `${ACTION_DRAFT_KEY_PREFIX}${window.location.pathname}`
+  const draftOwner = actionForm.dataset.draftOwner
   const draftControlSelector =
     'input[type="radio"], input[type="checkbox"], textarea'
   const readDraft = () => {
@@ -132,14 +137,17 @@ const initializeActionDraft = (actionForm) => {
     }
   }
   const saveDraft = () => {
-    const draft = {}
+    const values = {}
     actionForm.querySelectorAll(draftControlSelector).forEach((control) => {
       if (control.tagName === 'TEXTAREA' || control.checked) {
-        draft[control.name] = control.value
+        values[control.name] = control.value
       }
     })
     try {
-      window.sessionStorage.setItem(draftKey, JSON.stringify(draft))
+      window.sessionStorage.setItem(
+        draftKey,
+        JSON.stringify({ owner: draftOwner, values })
+      )
     } catch {
       // Storage can be unavailable; the form then behaves as before.
     }
@@ -149,11 +157,17 @@ const initializeActionDraft = (actionForm) => {
     if (!draft) {
       return
     }
+    // A draft left by another signed-in user, or in the old format, is stale.
+    if (!draftOwner || draft.owner !== draftOwner) {
+      clearDraft()
+      return
+    }
+    const values = draft.values ?? {}
     actionForm.querySelectorAll(draftControlSelector).forEach((control) => {
       if (control.tagName === 'TEXTAREA') {
-        control.value = draft[control.name] ?? ''
+        control.value = values[control.name] ?? ''
       } else {
-        control.checked = draft[control.name] === control.value
+        control.checked = values[control.name] === control.value
       }
     })
     actionSyncers.forEach((sync) => sync())
@@ -212,8 +226,8 @@ const ACTION_ERROR_RULES = [
       href: '#documentary-check-outcome',
       text: 'Select the documentary check outcome'
     },
-  ({ action, notes, notesMaxLength }) => {
-    if (notes.length > notesMaxLength) {
+  ({ action, notes, rawNotes, notesMaxLength }) => {
+    if (rawNotes.length > notesMaxLength) {
       return {
         href: '#inspection-action-notes',
         text: `Notes must be ${notesMaxLength} characters or fewer`
@@ -271,12 +285,14 @@ const isDeclarationConfirmed = (actionForm, name) =>
 // Mirrors the validation rules in inspection-consignment-action-service.js.
 const getActionErrors = (actionForm, notesMaxLength) => {
   const action = getCheckedValue(actionForm, 'inspection-action')
+  const rawNotes = getNotesControl(actionForm)?.value ?? ''
   const state = {
     action,
     hasOutcome: DOCUMENTARY_CHECK_OUTCOMES.has(
       getCheckedValue(actionForm, 'documentary-check-outcome')
     ),
-    notes: (getNotesControl(actionForm)?.value ?? '').trim(),
+    notes: rawNotes.trim(),
+    rawNotes,
     notesMaxLength,
     isConfirmed: (name) => isDeclarationConfirmed(actionForm, name)
   }
@@ -338,7 +354,7 @@ const initializeActionForm = (actionSyncers) => {
     .querySelector('[data-action-radios]')
     ?.closest('form')
   if (!actionForm) {
-    return
+    return null
   }
 
   const draft = initializeActionDraft(actionForm)
@@ -364,28 +380,44 @@ const initializeActionForm = (actionSyncers) => {
   } else {
     draft.restoreDraft(actionSyncers)
   }
+  return draft
+}
+
+const removeActionDrafts = () => {
+  try {
+    const keys = []
+    for (let index = 0; index < window.sessionStorage.length; index += 1) {
+      const key = window.sessionStorage.key(index)
+      if (key?.startsWith(ACTION_DRAFT_KEY_PREFIX)) {
+        keys.push(key)
+      }
+    }
+    keys.forEach((key) => window.sessionStorage.removeItem(key))
+  } catch {
+    // Nothing was stored if storage is unavailable.
+  }
 }
 
 // Drafts hold a signed-in user's notes, so remove them on sign-out rather than
-// leaving them in this tab's sessionStorage for the next user. The sign-out form
-// is on a different page from the action form, so this runs on every page.
-const initializeSignOutDraftClearing = () => {
+// leaving them for the next user. The sign-out form is on a different page from
+// the action form, so this runs on every page. Other tabs are told through a
+// BroadcastChannel, and they also cancel any save that is still pending.
+const initializeSignOutDraftClearing = (actionDraft) => {
+  const channel =
+    typeof window.BroadcastChannel === 'function'
+      ? new window.BroadcastChannel(SIGN_OUT_CHANNEL_NAME)
+      : null
+  const clearOnSignOut = () => {
+    removeActionDrafts()
+    actionDraft?.clearDraft()
+  }
+  channel?.addEventListener('message', clearOnSignOut)
   document.addEventListener('submit', (event) => {
     if (!event.target?.matches?.('form[action="/sign-out"]')) {
       return
     }
-    try {
-      const keys = []
-      for (let index = 0; index < window.sessionStorage.length; index += 1) {
-        const key = window.sessionStorage.key(index)
-        if (key?.startsWith(ACTION_DRAFT_KEY_PREFIX)) {
-          keys.push(key)
-        }
-      }
-      keys.forEach((key) => window.sessionStorage.removeItem(key))
-    } catch {
-      // Nothing was stored if storage is unavailable.
-    }
+    clearOnSignOut()
+    channel?.postMessage(SIGNED_OUT_MESSAGE)
   })
 }
 
@@ -410,8 +442,8 @@ export const initializeInspectionActionForm = () => {
   const actionSyncers = []
   initializeActionOptions(actionSyncers)
   initializeDeclarations(actionSyncers)
-  initializeActionForm(actionSyncers)
-  initializeSignOutDraftClearing()
+  const actionDraft = initializeActionForm(actionSyncers)
+  initializeSignOutDraftClearing(actionDraft)
 
   // Going back and forward can restore a checked radio without firing change, and
   // the restore may happen after this script has run, so re-sync on every show.

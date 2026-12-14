@@ -103,6 +103,7 @@ const initializeApplication = async (browserElements = {}) => {
     actionForm = null,
     actionErrors = null,
     mainElement = null,
+    broadcastChannel = undefined,
     sessionStorage = createSessionStorage()
   } = browserElements
   const windowListeners = new Map()
@@ -132,6 +133,7 @@ const initializeApplication = async (browserElements = {}) => {
     requestAnimationFrame: vi.fn((callback) => callback()),
     scrollTo: vi.fn(),
     history: { replaceState, state: null },
+    BroadcastChannel: broadcastChannel,
     sessionStorage
   })
   vi.stubGlobal('document', {
@@ -730,7 +732,7 @@ describe('application browser initialization', () => {
       append: vi.fn((...elements) => radios.children.push(...elements))
     }
     const actionForm = {
-      dataset: { notesMaxLength: '1500' },
+      dataset: { notesMaxLength: '1500', draftOwner: 'felixstowe-test' },
       listeners: new Map(),
       addEventListener: vi.fn((event, listener) =>
         actionForm.listeners.set(event, listener)
@@ -739,7 +741,8 @@ describe('application browser initialization', () => {
     }
     const sessionStorage = createSessionStorage({
       [draftKey]: JSON.stringify({
-        'inspection-action': 'request-more-information'
+        owner: 'felixstowe-test',
+        values: { 'inspection-action': 'request-more-information' }
       })
     })
 
@@ -797,6 +800,93 @@ describe('application browser initialization', () => {
     expect(sessionStorage.items.has(draftKey)).toBe(false)
   })
 
+  test('does not restore a draft saved by a different user', async () => {
+    const draftKey = 'inspection-action-draft:/inspection/GB-1'
+    const addNote = {
+      tagName: 'INPUT',
+      type: 'radio',
+      name: 'inspection-action',
+      value: 'add-note',
+      checked: false
+    }
+    const actionForm = {
+      dataset: { notesMaxLength: '1500', draftOwner: 'felixstowe-test' },
+      listeners: new Map(),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
+      querySelectorAll: vi.fn(() => [addNote])
+    }
+    const sessionStorage = createSessionStorage({
+      [draftKey]: JSON.stringify({
+        owner: 'dover-test',
+        values: { 'inspection-action': 'add-note' }
+      })
+    })
+
+    await initializeApplication({
+      actionForm,
+      sessionStorage,
+      pathname: '/inspection/GB-1'
+    })
+
+    expect(addNote.checked).toBe(false)
+    expect(sessionStorage.items.has(draftKey)).toBe(false)
+  })
+
+  test('cancels pending draft saves and clears drafts when another tab signs out', async () => {
+    vi.useFakeTimers()
+    const draftKey = 'inspection-action-draft:/inspection/GB-1'
+    const notes = {
+      tagName: 'TEXTAREA',
+      name: 'inspection-action-notes',
+      value: ''
+    }
+    const actionForm = {
+      dataset: { notesMaxLength: '1500', draftOwner: 'felixstowe-test' },
+      listeners: new Map(),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
+      querySelectorAll: vi.fn(() => [notes])
+    }
+    const channel = { addEventListener: vi.fn(), postMessage: vi.fn() }
+    const sessionStorage = createSessionStorage()
+    await initializeApplication({
+      actionForm,
+      broadcastChannel: vi.fn(function () {
+        return channel
+      }),
+      sessionStorage,
+      pathname: '/inspection/GB-1'
+    })
+    const onMessage = channel.addEventListener.mock.calls[0][1]
+
+    notes.value = 'Typed'
+    actionForm.listeners.get('input')()
+    onMessage({ data: 'signed-out' })
+    vi.advanceTimersByTime(250)
+
+    expect(sessionStorage.setItem).not.toHaveBeenCalled()
+    expect(sessionStorage.items.has(draftKey)).toBe(false)
+    vi.useRealTimers()
+  })
+
+  test('tells other tabs when the sign-out form is submitted', async () => {
+    const channel = { addEventListener: vi.fn(), postMessage: vi.fn() }
+    const { documentListeners } = await initializeApplication({
+      broadcastChannel: vi.fn(function () {
+        return channel
+      })
+    })
+
+    documentListeners.get('submit')({
+      target: { matches: vi.fn((selector) => selector.includes('/sign-out')) }
+    })
+
+    expect(channel.postMessage).toHaveBeenCalledWith('signed-out')
+  })
+
   test('removes every action draft on sign-out but keeps other storage', async () => {
     const sessionStorage = createSessionStorage({
       'inspection-action-draft:/inspection/GB-1': '{}',
@@ -852,7 +942,7 @@ describe('application browser initialization', () => {
       value: ''
     }
     const actionForm = {
-      dataset: { notesMaxLength: '1500' },
+      dataset: { notesMaxLength: '1500', draftOwner: 'felixstowe-test' },
       listeners: new Map(),
       addEventListener: vi.fn((event, listener) =>
         actionForm.listeners.set(event, listener)
@@ -861,8 +951,11 @@ describe('application browser initialization', () => {
     }
     const sessionStorage = createSessionStorage({
       [draftKey]: JSON.stringify({
-        'inspection-action': 'add-note',
-        'inspection-action-notes': 'Kept'
+        owner: 'felixstowe-test',
+        values: {
+          'inspection-action': 'add-note',
+          'inspection-action-notes': 'Kept'
+        }
       })
     })
 
@@ -892,7 +985,7 @@ describe('application browser initialization', () => {
       value: 'Typed'
     }
     const actionForm = {
-      dataset: { notesMaxLength: '1500' },
+      dataset: { notesMaxLength: '1500', draftOwner: 'felixstowe-test' },
       listeners: new Map(),
       addEventListener: vi.fn((event, listener) =>
         actionForm.listeners.set(event, listener)
@@ -909,8 +1002,11 @@ describe('application browser initialization', () => {
     actionForm.listeners.get('change')()
 
     expect(JSON.parse(sessionStorage.items.get(draftKey))).toEqual({
-      'inspection-action': 'add-note',
-      'inspection-action-notes': 'Typed'
+      owner: 'felixstowe-test',
+      values: {
+        'inspection-action': 'add-note',
+        'inspection-action-notes': 'Typed'
+      }
     })
 
     actionForm.listeners.get('submit')()
@@ -926,7 +1022,7 @@ describe('application browser initialization', () => {
       value: ''
     }
     const actionForm = {
-      dataset: { notesMaxLength: '1500' },
+      dataset: { notesMaxLength: '1500', draftOwner: 'felixstowe-test' },
       listeners: new Map(),
       addEventListener: vi.fn((event, listener) =>
         actionForm.listeners.set(event, listener)
@@ -951,7 +1047,8 @@ describe('application browser initialization', () => {
     vi.advanceTimersByTime(1)
     expect(sessionStorage.setItem).toHaveBeenCalledOnce()
     expect(JSON.parse(sessionStorage.items.get(draftKey))).toEqual({
-      'inspection-action-notes': 'ab'
+      owner: 'felixstowe-test',
+      values: { 'inspection-action-notes': 'ab' }
     })
 
     notes.value = 'abc'
@@ -1002,7 +1099,7 @@ describe('application browser initialization', () => {
     }
     const actionForm = {
       listeners: new Map(),
-      dataset: { notesMaxLength: '1500' },
+      dataset: { notesMaxLength: '1500', draftOwner: 'felixstowe-test' },
       addEventListener: vi.fn((event, listener) =>
         actionForm.listeners.set(event, listener)
       ),
@@ -1010,7 +1107,10 @@ describe('application browser initialization', () => {
     }
     const mainElement = { prepend: vi.fn() }
     const sessionStorage = createSessionStorage({
-      [draftKey]: JSON.stringify({ 'inspection-action-notes': notes.value })
+      [draftKey]: JSON.stringify({
+        owner: 'felixstowe-test',
+        values: { 'inspection-action-notes': notes.value }
+      })
     })
     const event = { preventDefault: vi.fn() }
 
@@ -1138,6 +1238,47 @@ describe('application browser initialization', () => {
     const summary = row.children[0].children[0]
     expect(summary.innerHTML).toContain('Select the documentary check outcome')
     expect(summary.innerHTML).not.toContain('Confirm that you are recording')
+  })
+
+  test('counts trailing whitespace towards the notes limit', async () => {
+    const notes = {
+      tagName: 'TEXTAREA',
+      name: 'inspection-action-notes',
+      value: `${'a'.repeat(1500)} `
+    }
+    const controls = [
+      {
+        tagName: 'INPUT',
+        name: 'inspection-action',
+        value: 'add-note',
+        checked: true
+      },
+      notes
+    ]
+    const actionForm = {
+      listeners: new Map(),
+      dataset: { notesMaxLength: '1500' },
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
+      querySelectorAll: vi.fn(() => controls)
+    }
+    const mainElement = { prepend: vi.fn() }
+    const event = { preventDefault: vi.fn() }
+
+    await initializeApplication({
+      actionForm,
+      mainElement,
+      pathname: '/inspection/GB-1'
+    })
+    actionForm.listeners.get('submit')(event)
+
+    const [row] = mainElement.prepend.mock.calls[0]
+    const summary = row.children[0].children[0]
+    expect(event.preventDefault).toHaveBeenCalled()
+    expect(summary.innerHTML).toContain(
+      'Notes must be 1500 characters or fewer'
+    )
   })
 
   test('allows submitting notes at exactly the limit', async () => {

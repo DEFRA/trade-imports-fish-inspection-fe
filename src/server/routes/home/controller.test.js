@@ -1,5 +1,9 @@
 import { createServer } from '#/server/server.js'
-import { consignmentController, homeController } from './controller.js'
+import {
+  consignmentController,
+  homeController,
+  signOutController
+} from './controller.js'
 import * as cheerio from 'cheerio'
 
 // CDP Testing runs a production build without a service-specific auth override.
@@ -261,6 +265,17 @@ describe('#homeController', () => {
     expect(signOutResponse.headers.location).toBe('/mock-auth')
     expect(afterSignOut.statusCode).toBe(302)
     expect(afterSignOut.headers.location).toBe('/mock-auth')
+  })
+
+  test('sign-out clears saved action records with the identity', () => {
+    const yar = { clear: vi.fn() }
+    const h = { redirect: vi.fn().mockReturnValue('redirected') }
+
+    const result = signOutController.handler({ yar }, h)
+
+    expect(yar.clear).toHaveBeenCalledWith('mock-user')
+    expect(yar.clear).toHaveBeenCalledWith('inspection-actions')
+    expect(result).toBe('redirected')
   })
 
   test('shows only submitted notifications for the signed-in PHA port', async () => {
