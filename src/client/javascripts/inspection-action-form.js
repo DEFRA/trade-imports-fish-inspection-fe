@@ -306,18 +306,23 @@ const initializeActionForm = (actionSyncers) => {
       validation.showActionErrors()
       return
     }
-    draft.clearDraft()
+    // Kept until the redirected page confirms success, so a submission that never
+    // reaches the server (network or CSRF failure) still has the entered notes.
+    draft.saveDraftNow()
   }
 
   actionForm.addEventListener('change', draft.saveDraftNow)
   actionForm.addEventListener('input', draft.saveDraftSoon)
   actionForm.addEventListener('submit', submitActionForm)
   window.addEventListener('pagehide', draft.flushPendingSave)
-  // Validation errors describe one submission, and a draft from this tab could
-  // replace those values and leave the errors pointing at hidden fields. The GET
-  // has already consumed the flash record, so the rendered values are saved as the
-  // draft instead. That keeps them across a refresh without restoring over the errors.
-  if (document.querySelector('[data-action-errors]')) {
+  // A success banner means the submission was accepted, so the draft is no longer needed.
+  if (document.querySelector('[data-action-success]')) {
+    draft.clearDraft()
+  } else if (document.querySelector('[data-action-errors]')) {
+    // Validation errors describe one submission, and a draft from this tab could
+    // replace those values and leave the errors pointing at hidden fields. The GET
+    // has already consumed the flash record, so the rendered values are saved as the
+    // draft instead. That keeps them across a refresh without restoring over the errors.
     draft.saveDraftNow()
   } else {
     draft.restoreDraft(actionSyncers)

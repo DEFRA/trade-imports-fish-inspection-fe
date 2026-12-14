@@ -18,7 +18,8 @@
     {% if actionSubmittedReference %}
       {{ govukNotificationBanner({
         type: "success",
-        text: "Action captured for " + actionSubmittedReference + ". The actions form is a work in progress feature, so no changes were made to the consignment."
+        text: "Action captured for " + actionSubmittedReference + ". The actions form is a work in progress feature, so no changes were made to the consignment.",
+        attributes: { "data-action-success": "" }
       }) }}
     {% endif %}
     {% if hasErrors %}

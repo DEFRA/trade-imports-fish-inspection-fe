@@ -133,6 +133,7 @@ const initializeApplication = async (browserElements = {}) => {
     errorSummary = null,
     actionForm = null,
     actionErrors = null,
+    actionSuccess = null,
     mainElement = null,
     broadcastChannel = undefined,
     sessionStorage = createSessionStorage()
@@ -183,6 +184,9 @@ const initializeApplication = async (browserElements = {}) => {
       }
       if (selector === '[data-action-errors]') {
         return actionErrors
+      }
+      if (selector === '[data-action-success]') {
+        return actionSuccess
       }
       if (selector === 'main') {
         return mainElement
@@ -1070,7 +1074,7 @@ describe('application browser initialization', () => {
     expect(notes.value).toBe('Kept')
   })
 
-  test('saves the action form draft on change and clears it on submit', async () => {
+  test('keeps the action form draft on submit and clears it once the success banner shows', async () => {
     const draftKey = 'inspection-action-draft:/inspection/GB-1'
     const addNote = {
       tagName: 'INPUT',
@@ -1110,7 +1114,36 @@ describe('application browser initialization', () => {
       }
     })
 
-    actionForm.listeners.get('submit')()
+    actionForm.listeners.get('submit')({ preventDefault: vi.fn() })
+    expect(JSON.parse(sessionStorage.items.get(draftKey)).values).toEqual({
+      'inspection-action': 'add-note',
+      'inspection-action-notes': 'Typed'
+    })
+  })
+
+  test('clears the action form draft when the redirected page shows the success banner', async () => {
+    const draftKey = 'inspection-action-draft:/inspection/GB-1'
+    const sessionStorage = createSessionStorage({
+      [draftKey]: JSON.stringify({
+        owner: 'felixstowe-test',
+        savedAt: Date.now(),
+        values: { 'inspection-action-notes': 'Submitted' }
+      })
+    })
+    const actionForm = {
+      dataset: { notesMaxLength: '1500', draftOwner: 'felixstowe-test' },
+      listeners: new Map(),
+      addEventListener: vi.fn(),
+      querySelectorAll: vi.fn(() => [])
+    }
+
+    await initializeApplication({
+      actionForm,
+      actionSuccess: {},
+      sessionStorage,
+      pathname: '/inspection/GB-1'
+    })
+
     expect(sessionStorage.items.has(draftKey)).toBe(false)
   })
 
@@ -1193,7 +1226,7 @@ describe('application browser initialization', () => {
     vi.useRealTimers()
   })
 
-  test('does not save a pending draft after the form is submitted', async () => {
+  test('saves the latest draft on submit without a second save from the pending timer', async () => {
     vi.useFakeTimers()
     const draftKey = 'inspection-action-draft:/inspection/GB-1'
     const notes = {
@@ -1221,7 +1254,10 @@ describe('application browser initialization', () => {
     actionForm.listeners.get('submit')({ preventDefault: vi.fn() })
     vi.advanceTimersByTime(250)
 
-    expect(sessionStorage.items.has(draftKey)).toBe(false)
+    expect(sessionStorage.setItem).toHaveBeenCalledOnce()
+    expect(JSON.parse(sessionStorage.items.get(draftKey)).values).toEqual({
+      'inspection-action-notes': 'Typed'
+    })
     vi.useRealTimers()
   })
 
@@ -1450,7 +1486,9 @@ describe('application browser initialization', () => {
 
     expect(event.preventDefault).not.toHaveBeenCalled()
     expect(mainElement.prepend).not.toHaveBeenCalled()
-    expect(sessionStorage.items.has(draftKey)).toBe(false)
+    expect(JSON.parse(sessionStorage.items.get(draftKey)).values).toEqual({
+      'inspection-action-notes': notes.value
+    })
   })
 
   test('progressively enhances goods disclosure and keeps its state accessible', async () => {

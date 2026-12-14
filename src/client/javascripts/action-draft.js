@@ -1,6 +1,7 @@
 // Browsers don't restore form values on refresh because views are sent with
 // Cache-Control: no-store, so keep the in-progress action form in this tab's
-// sessionStorage. It is removed when the form is submitted. Each draft records
+// sessionStorage. It is kept on submit and removed once the redirected page shows
+// the success banner. Each draft records
 // the signed-in user it belongs to, so another user never restores it.
 const ACTION_DRAFT_KEY_PREFIX = 'inspection-action-draft:'
 const DRAFT_SAVE_DELAY_MS = 250
