@@ -4,8 +4,10 @@
 // the signed-in user it belongs to, so another user never restores it.
 const ACTION_DRAFT_KEY_PREFIX = 'inspection-action-draft:'
 const DRAFT_SAVE_DELAY_MS = 250
+const MS_PER_MINUTE = 60 * 1000
+const DRAFT_MAX_AGE_MINUTES = 30
 // Older drafts are discarded, so notes do not linger in sessionStorage.
-const DRAFT_MAX_AGE_MS = 30 * 60 * 1000
+const DRAFT_MAX_AGE_MS = DRAFT_MAX_AGE_MINUTES * MS_PER_MINUTE
 const DRAFT_CONTROL_SELECTOR =
   'input[type="radio"], input[type="checkbox"], textarea'
 // Sign-out clears drafts in every tab, because sessionStorage is per tab.
@@ -103,8 +105,9 @@ export const initializeActionDraft = (actionForm) => {
       return
     }
     // Drafts from another user, the old format (no savedAt, so NaN here) or
-    // past their age are stale. The negated form treats NaN as expired.
-    const isExpired = !(Date.now() - draft.savedAt < DRAFT_MAX_AGE_MS)
+    // past their age are stale.
+    const draftAge = Date.now() - draft.savedAt
+    const isExpired = Number.isNaN(draftAge) || draftAge >= DRAFT_MAX_AGE_MS
     if (!draftOwner || draft.owner !== draftOwner || isExpired) {
       clearDraft()
       return
