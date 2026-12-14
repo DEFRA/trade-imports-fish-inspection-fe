@@ -16,13 +16,12 @@ import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
 import {
-  addActionSuccess,
-  clearActionSuccesses,
-  takeActionSuccess
-} from './action-success.js'
+  beginActionFlashScope,
+  endActionFlashScope,
+  getActionFlashStore
+} from './action-flash.js'
 
 const mockAuthPath = '/mock-auth'
-const actionDataSessionKey = 'inspection-actions'
 const CATCH_CERTIFICATE_LABEL = 'Catch certificate'
 const CATCH_CERTIFICATES_EVIDENCE_TYPE = 'Catch certificates'
 const catchCertificatePdfPath = fileURLToPath(
@@ -225,52 +224,11 @@ export const homeController = {
   })
 }
 
-// Errors and values share one record per reference so they always come from
-// the same submission. A later invalid POST overwrites both together.
-function getSavedActionRecord(request, reference) {
-  return request.yar.get(actionDataSessionKey)?.[reference] || {}
-}
-
-// The record is a one-time flash: it is removed as soon as the consignment page
-// reads it, so entered notes (which may be sensitive) are not kept in the session.
-function takeSavedActionRecord(request, reference) {
-  const record = getSavedActionRecord(request, reference)
-  deleteSavedActionRecord(request, reference)
-  return record
-}
-
-function deleteSavedActionRecord(request, reference) {
-  const saved = request.yar.get(actionDataSessionKey)
-  // Skipped when there is nothing to remove, so the session is not rewritten.
-  if (!saved || !(reference in saved)) {
-    return
-  }
-  const records = { ...saved }
-  delete records[reference]
-  if (Object.keys(records).length) {
-    request.yar.set(actionDataSessionKey, records)
-  } else {
-    request.yar.clear(actionDataSessionKey)
-  }
-}
-
-function saveActionRecord(request, reference, record) {
-  request.yar.set(actionDataSessionKey, {
-    ...request.yar.get(actionDataSessionKey),
-    [reference]: record
-  })
-}
-
-function clearActionData(request, reference) {
-  deleteSavedActionRecord(request, reference)
-}
-
-// Saved action records can hold notes, so they are dropped with the identity
-// they belong to, not left for a later consignment visit to remove.
+// Unread flash records are scoped to the sign-in, so ending the scope makes them
+// unreadable. They then expire on their own.
 function clearSignedInState(request) {
   request.yar.clear('mock-user')
-  request.yar.clear(actionDataSessionKey)
-  clearActionSuccesses(request)
+  endActionFlashScope(request)
 }
 
 function renderConsignment(
@@ -298,7 +256,7 @@ function renderConsignment(
 }
 
 export const consignmentController = {
-  handler: requirePhaUser((request, h, user) => {
+  handler: requirePhaUser(async (request, h, user) => {
     const consignment = buildInspectionConsignmentViewModel(
       user.portId,
       request.params.reference
@@ -307,8 +265,16 @@ export const consignmentController = {
       throw Boom.notFound()
     }
 
-    const savedRecord = takeSavedActionRecord(request, consignment.reference)
-    const actionSubmittedReference = takeActionSuccess(
+    // Each is a one-time flash for the submission this page was redirected from.
+    // Entered notes may be sensitive, so they are removed as soon as they are read.
+    const flash = getActionFlashStore(request)
+    const savedRecord =
+      (await flash.takeErrors(
+        request,
+        consignment.reference,
+        request.query.errorToken
+      )) ?? {}
+    const actionSubmittedReference = await flash.takeSuccess(
       request,
       consignment.reference,
       request.query.successToken
@@ -322,9 +288,9 @@ export const consignmentController = {
   })
 }
 
-function getConsignmentRedirectUrl(reference, returnUrl, successToken) {
+function getConsignmentRedirectUrl(reference, returnUrl, flashParams = {}) {
   const dashboardUrl = getDashboardReturnUrl(returnUrl)
-  const params = new URLSearchParams(successToken ? { successToken } : {})
+  const params = new URLSearchParams(flashParams)
   if (dashboardUrl !== inspectionsPath) {
     params.set('returnUrl', dashboardUrl)
   }
@@ -333,7 +299,7 @@ function getConsignmentRedirectUrl(reference, returnUrl, successToken) {
 }
 
 export const consignmentActionController = {
-  handler: requirePhaUser((request, h, user) => {
+  handler: requirePhaUser(async (request, h, user) => {
     const consignment = buildInspectionConsignmentViewModel(
       user.portId,
       request.params.reference
@@ -345,19 +311,31 @@ export const consignmentActionController = {
     const actionData = readConsignmentActionPayload(request.payload)
     const errors = validateConsignmentAction(actionData)
     const returnUrl = request.payload?.returnUrl
+    const flash = getActionFlashStore(request)
+    // Redirect rather than render so the browser never holds a POST response
+    // (which cannot be re-sent on Back, causing ERR_CACHE_MISS). Each submission
+    // gets its own token, so overlapping submissions cannot overwrite each other.
     if (errors.length) {
-      // Redirect rather than render so the browser never holds a POST response
-      // (which cannot be re-sent on Back, causing ERR_CACHE_MISS).
-      saveActionRecord(request, consignment.reference, { actionData, errors })
+      const errorToken = await flash.saveErrors(
+        request,
+        consignment.reference,
+        {
+          actionData,
+          errors
+        }
+      )
       return h.redirect(
-        getConsignmentRedirectUrl(consignment.reference, returnUrl)
+        getConsignmentRedirectUrl(consignment.reference, returnUrl, {
+          errorToken
+        })
       )
     }
 
-    clearActionData(request, consignment.reference)
-    const successToken = addActionSuccess(request, consignment.reference)
+    const successToken = await flash.saveSuccess(request, consignment.reference)
     return h.redirect(
-      getConsignmentRedirectUrl(consignment.reference, returnUrl, successToken)
+      getConsignmentRedirectUrl(consignment.reference, returnUrl, {
+        successToken
+      })
     )
   })
 }
@@ -493,6 +471,7 @@ export const mockAuthController = {
       }
 
       request.yar.set('mock-user', user)
+      beginActionFlashScope(request)
       return h.redirect(inspectionsPath)
     }
   }

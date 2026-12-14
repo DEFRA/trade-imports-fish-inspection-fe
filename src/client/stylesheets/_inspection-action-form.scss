@@ -1,6 +1,8 @@
-// Action-specific content is only hidden when the client script is running
-// (govuk-frontend-supported), so it stays visible without JavaScript.
-.govuk-frontend-supported
+// Action-specific content is only hidden once the form script has installed its
+// visibility handlers (inspection-action-form--enhanced). govuk-frontend-supported
+// only reflects browser support, and is set before application.js has loaded,
+// so it cannot be used here: content would stay hidden if the bundle failed.
+.inspection-action-form--enhanced
   .inspection-action-conditional:not(.inspection-action-conditional--visible) {
   display: none;
 }

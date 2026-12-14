@@ -267,15 +267,73 @@ describe('#homeController', () => {
     expect(afterSignOut.headers.location).toBe('/mock-auth')
   })
 
-  test('sign-out clears saved action records with the identity', () => {
+  test('sign-out clears the signed-in user and the flash scope', () => {
     const yar = { clear: vi.fn() }
     const h = { redirect: vi.fn().mockReturnValue('redirected') }
 
     const result = signOutController.handler({ yar }, h)
 
+    expect(yar.clear).toHaveBeenCalledTimes(2)
     expect(yar.clear).toHaveBeenCalledWith('mock-user')
-    expect(yar.clear).toHaveBeenCalledWith('inspection-actions')
+    expect(yar.clear).toHaveBeenCalledWith('inspection-action-flash-scope')
     expect(result).toBe('redirected')
+  })
+
+  test('unread flash records cannot be read after signing out and back in', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const page = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie }
+    })
+    const $page = cheerio.load(page.payload)
+    const crumb = $page('input[name="crumb"]').val()
+    const submitted = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-11002/action',
+      headers: { cookie },
+      payload: { crumb }
+    })
+    const signOut = await server.inject({
+      method: 'POST',
+      url: '/sign-out',
+      headers: { cookie },
+      payload: { crumb }
+    })
+    const signInPage = await server.inject({
+      method: 'GET',
+      url: '/mock-auth',
+      headers: {
+        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, signOut)
+      }
+    })
+    const signedBackIn = await server.inject({
+      method: 'POST',
+      url: '/mock-auth',
+      headers: {
+        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, signOut)
+      },
+      payload: {
+        mockUser: 'felixstowe-test',
+        crumb: cheerio.load(signInPage.payload)('input[name="crumb"]').val()
+      }
+    })
+    const sessionCookie = cookiesFor(
+      { headers: { 'set-cookie': [cookie] } },
+      signOut,
+      signedBackIn
+    )
+
+    const returned = await server.inject({
+      method: 'GET',
+      url: submitted.headers.location,
+      headers: { cookie: sessionCookie }
+    })
+
+    expect(returned.statusCode).toBe(200)
+    expect(cheerio.load(returned.payload)('.govuk-error-summary')).toHaveLength(
+      0
+    )
   })
 
   test('shows only submitted notifications for the signed-in PHA port', async () => {
@@ -1105,13 +1163,13 @@ describe('#homeController', () => {
     })
 
     expect(response.statusCode).toBe(302)
-    expect(response.headers.location).toBe('/inspection/GB-IUU-2026-11002')
+    expect(response.headers.location).toMatch(
+      /^\/inspection\/GB-IUU-2026-11002\?errorToken=[0-9a-f-]{36}$/
+    )
     const returned = await server.inject({
       method: 'GET',
       url: response.headers.location,
-      headers: {
-        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, response)
-      }
+      headers: { cookie }
     })
     const $ = cheerio.load(returned.payload)
     expect($('.govuk-error-summary').text()).toContain(
@@ -1140,10 +1198,8 @@ describe('#homeController', () => {
     })
     const returned = await server.inject({
       method: 'GET',
-      url: '/inspection/GB-IUU-2026-11002',
-      headers: {
-        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, submitted)
-      }
+      url: submitted.headers.location,
+      headers: { cookie }
     })
     const $ = cheerio.load(returned.payload)
 
@@ -1174,25 +1230,15 @@ describe('#homeController', () => {
         'inspection-action-notes': 'Sensitive note'
       }
     })
-    const sessionCookie = cookiesFor(
-      { headers: { 'set-cookie': [cookie] } },
-      submitted
-    )
     const shown = await server.inject({
       method: 'GET',
-      url: '/inspection/GB-IUU-2026-11002',
-      headers: { cookie: sessionCookie }
+      url: submitted.headers.location,
+      headers: { cookie }
     })
     const again = await server.inject({
       method: 'GET',
-      url: '/inspection/GB-IUU-2026-11002',
-      headers: {
-        cookie: cookiesFor(
-          { headers: { 'set-cookie': [cookie] } },
-          submitted,
-          shown
-        )
-      }
+      url: submitted.headers.location,
+      headers: { cookie }
     })
     const $ = cheerio.load(again.payload)
 
@@ -1229,9 +1275,12 @@ describe('#homeController', () => {
         returnUrl: dashboardUrl
       }
     })
-    expect(submitted.headers.location).toBe(
-      `/inspection/GB-IUU-2026-11002?${new URLSearchParams({ returnUrl: dashboardUrl })}`
+    const submittedUrl = new URL(submitted.headers.location, 'http://localhost')
+    expect(submittedUrl.pathname).toBe('/inspection/GB-IUU-2026-11002')
+    expect(submittedUrl.searchParams.get('errorToken')).toMatch(
+      /^[0-9a-f-]{36}$/
     )
+    expect(submittedUrl.searchParams.get('returnUrl')).toBe(dashboardUrl)
 
     const external = await server.inject({
       method: 'POST',
@@ -1242,10 +1291,12 @@ describe('#homeController', () => {
         returnUrl: 'https://evil.example.com/inspections'
       }
     })
-    expect(external.headers.location).toBe('/inspection/GB-IUU-2026-11002')
+    expect(external.headers.location).toMatch(
+      /^\/inspection\/GB-IUU-2026-11002\?errorToken=[0-9a-f-]{36}$/
+    )
   })
 
-  test('shows the errors and values from the latest invalid submission', async () => {
+  test('shows the errors and values from the submission it was redirected from', async () => {
     const { cookie } = await signInAs('felixstowe-test')
     const page = await server.inject({
       method: 'GET',
@@ -1260,29 +1311,25 @@ describe('#homeController', () => {
       headers: { cookie },
       payload: { crumb }
     })
-    const afterFirst = cookiesFor(
-      { headers: { 'set-cookie': [cookie] } },
-      first
-    )
     const second = await server.inject({
       method: 'POST',
       url: '/inspection/GB-IUU-2026-11002/action',
-      headers: { cookie: afterFirst },
+      headers: { cookie },
       payload: {
         crumb,
         'inspection-action': 'add-note',
         'inspection-action-notes': ''
       }
     })
-    const afterSecond = cookiesFor(
-      { headers: { 'set-cookie': [cookie] } },
-      first,
-      second
-    )
     const returned = await server.inject({
       method: 'GET',
-      url: '/inspection/GB-IUU-2026-11002',
-      headers: { cookie: afterSecond }
+      url: second.headers.location,
+      headers: { cookie }
+    })
+    const returnedFirst = await server.inject({
+      method: 'GET',
+      url: first.headers.location,
+      headers: { cookie }
     })
     const $ = cheerio.load(returned.payload)
 
@@ -1293,6 +1340,122 @@ describe('#homeController', () => {
       'Select what you would like to do'
     )
     expect($('input[name="inspection-action"]:checked').val()).toBe('add-note')
+    expect(
+      cheerio.load(returnedFirst.payload)('.govuk-error-summary').text()
+    ).toContain('Select what you would like to do')
+  })
+
+  test('keeps the errors and notes of every overlapping submission', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const page = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie }
+    })
+    const crumb = cheerio.load(page.payload)('input[name="crumb"]').val()
+    const submissions = [
+      ['GB-IUU-2026-11002', 'First note'],
+      ['GB-IUU-2026-11003', 'Second note'],
+      ['GB-IUU-2026-11004', 'Third note']
+    ]
+
+    const responses = await Promise.all(
+      submissions.map(([reference, notes]) =>
+        server.inject({
+          method: 'POST',
+          url: `/inspection/${reference}/action`,
+          headers: { cookie },
+          payload: {
+            crumb,
+            'inspection-action': 'refer-to-enforcement',
+            'inspection-action-notes': notes
+          }
+        })
+      )
+    )
+    const pages = await Promise.all(
+      responses.map((response) =>
+        server.inject({
+          method: 'GET',
+          url: response.headers.location,
+          headers: { cookie }
+        })
+      )
+    )
+
+    pages.forEach((returned, index) => {
+      const $ = cheerio.load(returned.payload)
+      expect($('.govuk-error-summary').text()).toContain('Confirm that')
+      expect($('textarea[name="inspection-action-notes"]').text()).toBe(
+        submissions[index][1]
+      )
+    })
+  })
+
+  test('shows a flash record once when it is read concurrently', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const page = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie }
+    })
+    const crumb = cheerio.load(page.payload)('input[name="crumb"]').val()
+    const submitted = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-11002/action',
+      headers: { cookie },
+      payload: { crumb }
+    })
+
+    const reads = await Promise.all(
+      [1, 2].map(() =>
+        server.inject({
+          method: 'GET',
+          url: submitted.headers.location,
+          headers: { cookie }
+        })
+      )
+    )
+    const errorSummaries = reads.map(
+      ({ payload }) => cheerio.load(payload)('.govuk-error-summary').length
+    )
+
+    expect(errorSummaries.sort()).toEqual([0, 1])
+  })
+
+  test('does not show a flash record to a different session', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie: otherCookie } = await signInAs('felixstowe-test')
+    const page = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie }
+    })
+    const crumb = cheerio.load(page.payload)('input[name="crumb"]').val()
+    const submitted = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-11002/action',
+      headers: { cookie },
+      payload: { crumb }
+    })
+
+    const otherSession = await server.inject({
+      method: 'GET',
+      url: submitted.headers.location,
+      headers: { cookie: otherCookie }
+    })
+    const ownSession = await server.inject({
+      method: 'GET',
+      url: submitted.headers.location,
+      headers: { cookie }
+    })
+
+    expect(
+      cheerio.load(otherSession.payload)('.govuk-error-summary')
+    ).toHaveLength(0)
+    expect(
+      cheerio.load(ownSession.payload)('.govuk-error-summary')
+    ).toHaveLength(1)
   })
 
   test('does not show errors from an earlier invalid submission after a valid one', async () => {
@@ -1310,31 +1473,23 @@ describe('#homeController', () => {
       headers: { cookie },
       payload: { crumb }
     })
-    const afterInvalid = cookiesFor(
-      { headers: { 'set-cookie': [cookie] } },
-      invalid
-    )
     const valid = await server.inject({
       method: 'POST',
       url: '/inspection/GB-IUU-2026-11002/action',
-      headers: { cookie: afterInvalid },
+      headers: { cookie },
       payload: {
         crumb,
         'inspection-action': 'add-note',
         'inspection-action-notes': 'Done'
       }
     })
-    const afterValid = cookiesFor(
-      { headers: { 'set-cookie': [cookie] } },
-      invalid,
-      valid
-    )
     const returned = await server.inject({
       method: 'GET',
-      url: '/inspection/GB-IUU-2026-11002',
-      headers: { cookie: afterValid }
+      url: valid.headers.location,
+      headers: { cookie }
     })
 
+    expect(invalid.headers.location).toContain('errorToken=')
     expect(cheerio.load(returned.payload)('.govuk-error-summary').length).toBe(
       0
     )
@@ -1361,10 +1516,8 @@ describe('#homeController', () => {
     })
     const returned = await server.inject({
       method: 'GET',
-      url: '/inspection/GB-IUU-2026-11002',
-      headers: {
-        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, submitted)
-      }
+      url: submitted.headers.location,
+      headers: { cookie }
     })
     const $ = cheerio.load(returned.payload)
 
@@ -1397,9 +1550,7 @@ describe('#homeController', () => {
     const returned = await server.inject({
       method: 'GET',
       url: response.headers.location,
-      headers: {
-        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, response)
-      }
+      headers: { cookie }
     })
     const $ = cheerio.load(returned.payload)
     expect($('input[name="documentary-check-outcome"]:checked')).toHaveLength(0)
@@ -1426,29 +1577,17 @@ describe('#homeController', () => {
       })
 
     const submittedA = await invalidAction('GB-IUU-2026-11002', cookie)
-    const cookieAfterA = cookiesFor(
-      { headers: { 'set-cookie': [cookie] } },
-      submittedA
-    )
-    const submittedB = await invalidAction('GB-IUU-2026-11003', cookieAfterA)
-    const cookieAfterB = cookiesFor(
-      { headers: { 'set-cookie': [cookieAfterA] } },
-      submittedB
-    )
+    const submittedB = await invalidAction('GB-IUU-2026-11003', cookie)
 
     const returnedB = await server.inject({
       method: 'GET',
-      url: '/inspection/GB-IUU-2026-11003',
-      headers: { cookie: cookieAfterB }
+      url: submittedB.headers.location,
+      headers: { cookie }
     })
-    const cookieAfterGetB = cookiesFor(
-      { headers: { 'set-cookie': [cookieAfterB] } },
-      returnedB
-    )
     const returnedA = await server.inject({
       method: 'GET',
-      url: '/inspection/GB-IUU-2026-11002',
-      headers: { cookie: cookieAfterGetB }
+      url: submittedA.headers.location,
+      headers: { cookie }
     })
 
     expect(
@@ -1498,13 +1637,13 @@ describe('#homeController', () => {
       }
     })
     expect(invalid.statusCode).toBe(302)
-    expect(invalid.headers.location).toBe('/inspection/GB-IUU-2026-11002')
+    expect(invalid.headers.location).toMatch(
+      /^\/inspection\/GB-IUU-2026-11002\?errorToken=[0-9a-f-]{36}$/
+    )
     const returned = await server.inject({
       method: 'GET',
       url: invalid.headers.location,
-      headers: {
-        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, invalid)
-      }
+      headers: { cookie }
     })
     expect(
       cheerio.load(returned.payload)('.govuk-error-summary').text()
@@ -1528,9 +1667,7 @@ describe('#homeController', () => {
     const consignment = await server.inject({
       method: 'GET',
       url: valid.headers.location,
-      headers: {
-        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, valid)
-      }
+      headers: { cookie }
     })
     const $consignment = cheerio.load(consignment.payload)
     expect($consignment('.govuk-notification-banner').text()).toContain(
@@ -1544,10 +1681,8 @@ describe('#homeController', () => {
 
     const nextConsignment = await server.inject({
       method: 'GET',
-      url: '/inspection/GB-IUU-2026-11002',
-      headers: {
-        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, consignment)
-      }
+      url: valid.headers.location,
+      headers: { cookie }
     })
     expect(
       cheerio.load(nextConsignment.payload)('.govuk-notification-banner')

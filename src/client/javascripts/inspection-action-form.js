@@ -5,6 +5,7 @@ const ARIA_EXPANDED = 'aria-expanded'
 const VISIBLE_ACTION_OPTION_COUNT = 3
 const ISSUE_DECISION_ACTION = 'issue-decision'
 const CONDITIONAL_VISIBLE_CLASS = 'inspection-action-conditional--visible'
+const ENHANCED_FORM_CLASS = 'inspection-action-form--enhanced'
 const ACTIONS_REQUIRING_NOTES = new Set([
   'add-note',
   ISSUE_DECISION_ACTION,
@@ -90,6 +91,7 @@ const initializeActionOptions = (actionSyncers) => {
 }
 
 const initializeDeclarations = (actionSyncers) => {
+  const enhancedForms = new Set()
   document
     .querySelectorAll('[data-action-declaration], [data-action-content]')
     .forEach((declaration) => {
@@ -123,7 +125,13 @@ const initializeDeclarations = (actionSyncers) => {
       )
       updateVisibility()
       actionSyncers.push(updateVisibility)
+      enhancedForms.add(form)
     })
+
+  // Only marked once every handler is installed, because the stylesheet hides
+  // the conditional content for marked forms. Without the mark (script failed
+  // or never loaded) the content stays visible and the form remains usable.
+  enhancedForms.forEach((form) => form.classList.add(ENHANCED_FORM_CLASS))
 }
 
 // Each rule returns an error for the current form state, or null. They are
@@ -305,11 +313,10 @@ const initializeActionForm = (actionSyncers) => {
   actionForm.addEventListener('input', draft.saveDraftSoon)
   actionForm.addEventListener('submit', submitActionForm)
   window.addEventListener('pagehide', draft.flushPendingSave)
-  // Validation errors describe the last submitted values, which are shared by all
-  // tabs for this consignment. A draft from this tab could replace those values
-  // and leave the errors pointing at hidden fields. The GET has already consumed
-  // the flash record, so the rendered values are saved as the draft instead.
-  // That keeps them across a refresh without restoring over the errors.
+  // Validation errors describe one submission, and a draft from this tab could
+  // replace those values and leave the errors pointing at hidden fields. The GET
+  // has already consumed the flash record, so the rendered values are saved as the
+  // draft instead. That keeps them across a refresh without restoring over the errors.
   if (document.querySelector('[data-action-errors]')) {
     draft.saveDraftNow()
   } else {

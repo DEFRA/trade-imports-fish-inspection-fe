@@ -641,6 +641,7 @@ describe('application browser initialization', () => {
       })
     }
     const form = {
+      classList: { add: vi.fn() },
       querySelectorAll: vi.fn(() => [decisionRadio, otherRadio])
     }
     const confirmation = createDeclaration({
@@ -654,6 +655,10 @@ describe('application browser initialization', () => {
 
     await initializeApplication({ actionDeclarations: [confirmation, content] })
 
+    expect(form.classList.add).toHaveBeenCalledTimes(1)
+    expect(form.classList.add).toHaveBeenCalledWith(
+      'inspection-action-form--enhanced'
+    )
     expect(isDeclarationShown(confirmation)).toBe(false)
     expect(isDeclarationShown(content)).toBe(false)
     decisionRadio.checked = true
@@ -666,6 +671,25 @@ describe('application browser initialization', () => {
     otherRadio.listeners.forEach((listener) => listener())
     expect(isDeclarationShown(confirmation)).toBe(false)
     expect(isDeclarationShown(content)).toBe(true)
+  })
+
+  test('does not mark the form as enhanced when a declaration fails to initialize', async () => {
+    const form = {
+      classList: { add: vi.fn() },
+      querySelectorAll: vi.fn(() => {
+        throw new Error('initialization failed')
+      })
+    }
+    const confirmation = createDeclaration({
+      dataset: { actionDeclaration: 'issue-decision' },
+      closest: vi.fn(() => form)
+    })
+
+    await expect(
+      initializeApplication({ actionDeclarations: [confirmation] })
+    ).rejects.toThrow('initialization failed')
+
+    expect(form.classList.add).not.toHaveBeenCalled()
   })
 
   test('shows the decision declaration only once an outcome is selected', async () => {
@@ -683,6 +707,7 @@ describe('application browser initialization', () => {
       })
     }
     const form = {
+      classList: { add: vi.fn() },
       querySelectorAll: vi.fn((selector) =>
         selector === 'input[name="inspection-action"]'
           ? [decisionRadio]
@@ -713,6 +738,7 @@ describe('application browser initialization', () => {
       addEventListener: vi.fn()
     }
     const form = {
+      classList: { add: vi.fn() },
       querySelectorAll: vi.fn(() => [decisionRadio])
     }
     const confirmation = createDeclaration({

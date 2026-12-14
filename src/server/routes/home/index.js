@@ -10,6 +10,7 @@ import {
   mockAuthController,
   mockAuthEnabled
 } from './controller.js'
+import { createActionFlashStore } from './action-flash.js'
 
 const mockAuthRoutes = mockAuthEnabled
   ? [
@@ -34,6 +35,7 @@ export const home = {
   plugin: {
     name: 'home',
     register(server) {
+      server.app.actionFlash = createActionFlashStore(server)
       server.route([
         ...mockAuthRoutes,
         {
