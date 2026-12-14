@@ -64,7 +64,12 @@ const createDraftSaver = (saveDraft) => {
   }
   const saveDraftSoon = () => {
     cancelPendingSave()
-    pendingSaveTimer = setTimeout(saveDraft, DRAFT_SAVE_DELAY_MS)
+    pendingSaveTimer = setTimeout(() => {
+      // Clear the handle so a save that has already run is not repeated on
+      // pagehide, which would refresh the draft's savedAt and revive it.
+      pendingSaveTimer = null
+      saveDraft()
+    }, DRAFT_SAVE_DELAY_MS)
   }
   const saveDraftNow = () => {
     cancelPendingSave()

@@ -1134,6 +1134,39 @@ describe('application browser initialization', () => {
     vi.useRealTimers()
   })
 
+  test('does not refresh a saved draft on pagehide when nothing changed', async () => {
+    vi.useFakeTimers()
+    const draftKey = 'inspection-action-draft:/inspection/GB-1'
+    const notes = {
+      tagName: 'TEXTAREA',
+      name: 'inspection-action-notes',
+      value: 'saved'
+    }
+    const actionForm = {
+      dataset: { notesMaxLength: '1500', draftOwner: 'felixstowe-test' },
+      listeners: new Map(),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
+      querySelectorAll: vi.fn(() => [notes])
+    }
+    const sessionStorage = createSessionStorage()
+    const { windowListeners } = await initializeApplication({
+      actionForm,
+      sessionStorage,
+      pathname: '/inspection/GB-1'
+    })
+
+    actionForm.listeners.get('input')()
+    vi.advanceTimersByTime(250)
+    const savedDraft = sessionStorage.items.get(draftKey)
+    vi.advanceTimersByTime(60 * 60 * 1000)
+    windowListeners.get('pagehide')()
+    expect(sessionStorage.setItem).toHaveBeenCalledOnce()
+    expect(sessionStorage.items.get(draftKey)).toBe(savedDraft)
+    vi.useRealTimers()
+  })
+
   test('does not save a pending draft after the form is submitted', async () => {
     vi.useFakeTimers()
     const draftKey = 'inspection-action-draft:/inspection/GB-1'
