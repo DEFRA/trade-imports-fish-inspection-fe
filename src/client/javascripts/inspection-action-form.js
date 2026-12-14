@@ -1,3 +1,4 @@
+import { ErrorSummary } from 'govuk-frontend'
 import { initializeActionDraft } from './action-draft.js'
 
 const ARIA_CONTROLS = 'aria-controls'
@@ -228,10 +229,16 @@ const createActionErrorSummary = () => {
   column.setAttribute('class', 'govuk-grid-column-full')
   const summary = document.createElement('div')
   summary.setAttribute('class', 'govuk-error-summary')
+  summary.setAttribute('data-module', 'govuk-error-summary')
   summary.setAttribute('tabindex', '-1')
   column.append(summary)
   row.append(column)
   document.querySelector('main')?.prepend(row)
+  // Initialised once, as GOV.UK Frontend does at startup, so its click handler
+  // moves focus to each error's question. Its root is reused for later renders.
+  // The instance is not kept because the component works through its root.
+  // eslint-disable-next-line no-new
+  new ErrorSummary(summary)
   return summary
 }
 

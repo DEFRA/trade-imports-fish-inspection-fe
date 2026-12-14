@@ -10,7 +10,7 @@ vi.mock('govuk-frontend', () => ({
   Button: 'Button',
   CharacterCount: 'CharacterCount',
   Checkboxes: 'Checkboxes',
-  ErrorSummary: 'ErrorSummary',
+  ErrorSummary: class ErrorSummary {},
   NotificationBanner: 'NotificationBanner',
   Radios: 'Radios',
   SkipLink: 'SkipLink',
@@ -249,7 +249,9 @@ describe('application browser initialization', () => {
     expect(cookies.default.init).toHaveBeenCalledOnce()
     expect(control.addEventListener).not.toHaveBeenCalled()
     expect(
-      govukFrontend.createAll.mock.calls.map(([component]) => component)
+      govukFrontend.createAll.mock.calls.map(([component]) =>
+        typeof component === 'string' ? component : component.name
+      )
     ).toEqual([
       'Button',
       'CharacterCount',
@@ -1303,6 +1305,7 @@ describe('application browser initialization', () => {
       'Notes must be 1500 characters or fewer'
     )
     expect(summary.focus).toHaveBeenCalled()
+    expect(summary.getAttribute('data-module')).toBe('govuk-error-summary')
     expect(sessionStorage.items.has(draftKey)).toBe(true)
   })
 
