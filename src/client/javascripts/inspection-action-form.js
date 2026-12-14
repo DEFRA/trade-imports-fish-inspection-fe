@@ -1,6 +1,7 @@
 const ARIA_CONTROLS = 'aria-controls'
 const ARIA_EXPANDED = 'aria-expanded'
 const VISIBLE_ACTION_OPTION_COUNT = 3
+const ISSUE_DECISION_ACTION = 'issue-decision'
 
 // Browsers don't restore form values on refresh because views are sent with
 // Cache-Control: no-store, so keep the in-progress action form in this tab's
@@ -9,7 +10,7 @@ const ACTION_DRAFT_KEY_PREFIX = 'inspection-action-draft:'
 const DRAFT_SAVE_DELAY_MS = 250
 const ACTIONS_REQUIRING_NOTES = new Set([
   'add-note',
-  'issue-decision',
+  ISSUE_DECISION_ACTION,
   'request-information',
   'referred-to-mmo',
   'refer-to-enforcement',
@@ -197,121 +198,138 @@ const initializeActionDraft = (actionForm) => {
   }
 }
 
+// Each rule returns an error for the current form state, or null. They are
+// listed in page order, so the summary matches the order of the fields.
+const ACTION_ERROR_RULES = [
+  ({ action }) =>
+    !action && {
+      href: '#inspection-action',
+      text: 'Select what you would like to do'
+    },
+  ({ action, hasOutcome }) =>
+    action === ISSUE_DECISION_ACTION &&
+    !hasOutcome && {
+      href: '#documentary-check-outcome',
+      text: 'Select the documentary check outcome'
+    },
+  ({ action, notes, notesMaxLength }) => {
+    if (notes.length > notesMaxLength) {
+      return {
+        href: '#inspection-action-notes',
+        text: `Notes must be ${notesMaxLength} characters or fewer`
+      }
+    } else if (ACTIONS_REQUIRING_NOTES.has(action) && !notes) {
+      return {
+        href: '#inspection-action-notes',
+        text: 'Enter notes about this action'
+      }
+    } else {
+      return null
+    }
+  },
+  ({ action, isConfirmed }) =>
+    action === 'request-information' &&
+    !isConfirmed('inspection-information-declaration') && {
+      href: '#inspection-information-declaration',
+      text: 'Confirm that the importer will be notified and can see your notes'
+    },
+  // The confirmation checkbox only appears once an outcome is selected.
+  ({ action, hasOutcome, isConfirmed }) =>
+    action === ISSUE_DECISION_ACTION &&
+    hasOutcome &&
+    !isConfirmed('inspection-decision-declaration') && {
+      href: '#inspection-decision-declaration',
+      text: 'Confirm that you are recording the outcome and sharing the decision with the importer'
+    },
+  ({ action, isConfirmed }) =>
+    action === 'refer-to-enforcement' &&
+    !isConfirmed('inspection-enforcement-declaration') && {
+      href: '#inspection-enforcement-declaration',
+      text: 'Confirm that this only changes the category and does not start enforcement action'
+    }
+]
+
+const getFormControls = (actionForm) =>
+  Array.from(actionForm.querySelectorAll('input, textarea'))
+
+const getNotesControl = (actionForm) =>
+  getFormControls(actionForm).find(
+    (control) => control.name === 'inspection-action-notes'
+  )
+
+const getCheckedValue = (actionForm, name) =>
+  getFormControls(actionForm).find(
+    (control) => control.name === name && control.checked
+  )?.value ?? ''
+
+const isConfirmed = (actionForm, name) =>
+  getFormControls(actionForm).some(
+    (control) =>
+      control.name === name && control.checked && control.value === 'confirmed'
+  )
+
+// Mirrors the validation rules in inspection-consignment-action-service.js.
+const getActionErrors = (actionForm, notesMaxLength) => {
+  const action = getCheckedValue(actionForm, 'inspection-action')
+  const state = {
+    action,
+    hasOutcome: DOCUMENTARY_CHECK_OUTCOMES.has(
+      getCheckedValue(actionForm, 'documentary-check-outcome')
+    ),
+    notes: (getNotesControl(actionForm)?.value ?? '').trim(),
+    notesMaxLength,
+    isConfirmed: (name) => isConfirmed(actionForm, name)
+  }
+  return ACTION_ERROR_RULES.map((rule) => rule(state)).filter(Boolean)
+}
+
+const createActionErrorSummary = () => {
+  const row = document.createElement('div')
+  row.setAttribute('class', 'govuk-grid-row')
+  const column = document.createElement('div')
+  column.setAttribute('class', 'govuk-grid-column-full')
+  const summary = document.createElement('div')
+  summary.setAttribute('class', 'govuk-error-summary')
+  summary.setAttribute('tabindex', '-1')
+  column.append(summary)
+  row.append(column)
+  document.querySelector('main')?.prepend(row)
+  return summary
+}
+
+const renderActionErrors = (summary, errors) => {
+  const items = errors
+    .map(({ href, text }) => `<li><a href="${href}">${text}</a></li>`)
+    .join('')
+  summary.innerHTML = `<div role="alert"><h2 class="govuk-error-summary__title">There is a problem</h2><div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list">${items}</ul></div></div>`
+  summary.focus()
+}
+
 const initializeActionValidation = (actionForm) => {
   // The character count only warns while typing, so block submission of notes
   // over the limit. Blocking stops the server from validating, so the error
   // summary lists every error the server would report, in one box.
   const notesMaxLength = Number(actionForm.dataset.notesMaxLength)
-  const getNotesControl = () =>
-    Array.from(actionForm.querySelectorAll('textarea')).find(
-      (control) => control.name === 'inspection-action-notes'
-    )
-  const getFormControls = () =>
-    Array.from(actionForm.querySelectorAll('input, textarea'))
-  const getCheckedValue = (name) =>
-    getFormControls().find(
-      (control) => control.name === name && control.checked
-    )?.value ?? ''
-  const isDeclarationConfirmed = (name) =>
-    getFormControls().some(
-      (control) =>
-        control.name === name &&
-        control.checked &&
-        control.value === 'confirmed'
-    )
-  // Mirrors the validation rules in inspection-consignment-action-service.js.
-  const getActionErrors = () => {
-    const action = getCheckedValue('inspection-action')
-    const outcome = getCheckedValue('documentary-check-outcome')
-    const hasOutcome = DOCUMENTARY_CHECK_OUTCOMES.has(outcome)
-    const notes = (getNotesControl()?.value ?? '').trim()
-    const errors = []
-    // Listed in page order, so the summary matches the order of the fields.
-    if (!action) {
-      errors.push({
-        href: '#inspection-action',
-        text: 'Select what you would like to do'
-      })
-    }
-    if (action === 'issue-decision' && !hasOutcome) {
-      errors.push({
-        href: '#documentary-check-outcome',
-        text: 'Select the documentary check outcome'
-      })
-    }
-    if (notes.length > notesMaxLength) {
-      errors.push({
-        href: '#inspection-action-notes',
-        text: `Notes must be ${notesMaxLength} characters or fewer`
-      })
-    } else if (ACTIONS_REQUIRING_NOTES.has(action) && !notes) {
-      errors.push({
-        href: '#inspection-action-notes',
-        text: 'Enter notes about this action'
-      })
-    }
-    if (
-      action === 'request-information' &&
-      !isDeclarationConfirmed('inspection-information-declaration')
-    ) {
-      errors.push({
-        href: '#inspection-information-declaration',
-        text: 'Confirm that the importer will be notified and can see your notes'
-      })
-    }
-    // The confirmation checkbox only appears once an outcome is selected.
-    if (
-      action === 'issue-decision' &&
-      hasOutcome &&
-      !isDeclarationConfirmed('inspection-decision-declaration')
-    ) {
-      errors.push({
-        href: '#inspection-decision-declaration',
-        text: 'Confirm that you are recording the outcome and sharing the decision with the importer'
-      })
-    }
-    if (
-      action === 'refer-to-enforcement' &&
-      !isDeclarationConfirmed('inspection-enforcement-declaration')
-    ) {
-      errors.push({
-        href: '#inspection-enforcement-declaration',
-        text: 'Confirm that this only changes the category and does not start enforcement action'
-      })
-    }
-    return errors
-  }
   // Reuses the server error summary when the page already has one, so only one
   // error box is shown.
   let actionErrorSummary = null
-  const showActionErrors = (errors) => {
+  const showActionErrors = () => {
     if (!actionErrorSummary) {
-      actionErrorSummary = document.querySelector('[data-action-errors]')
+      actionErrorSummary =
+        document.querySelector('[data-action-errors]') ??
+        createActionErrorSummary()
     }
-    if (!actionErrorSummary) {
-      const row = document.createElement('div')
-      row.setAttribute('class', 'govuk-grid-row')
-      const column = document.createElement('div')
-      column.setAttribute('class', 'govuk-grid-column-full')
-      actionErrorSummary = document.createElement('div')
-      actionErrorSummary.setAttribute('class', 'govuk-error-summary')
-      actionErrorSummary.setAttribute('tabindex', '-1')
-      column.append(actionErrorSummary)
-      row.append(column)
-      document.querySelector('main')?.prepend(row)
-    }
-    const items = errors
-      .map(({ href, text }) => `<li><a href="${href}">${text}</a></li>`)
-      .join('')
-    actionErrorSummary.innerHTML = `<div role="alert"><h2 class="govuk-error-summary__title">There is a problem</h2><div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list">${items}</ul></div></div>`
-    actionErrorSummary.focus()
+    renderActionErrors(
+      actionErrorSummary,
+      getActionErrors(actionForm, notesMaxLength)
+    )
   }
   const isNotesOverLimit = () =>
-    (getNotesControl()?.value.length ?? 0) > notesMaxLength
+    (getNotesControl(actionForm)?.value.length ?? 0) > notesMaxLength
 
   return {
     isNotesOverLimit,
-    showActionErrors: () => showActionErrors(getActionErrors())
+    showActionErrors
   }
 }
 
@@ -376,7 +394,7 @@ const initializeOutcomeReset = () => {
     .querySelectorAll('input[name="inspection-action"]')
     .forEach((radio) => {
       radio.addEventListener('change', () => {
-        if (radio.value === 'issue-decision') {
+        if (radio.value === ISSUE_DECISION_ACTION) {
           return
         }
         document
