@@ -1521,7 +1521,9 @@ describe('#homeController', () => {
       }
     })
     expect(valid.statusCode).toBe(302)
-    expect(valid.headers.location).toBe('/inspection/GB-IUU-2026-11002')
+    expect(valid.headers.location).toMatch(
+      /^\/inspection\/GB-IUU-2026-11002\?successToken=[0-9a-f-]{36}$/
+    )
 
     const consignment = await server.inject({
       method: 'GET',
@@ -1550,6 +1552,65 @@ describe('#homeController', () => {
     expect(
       cheerio.load(nextConsignment.payload)('.govuk-notification-banner')
     ).toHaveLength(0)
+  })
+
+  test('keeps a success banner for each pending redirect and shows it only for its own consignment', async () => {
+    const { cookie: signedInCookie } = await signInAs('felixstowe-test')
+    const page = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie: signedInCookie }
+    })
+    const crumb = cheerio.load(page.payload)('input[name="crumb"]').val()
+    let cookie = signedInCookie
+
+    const submitNote = async (reference) => {
+      const response = await server.inject({
+        method: 'POST',
+        url: `/inspection/${reference}/action`,
+        headers: { cookie },
+        payload: {
+          crumb,
+          'inspection-action': 'add-note',
+          'inspection-action-notes': 'Checked'
+        }
+      })
+      cookie = cookiesFor(
+        { headers: { 'set-cookie': cookie.split('; ') } },
+        response
+      )
+      return response.headers.location
+    }
+    const getPage = async (url) => {
+      const response = await server.inject({
+        method: 'GET',
+        url,
+        headers: { cookie }
+      })
+      cookie = cookiesFor(
+        { headers: { 'set-cookie': cookie.split('; ') } },
+        response
+      )
+      return cheerio.load(response.payload)('.govuk-notification-banner').text()
+    }
+
+    const firstLocation = await submitNote('GB-IUU-2026-11002')
+    const secondLocation = await submitNote('GB-IUU-2026-11003')
+    expect(firstLocation).not.toBe(secondLocation)
+
+    // A token from one consignment does not show a banner on another.
+    const secondToken = new URL(secondLocation, 'http://localhost').search
+    expect(
+      await getPage(`/inspection/GB-IUU-2026-11002${secondToken}`)
+    ).not.toContain('Action captured')
+
+    expect(await getPage(secondLocation)).toContain(
+      'Action captured for GB-IUU-2026-11003'
+    )
+    expect(await getPage(firstLocation)).toContain(
+      'Action captured for GB-IUU-2026-11002'
+    )
+    expect(await getPage(firstLocation)).not.toContain('Action captured')
   })
 
   test('rejects an inspection action submitted without a crumb', async () => {

@@ -15,10 +15,14 @@ import { findMockUser, mockUsers } from '../inspection/mock-users.js'
 import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
+import {
+  addActionSuccess,
+  clearActionSuccesses,
+  takeActionSuccess
+} from './action-success.js'
 
 const mockAuthPath = '/mock-auth'
 const actionDataSessionKey = 'inspection-actions'
-const actionSubmittedSessionKey = 'inspection-action-success'
 const CATCH_CERTIFICATE_LABEL = 'Catch certificate'
 const CATCH_CERTIFICATES_EVIDENCE_TYPE = 'Catch certificates'
 const catchCertificatePdfPath = fileURLToPath(
@@ -266,17 +270,7 @@ function clearActionData(request, reference) {
 function clearSignedInState(request) {
   request.yar.clear('mock-user')
   request.yar.clear(actionDataSessionKey)
-  request.yar.clear(actionSubmittedSessionKey)
-}
-
-// Clears the one-time banner; it shows only on the consignment it was submitted for.
-function takeActionSubmittedReference(request, reference) {
-  const submittedReference = request.yar.get(actionSubmittedSessionKey)
-  if (submittedReference !== reference) {
-    return undefined
-  }
-  request.yar.clear(actionSubmittedSessionKey)
-  return submittedReference
+  clearActionSuccesses(request)
 }
 
 function renderConsignment(
@@ -314,9 +308,10 @@ export const consignmentController = {
     }
 
     const savedRecord = takeSavedActionRecord(request, consignment.reference)
-    const actionSubmittedReference = takeActionSubmittedReference(
+    const actionSubmittedReference = takeActionSuccess(
       request,
-      consignment.reference
+      consignment.reference,
+      request.query.successToken
     )
     return renderConsignment(h, user, consignment, {
       errors: savedRecord.errors || [],
@@ -327,12 +322,13 @@ export const consignmentController = {
   })
 }
 
-function getConsignmentRedirectUrl(reference, returnUrl) {
+function getConsignmentRedirectUrl(reference, returnUrl, successToken) {
   const dashboardUrl = getDashboardReturnUrl(returnUrl)
-  const query =
-    dashboardUrl === inspectionsPath
-      ? ''
-      : `?${new URLSearchParams({ returnUrl: dashboardUrl })}`
+  const params = new URLSearchParams(successToken ? { successToken } : {})
+  if (dashboardUrl !== inspectionsPath) {
+    params.set('returnUrl', dashboardUrl)
+  }
+  const query = params.size ? `?${params}` : ''
   return `/inspection/${encodeURIComponent(reference)}${query}`
 }
 
@@ -348,20 +344,21 @@ export const consignmentActionController = {
 
     const actionData = readConsignmentActionPayload(request.payload)
     const errors = validateConsignmentAction(actionData)
-    const redirectUrl = getConsignmentRedirectUrl(
-      consignment.reference,
-      request.payload?.returnUrl
-    )
+    const returnUrl = request.payload?.returnUrl
     if (errors.length) {
       // Redirect rather than render so the browser never holds a POST response
       // (which cannot be re-sent on Back, causing ERR_CACHE_MISS).
       saveActionRecord(request, consignment.reference, { actionData, errors })
-      return h.redirect(redirectUrl)
+      return h.redirect(
+        getConsignmentRedirectUrl(consignment.reference, returnUrl)
+      )
     }
 
     clearActionData(request, consignment.reference)
-    request.yar.set(actionSubmittedSessionKey, consignment.reference)
-    return h.redirect(redirectUrl)
+    const successToken = addActionSuccess(request, consignment.reference)
+    return h.redirect(
+      getConsignmentRedirectUrl(consignment.reference, returnUrl, successToken)
+    )
   })
 }
 
