@@ -1,6 +1,7 @@
 import {
   createAll,
   Button,
+  CharacterCount,
   Checkboxes,
   ErrorSummary,
   Radios,
@@ -87,15 +88,14 @@ document.querySelectorAll('.inspection-action-options').forEach((radios) => {
 
   more.addEventListener('click', () => {
     setExpanded(true)
-    additionalItems[0].querySelector('input').focus()
+    const selectedItem = additionalItems.find((item) =>
+      item.querySelector('input:checked')
+    )
+    const focusItem = selectedItem ?? additionalItems[0]
+    focusItem.querySelector('input').focus()
   })
 
   less.addEventListener('click', () => {
-    const selected = extra.querySelector('input:checked')
-    if (selected) {
-      selected.checked = false
-      selected.dispatchEvent(new Event('change', { bubbles: true }))
-    }
     setExpanded(false)
     more.focus()
   })
@@ -108,16 +108,26 @@ document
     const actionRadios = form.querySelectorAll(
       'input[name="inspection-action"]'
     )
+    const requiresOutcome = 'requiresOutcome' in declaration.dataset
+    const outcomeRadios = requiresOutcome
+      ? form.querySelectorAll('input[name="documentary-check-outcome"]')
+      : []
     const updateVisibility = () => {
       const actions = (
         declaration.dataset.actionDeclaration ||
         declaration.dataset.actionContent
       ).split(' ')
       const selected = Array.from(actionRadios).find((radio) => radio.checked)
-      declaration.hidden = !actions.includes(selected?.value)
+      const outcomeSelected =
+        !requiresOutcome || Array.from(outcomeRadios).some((r) => r.checked)
+      declaration.hidden =
+        !actions.includes(selected?.value) || !outcomeSelected
     }
 
     actionRadios.forEach((radio) =>
+      radio.addEventListener('change', updateVisibility)
+    )
+    outcomeRadios.forEach((radio) =>
       radio.addEventListener('change', updateVisibility)
     )
     updateVisibility()
@@ -127,11 +137,26 @@ document
 // Browsers don't restore form values on refresh because views are sent with
 // Cache-Control: no-store, so keep the in-progress action form in this tab's
 // sessionStorage. It is removed when the form is submitted.
+const ACTION_DRAFT_KEY_PREFIX = 'inspection-action-draft:'
+const ACTIONS_REQUIRING_NOTES = new Set([
+  'add-note',
+  'issue-decision',
+  'request-information',
+  'referred-to-mmo',
+  'refer-to-enforcement',
+  'physical-inspection',
+  'appeal-review'
+])
+const DOCUMENTARY_CHECK_OUTCOMES = new Set([
+  'satisfactory',
+  'satisfactory-following-intervention',
+  'not-satisfactory'
+])
 const actionForm = document
   .querySelector('[data-action-radios]')
   ?.closest('form')
 if (actionForm) {
-  const draftKey = `inspection-action-draft:${window.location.pathname}`
+  const draftKey = `${ACTION_DRAFT_KEY_PREFIX}${window.location.pathname}`
   const draftControlSelector =
     'input[type="radio"], input[type="checkbox"], textarea'
   const readDraft = () => {
@@ -177,9 +202,126 @@ if (actionForm) {
     }
   }
 
+  // The character count only warns while typing, so block submission of notes
+  // over the limit. Blocking stops the server from validating, so the error
+  // summary lists every error the server would report, in one box.
+  const notesMaxLength = Number(actionForm.dataset.notesMaxLength)
+  const getNotesControl = () =>
+    Array.from(actionForm.querySelectorAll('textarea')).find(
+      (control) => control.name === 'inspection-action-notes'
+    )
+  const getFormControls = () =>
+    Array.from(actionForm.querySelectorAll('input, textarea'))
+  const getCheckedValue = (name) =>
+    getFormControls().find(
+      (control) => control.name === name && control.checked
+    )?.value ?? ''
+  const isDeclarationConfirmed = (name) =>
+    getFormControls().some(
+      (control) =>
+        control.name === name &&
+        control.checked &&
+        control.value === 'confirmed'
+    )
+  // Mirrors the validation rules in inspection-consignment-action-service.js.
+  const getActionErrors = () => {
+    const action = getCheckedValue('inspection-action')
+    const outcome = getCheckedValue('documentary-check-outcome')
+    const notes = (getNotesControl()?.value ?? '').trim()
+    const errors = []
+    if (!action) {
+      errors.push({
+        href: '#inspection-action',
+        text: 'Select what you would like to do'
+      })
+    }
+    if (notes.length > notesMaxLength) {
+      errors.push({
+        href: '#inspection-action-notes',
+        text: `Notes must be ${notesMaxLength} characters or fewer`
+      })
+    } else if (ACTIONS_REQUIRING_NOTES.has(action) && !notes) {
+      errors.push({
+        href: '#inspection-action-notes',
+        text: 'Enter notes about this action'
+      })
+    }
+    if (
+      action === 'refer-to-enforcement' &&
+      !isDeclarationConfirmed('inspection-enforcement-declaration')
+    ) {
+      errors.push({
+        href: '#inspection-enforcement-declaration',
+        text: 'Confirm that this only changes the category and does not start enforcement action'
+      })
+    }
+    if (
+      action === 'request-information' &&
+      !isDeclarationConfirmed('inspection-information-declaration')
+    ) {
+      errors.push({
+        href: '#inspection-information-declaration',
+        text: 'Confirm that the importer will be notified and can see your notes'
+      })
+    }
+    // The confirmation checkbox only appears once an outcome is selected.
+    const hasOutcome = DOCUMENTARY_CHECK_OUTCOMES.has(outcome)
+    if (
+      action === 'issue-decision' &&
+      hasOutcome &&
+      !isDeclarationConfirmed('inspection-decision-declaration')
+    ) {
+      errors.push({
+        href: '#inspection-decision-declaration',
+        text: 'Confirm that you are recording the outcome and sharing the decision with the importer'
+      })
+    }
+    if (action === 'issue-decision' && !hasOutcome) {
+      errors.push({
+        href: '#documentary-check-outcome',
+        text: 'Select the documentary check outcome'
+      })
+    }
+    return errors
+  }
+  // Reuses the server error summary when the page already has one, so only one
+  // error box is shown.
+  let actionErrorSummary = null
+  const showActionErrors = (errors) => {
+    if (!actionErrorSummary) {
+      actionErrorSummary = document.querySelector('[data-action-errors]')
+    }
+    if (!actionErrorSummary) {
+      const row = document.createElement('div')
+      row.setAttribute('class', 'govuk-grid-row')
+      const column = document.createElement('div')
+      column.setAttribute('class', 'govuk-grid-column-full')
+      actionErrorSummary = document.createElement('div')
+      actionErrorSummary.setAttribute('class', 'govuk-error-summary')
+      actionErrorSummary.setAttribute('tabindex', '-1')
+      column.append(actionErrorSummary)
+      row.append(column)
+      document.querySelector('main')?.prepend(row)
+    }
+    const items = errors
+      .map(({ href, text }) => `<li><a href="${href}">${text}</a></li>`)
+      .join('')
+    actionErrorSummary.innerHTML = `<div role="alert"><h2 class="govuk-error-summary__title">There is a problem</h2><div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list">${items}</ul></div></div>`
+    actionErrorSummary.focus()
+  }
+  const submitActionForm = (event) => {
+    const notes = getNotesControl()
+    if (notes && notes.value.length > notesMaxLength) {
+      event.preventDefault()
+      showActionErrors(getActionErrors())
+      return
+    }
+    clearDraft()
+  }
+
   actionForm.addEventListener('change', saveDraft)
   actionForm.addEventListener('input', saveDraft)
-  actionForm.addEventListener('submit', clearDraft)
+  actionForm.addEventListener('submit', submitActionForm)
   // Validation errors describe the last submitted values, which are shared by all
   // tabs for this consignment. A draft from this tab could replace those values
   // and leave the errors pointing at hidden fields, so the server state wins.
@@ -189,6 +331,27 @@ if (actionForm) {
     restoreDraft()
   }
 }
+
+// Drafts hold a signed-in user's notes, so remove them on sign-out rather than
+// leaving them in this tab's sessionStorage for the next user. The sign-out form
+// is on a different page from the action form, so this runs on every page.
+document.addEventListener('submit', (event) => {
+  if (!event.target?.matches?.('form[action="/sign-out"]')) {
+    return
+  }
+  try {
+    const keys = []
+    for (let index = 0; index < window.sessionStorage.length; index += 1) {
+      const key = window.sessionStorage.key(index)
+      if (key?.startsWith(ACTION_DRAFT_KEY_PREFIX)) {
+        keys.push(key)
+      }
+    }
+    keys.forEach((key) => window.sessionStorage.removeItem(key))
+  } catch {
+    // Nothing was stored if storage is unavailable.
+  }
+})
 
 // Going back and forward can restore a checked radio without firing change, and
 // the restore may happen after this script has run, so re-sync on every show.
@@ -214,6 +377,7 @@ document
   })
 
 createAll(Button)
+createAll(CharacterCount)
 createAll(Checkboxes)
 createAll(ErrorSummary)
 createAll(Radios)

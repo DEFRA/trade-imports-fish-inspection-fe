@@ -8,6 +8,7 @@ vi.mock('govuk-frontend', () => ({
     }
   }),
   Button: 'Button',
+  CharacterCount: 'CharacterCount',
   Checkboxes: 'Checkboxes',
   ErrorSummary: 'ErrorSummary',
   Radios: 'Radios',
@@ -68,6 +69,10 @@ const createSessionStorage = (initial = {}) => {
   const items = new Map(Object.entries(initial))
   return {
     items,
+    get length() {
+      return items.size
+    },
+    key: vi.fn((index) => Array.from(items.keys())[index] ?? null),
     getItem: vi.fn((key) => items.get(key) ?? null),
     setItem: vi.fn((key, value) => items.set(key, value)),
     removeItem: vi.fn((key) => items.delete(key))
@@ -97,6 +102,7 @@ const initializeApplication = async (browserElements = {}) => {
     errorSummary = null,
     actionForm = null,
     actionErrors = null,
+    mainElement = null,
     sessionStorage = createSessionStorage()
   } = browserElements
   const windowListeners = new Map()
@@ -144,6 +150,9 @@ const initializeApplication = async (browserElements = {}) => {
       }
       if (selector === '[data-action-errors]') {
         return actionErrors
+      }
+      if (selector === 'main') {
+        return mainElement
       }
       return selectedTab
     }),
@@ -204,6 +213,7 @@ describe('application browser initialization', () => {
       govukFrontend.createAll.mock.calls.map(([component]) => component)
     ).toEqual([
       'Button',
+      'CharacterCount',
       'Checkboxes',
       'ErrorSummary',
       'Radios',
@@ -624,6 +634,45 @@ describe('application browser initialization', () => {
     expect(content.hidden).toBe(false)
   })
 
+  test('shows the decision declaration only once an outcome is selected', async () => {
+    const decisionRadio = {
+      value: 'issue-decision',
+      checked: true,
+      addEventListener: vi.fn()
+    }
+    const outcomeRadio = {
+      value: 'satisfactory',
+      checked: false,
+      listeners: [],
+      addEventListener: vi.fn((event, listener) => {
+        outcomeRadio.listeners.push(listener)
+      })
+    }
+    const form = {
+      querySelectorAll: vi.fn((selector) =>
+        selector === 'input[name="inspection-action"]'
+          ? [decisionRadio]
+          : [outcomeRadio]
+      )
+    }
+    const confirmation = {
+      hidden: true,
+      dataset: { actionDeclaration: 'issue-decision', requiresOutcome: '' },
+      closest: vi.fn(() => form)
+    }
+
+    await initializeApplication({ actionDeclarations: [confirmation] })
+    expect(confirmation.hidden).toBe(true)
+
+    outcomeRadio.checked = true
+    outcomeRadio.listeners.forEach((listener) => listener())
+    expect(confirmation.hidden).toBe(false)
+
+    outcomeRadio.checked = false
+    outcomeRadio.listeners.forEach((listener) => listener())
+    expect(confirmation.hidden).toBe(true)
+  })
+
   test('re-syncs action declarations when a restored page is shown again', async () => {
     const decisionRadio = {
       value: 'issue-decision',
@@ -681,6 +730,7 @@ describe('application browser initialization', () => {
       append: vi.fn((...elements) => radios.children.push(...elements))
     }
     const actionForm = {
+      dataset: { notesMaxLength: '1500' },
       listeners: new Map(),
       addEventListener: vi.fn((event, listener) =>
         actionForm.listeners.set(event, listener)
@@ -724,6 +774,7 @@ describe('application browser initialization', () => {
       checked: false
     }
     const actionForm = {
+      dataset: { notesMaxLength: '1500' },
       listeners: new Map(),
       addEventListener: vi.fn((event, listener) =>
         actionForm.listeners.set(event, listener)
@@ -744,6 +795,39 @@ describe('application browser initialization', () => {
     expect(addNote.checked).toBe(true)
     expect(decision.checked).toBe(false)
     expect(sessionStorage.items.has(draftKey)).toBe(false)
+  })
+
+  test('removes every action draft on sign-out but keeps other storage', async () => {
+    const sessionStorage = createSessionStorage({
+      'inspection-action-draft:/inspection/GB-1': '{}',
+      'inspection-action-draft:/inspection/GB-2': '{}',
+      'cookies-accepted': 'yes'
+    })
+    const { documentListeners } = await initializeApplication({
+      sessionStorage
+    })
+
+    documentListeners.get('submit')({
+      target: { matches: vi.fn((selector) => selector.includes('/sign-out')) }
+    })
+
+    expect(Array.from(sessionStorage.items.keys())).toEqual([
+      'cookies-accepted'
+    ])
+  })
+
+  test('does not clear drafts when a different form is submitted', async () => {
+    const draftKey = 'inspection-action-draft:/inspection/GB-1'
+    const sessionStorage = createSessionStorage({ [draftKey]: '{}' })
+    const { documentListeners } = await initializeApplication({
+      sessionStorage
+    })
+
+    documentListeners.get('submit')({
+      target: { matches: vi.fn(() => false) }
+    })
+
+    expect(sessionStorage.items.has(draftKey)).toBe(true)
   })
 
   test('keeps an in-progress action form across a refresh', async () => {
@@ -768,6 +852,7 @@ describe('application browser initialization', () => {
       value: ''
     }
     const actionForm = {
+      dataset: { notesMaxLength: '1500' },
       listeners: new Map(),
       addEventListener: vi.fn((event, listener) =>
         actionForm.listeners.set(event, listener)
@@ -807,6 +892,7 @@ describe('application browser initialization', () => {
       value: 'Typed'
     }
     const actionForm = {
+      dataset: { notesMaxLength: '1500' },
       listeners: new Map(),
       addEventListener: vi.fn((event, listener) =>
         actionForm.listeners.set(event, listener)
@@ -828,6 +914,187 @@ describe('application browser initialization', () => {
     })
 
     actionForm.listeners.get('submit')()
+    expect(sessionStorage.items.has(draftKey)).toBe(false)
+  })
+
+  test('blocks submitting notes over the limit and shows an error summary at the top', async () => {
+    const draftKey = 'inspection-action-draft:/inspection/GB-1'
+    const notes = {
+      tagName: 'TEXTAREA',
+      name: 'inspection-action-notes',
+      value: 'a'.repeat(1501)
+    }
+    const actionForm = {
+      listeners: new Map(),
+      dataset: { notesMaxLength: '1500' },
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
+      querySelectorAll: vi.fn(() => [notes])
+    }
+    const mainElement = { prepend: vi.fn() }
+    const sessionStorage = createSessionStorage({
+      [draftKey]: JSON.stringify({ 'inspection-action-notes': notes.value })
+    })
+    const event = { preventDefault: vi.fn() }
+
+    await initializeApplication({
+      actionForm,
+      mainElement,
+      sessionStorage,
+      pathname: '/inspection/GB-1'
+    })
+    actionForm.listeners.get('submit')(event)
+    actionForm.listeners.get('submit')({ preventDefault: vi.fn() })
+
+    const [row] = mainElement.prepend.mock.calls[0]
+    const summary = row.children[0].children[0]
+    expect(event.preventDefault).toHaveBeenCalled()
+    expect(mainElement.prepend).toHaveBeenCalledTimes(1)
+    expect(summary.innerHTML).toContain(
+      'Notes must be 1500 characters or fewer'
+    )
+    expect(summary.focus).toHaveBeenCalled()
+    expect(sessionStorage.items.has(draftKey)).toBe(true)
+  })
+
+  test('lists notes and declaration errors together in one summary', async () => {
+    const notes = {
+      tagName: 'TEXTAREA',
+      name: 'inspection-action-notes',
+      value: 'a'.repeat(1501)
+    }
+    const controls = [
+      {
+        tagName: 'INPUT',
+        name: 'inspection-action',
+        value: 'issue-decision',
+        checked: true
+      },
+      {
+        tagName: 'INPUT',
+        name: 'documentary-check-outcome',
+        value: 'satisfactory',
+        checked: true
+      },
+      {
+        tagName: 'INPUT',
+        name: 'inspection-decision-declaration',
+        value: 'confirmed',
+        checked: false
+      },
+      notes
+    ]
+    const actionForm = {
+      listeners: new Map(),
+      dataset: { notesMaxLength: '1500' },
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
+      querySelectorAll: vi.fn(() => controls)
+    }
+    const mainElement = { prepend: vi.fn() }
+    const event = { preventDefault: vi.fn() }
+
+    await initializeApplication({
+      actionForm,
+      mainElement,
+      pathname: '/inspection/GB-1'
+    })
+    actionForm.listeners.get('submit')(event)
+
+    const [row] = mainElement.prepend.mock.calls[0]
+    const summary = row.children[0].children[0]
+    expect(event.preventDefault).toHaveBeenCalled()
+    expect(mainElement.prepend).toHaveBeenCalledTimes(1)
+    expect(summary.innerHTML).toContain(
+      'Notes must be 1500 characters or fewer'
+    )
+    expect(summary.innerHTML).toContain(
+      'Confirm that you are recording the outcome'
+    )
+  })
+
+  test('omits the decision confirmation error when no outcome is selected', async () => {
+    const controls = [
+      {
+        tagName: 'INPUT',
+        name: 'inspection-action',
+        value: 'issue-decision',
+        checked: true
+      },
+      {
+        tagName: 'INPUT',
+        name: 'documentary-check-outcome',
+        value: 'satisfactory',
+        checked: false
+      },
+      {
+        tagName: 'INPUT',
+        name: 'inspection-decision-declaration',
+        value: 'confirmed',
+        checked: false
+      },
+      {
+        tagName: 'TEXTAREA',
+        name: 'inspection-action-notes',
+        value: 'a'.repeat(1501)
+      }
+    ]
+    const actionForm = {
+      listeners: new Map(),
+      dataset: { notesMaxLength: '1500' },
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
+      querySelectorAll: vi.fn(() => controls)
+    }
+    const mainElement = { prepend: vi.fn() }
+
+    await initializeApplication({
+      actionForm,
+      mainElement,
+      pathname: '/inspection/GB-1'
+    })
+    actionForm.listeners.get('submit')({ preventDefault: vi.fn() })
+
+    const [row] = mainElement.prepend.mock.calls[0]
+    const summary = row.children[0].children[0]
+    expect(summary.innerHTML).toContain('Select the documentary check outcome')
+    expect(summary.innerHTML).not.toContain('Confirm that you are recording')
+  })
+
+  test('allows submitting notes at exactly the limit', async () => {
+    const draftKey = 'inspection-action-draft:/inspection/GB-1'
+    const notes = {
+      tagName: 'TEXTAREA',
+      name: 'inspection-action-notes',
+      value: 'a'.repeat(1500)
+    }
+    const actionForm = {
+      listeners: new Map(),
+      dataset: { notesMaxLength: '1500' },
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
+      querySelectorAll: vi.fn(() => [notes])
+    }
+    const mainElement = { prepend: vi.fn() }
+    const sessionStorage = createSessionStorage({
+      [draftKey]: JSON.stringify({ 'inspection-action-notes': notes.value })
+    })
+    const event = { preventDefault: vi.fn() }
+
+    await initializeApplication({
+      actionForm,
+      mainElement,
+      sessionStorage,
+      pathname: '/inspection/GB-1'
+    })
+    actionForm.listeners.get('submit')(event)
+
+    expect(event.preventDefault).not.toHaveBeenCalled()
+    expect(mainElement.prepend).not.toHaveBeenCalled()
     expect(sessionStorage.items.has(draftKey)).toBe(false)
   })
 
@@ -909,6 +1176,34 @@ describe('application browser initialization', () => {
     less.listeners.get('click')()
     expect(extra.hidden).toBe(true)
     expect(more.hidden).toBe(false)
+  })
+
+  test('focuses the selected additional action when Show more is clicked', async () => {
+    const selectedFocus = vi.fn()
+    const options = Array.from({ length: 4 }, (_, index) => ({
+      classList: {
+        contains: (className) => className === 'govuk-radios__item'
+      },
+      querySelector: vi.fn((selector) =>
+        index === 3 && selector === 'input:checked'
+          ? { focus: vi.fn() }
+          : index === 3
+            ? { focus: selectedFocus }
+            : null
+      )
+    }))
+    const radios = {
+      children: options,
+      closest: vi.fn(() => ({ id: 'inspection-action-options' })),
+      append: vi.fn((...elements) => radios.children.push(...elements))
+    }
+
+    await initializeApplication({ actionRadios: [radios] })
+
+    const more = radios.children.at(-2)
+    more.listeners.get('click')()
+
+    expect(selectedFocus).toHaveBeenCalledOnce()
   })
 
   test('updates mismatch summary count and destination when the selected tab changes', async () => {
@@ -1282,7 +1577,7 @@ describe('application browser initialization', () => {
     expect(radios.append).not.toHaveBeenCalled()
   })
 
-  test('unchecks a hidden additional action when Show less is clicked', async () => {
+  test('keeps a selected additional action when Show less is clicked', async () => {
     const options = Array.from({ length: 4 }, () => ({
       classList: {
         contains: (className) => className === 'govuk-radios__item'
@@ -1307,8 +1602,8 @@ describe('application browser initialization', () => {
 
     less.listeners.get('click')()
 
-    expect(selectedInput.checked).toBe(false)
-    expect(selectedInput.dispatchEvent.mock.calls[0][0].type).toBe('change')
+    expect(selectedInput.checked).toBe(true)
+    expect(selectedInput.dispatchEvent).not.toHaveBeenCalled()
     expect(extra.hidden).toBe(true)
   })
 

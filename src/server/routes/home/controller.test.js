@@ -1055,6 +1055,25 @@ describe('#homeController', () => {
     )
   })
 
+  test('limits inspection action notes to 1500 characters with a character count', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const page = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie }
+    })
+    const $ = cheerio.load(page.payload)
+    const characterCount = $(
+      'textarea[name="inspection-action-notes"]'
+    ).closest('[data-module="govuk-character-count"]')
+
+    expect(characterCount).toHaveLength(1)
+    expect(characterCount.attr('data-maxlength')).toBe('1500')
+    expect($('form[data-notes-max-length]').attr('data-notes-max-length')).toBe(
+      '1500'
+    )
+  })
+
   test('rejects an inspection action without a selected action and shows an error summary', async () => {
     const { cookie } = await signInAs('felixstowe-test')
     const page = await server.inject({
@@ -1119,6 +1138,56 @@ describe('#homeController', () => {
     expect($('textarea[name="inspection-action-notes"]').text()).toContain(
       'Kept note'
     )
+  })
+
+  test('does not keep submitted notes in the session after the errors have been shown', async () => {
+    const { cookie } = await signInAs('felixstowe-test')
+    const page = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie }
+    })
+    const crumb = cheerio.load(page.payload)('input[name="crumb"]').val()
+
+    const submitted = await server.inject({
+      method: 'POST',
+      url: '/inspection/GB-IUU-2026-11002/action',
+      headers: { cookie },
+      payload: {
+        crumb,
+        'inspection-action': 'refer-to-enforcement',
+        'inspection-action-notes': 'Sensitive note'
+      }
+    })
+    const sessionCookie = cookiesFor(
+      { headers: { 'set-cookie': [cookie] } },
+      submitted
+    )
+    const shown = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: { cookie: sessionCookie }
+    })
+    const again = await server.inject({
+      method: 'GET',
+      url: '/inspection/GB-IUU-2026-11002',
+      headers: {
+        cookie: cookiesFor(
+          { headers: { 'set-cookie': [cookie] } },
+          submitted,
+          shown
+        )
+      }
+    })
+    const $ = cheerio.load(again.payload)
+
+    expect(
+      cheerio
+        .load(shown.payload)('textarea[name="inspection-action-notes"]')
+        .text()
+    ).toContain('Sensitive note')
+    expect($('textarea[name="inspection-action-notes"]').text()).toBe('')
+    expect($('.govuk-error-summary').length).toBe(0)
   })
 
   test('keeps the sanitized dashboard return URL through an invalid action submission', async () => {

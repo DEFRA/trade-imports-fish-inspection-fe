@@ -84,8 +84,10 @@ const validationRules = [
     }
   },
   {
-    isInvalid: ({ action, decisionConfirmed }) =>
-      action === ISSUE_DECISION && !decisionConfirmed,
+    isInvalid: ({ action, outcome, decisionConfirmed }) =>
+      action === ISSUE_DECISION &&
+      documentaryCheckOutcomes.has(outcome) &&
+      !decisionConfirmed,
     error: {
       name: 'inspection-decision-declaration',
       text: 'Confirm that you are recording the outcome and sharing the decision with the importer'

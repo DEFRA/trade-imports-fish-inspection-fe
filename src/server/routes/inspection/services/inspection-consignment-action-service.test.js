@@ -141,7 +141,7 @@ describe('validateConsignmentAction', () => {
     ])
   })
 
-  test('requires the decision declaration and outcome for issue-decision', () => {
+  test('requires only the outcome for issue-decision when no outcome is selected', () => {
     const errors = validateConsignmentAction({
       action: 'issue-decision',
       notes: 'Decided',
@@ -150,8 +150,20 @@ describe('validateConsignmentAction', () => {
     })
 
     expect(errors.map(({ name }) => name)).toEqual([
-      'inspection-decision-declaration',
       'documentary-check-outcome'
+    ])
+  })
+
+  test('requires the decision declaration once an outcome is selected', () => {
+    const errors = validateConsignmentAction({
+      action: 'issue-decision',
+      notes: 'Decided',
+      decisionConfirmed: false,
+      outcome: 'satisfactory'
+    })
+
+    expect(errors.map(({ name }) => name)).toEqual([
+      'inspection-decision-declaration'
     ])
   })
 

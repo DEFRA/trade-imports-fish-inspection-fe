@@ -1,5 +1,5 @@
 {% from "govuk/components/radios/macro.njk" import govukRadios %}
-{% from "govuk/components/textarea/macro.njk" import govukTextarea %}
+{% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
 {% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
@@ -27,6 +27,7 @@
 {% macro renderInspectionActionForm(basePath, reference, crumb, actionData, errorMap, returnUrl) %}
   {% set actionData = actionData or {} %}
   {% set errorMap = errorMap or {} %}
+  {% set notesMaxLength = 1500 %}
   {% set actionsInset %}
     {{ govukInsetText({
       text: "This form is for demonstration purposes only. Submitting it does not make any changes to the consignment."
@@ -34,7 +35,7 @@
   {% endset %}
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds">
-      <form method="post" action="{{ basePath }}/inspection/{{ reference }}/action">
+      <form method="post" action="{{ basePath }}/inspection/{{ reference }}/action" data-notes-max-length="{{ notesMaxLength }}">
         <input type="hidden" name="crumb" value="{{ crumb }}">
         {% if returnUrl %}
           <input type="hidden" name="returnUrl" value="{{ returnUrl }}">
@@ -65,10 +66,11 @@
             ]
           }) }}
         </div>
-        {{ govukTextarea({
+        {{ govukCharacterCount({
           id: "inspection-action-notes",
           name: "inspection-action-notes",
           rows: 4,
+          maxlength: notesMaxLength,
           errorMessage: { text: errorMap['inspection-action-notes'] } if errorMap['inspection-action-notes'] else null,
           value: actionData.notes,
           label: { text: "Notes", classes: "govuk-label--s" },
@@ -93,7 +95,7 @@
             }]
           }) }}
         </div>
-        <div data-action-declaration="issue-decision">
+        <div data-action-declaration="issue-decision" data-requires-outcome>
           {{ govukCheckboxes({
             name: "inspection-decision-declaration",
             idPrefix: "inspection-decision-declaration",

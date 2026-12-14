@@ -224,18 +224,22 @@ function getSavedActionRecord(request, reference) {
   return request.yar.get(actionDataSessionKey)?.[reference] || {}
 }
 
-function getSavedActionData(request, reference) {
-  return getSavedActionRecord(request, reference).actionData || {}
+// The record is a one-time flash: it is removed as soon as the consignment page
+// reads it, so entered notes (which may be sensitive) are not kept in the session.
+function takeSavedActionRecord(request, reference) {
+  const record = getSavedActionRecord(request, reference)
+  deleteSavedActionRecord(request, reference)
+  return record
 }
 
-// Errors are shown once, so they are removed when read.
-function takeSavedActionErrors(request, reference) {
-  const record = getSavedActionRecord(request, reference)
-  if (!record.errors?.length) {
-    return []
+function deleteSavedActionRecord(request, reference) {
+  const records = { ...request.yar.get(actionDataSessionKey) }
+  delete records[reference]
+  if (Object.keys(records).length) {
+    request.yar.set(actionDataSessionKey, records)
+  } else {
+    request.yar.clear(actionDataSessionKey)
   }
-  saveActionRecord(request, reference, { actionData: record.actionData })
-  return record.errors
 }
 
 function saveActionRecord(request, reference, record) {
@@ -246,7 +250,7 @@ function saveActionRecord(request, reference, record) {
 }
 
 function clearActionData(request, reference) {
-  saveActionRecord(request, reference, {})
+  deleteSavedActionRecord(request, reference)
 }
 
 function renderConsignment(
@@ -282,9 +286,10 @@ export const consignmentController = {
       throw Boom.notFound()
     }
 
+    const savedRecord = takeSavedActionRecord(request, consignment.reference)
     return renderConsignment(h, user, consignment, {
-      errors: takeSavedActionErrors(request, consignment.reference),
-      actionData: getSavedActionData(request, consignment.reference),
+      errors: savedRecord.errors || [],
+      actionData: savedRecord.actionData || {},
       dashboardUrl: getDashboardReturnUrl(request.query.returnUrl)
     })
   })
