@@ -2,11 +2,13 @@ import Jwt from '@hapi/jwt'
 import { auth, getBellOptions, getCookieOptions } from './auth.js'
 import { getOidcConfig } from '#/server/auth/get-oidc-config.js'
 import { refreshTokens } from '#/server/auth/refresh-tokens.js'
+import { verifyToken } from '#/server/auth/verify-token.js'
 import { roles } from '#/server/common/constants/roles.js'
 import { config } from '#/config/config.js'
 
 vi.mock('#/server/auth/get-oidc-config.js')
 vi.mock('#/server/auth/refresh-tokens.js')
+vi.mock('#/server/auth/verify-token.js')
 
 const oidcConfig = {
   authorization_endpoint: 'https://idp/authorize',
@@ -52,14 +54,14 @@ describe('#auth plugin', () => {
       expect(options.provider.token).toBe(oidcConfig.token_endpoint)
     })
 
-    test('profile extracts active organisation and roles', () => {
+    test('profile extracts active organisation and scope', () => {
       const token = Jwt.token.generate(
         {
           contactId: 'crn1',
           firstName: 'A',
           lastName: 'B',
           currentRelationshipId: 'rel1',
-          relationships: ['other:x:Other', 'rel1:org1:Org One'],
+          relationships: ['other:sbi:Other', 'rel1:sbi:Org One'],
           roles: ['rel1:CompetentAuthority:3', 'rel1:Other:2', 'rel2:Nope:3']
         },
         { key: 'secret', algorithm: 'HS256' }
@@ -73,7 +75,7 @@ describe('#auth plugin', () => {
         name: 'A B',
         organisationId: 'rel1',
         organisationName: 'Org One',
-        roles: ['CompetentAuthority']
+        scope: ['CompetentAuthority']
       })
     })
 
@@ -147,7 +149,11 @@ describe('#auth plugin', () => {
     const createRequest = (session) => ({
       server: {
         app: {
-          cache: { get: vi.fn().mockResolvedValue(session), set: vi.fn() }
+          cache: {
+            get: vi.fn().mockResolvedValue(session),
+            set: vi.fn(),
+            drop: vi.fn()
+          }
         }
       }
     })
@@ -156,12 +162,12 @@ describe('#auth plugin', () => {
       expect(options.cookie.name).toBe(config.get('auth.cookieName'))
     })
 
-    test('redirectTo points at sign-in preserving the url', () => {
+    test('redirectTo points at sign-in preserving the encoded url', () => {
       expect(
         options.redirectTo({
-          url: { pathname: '/inspections', search: '?a=1' }
+          url: { pathname: '/inspections', search: '?a=1&b=2' }
         })
-      ).toBe('/auth/sign-in?redirect=/inspections?a=1')
+      ).toBe('/auth/sign-in?redirect=%2Finspections%3Fa%3D1%26b%3D2')
     })
 
     test('validate rejects when there is no cached session', async () => {
@@ -181,23 +187,114 @@ describe('#auth plugin', () => {
       expect(refreshTokens).not.toHaveBeenCalled()
     })
 
-    test('validate refreshes an expired token and updates the cache', async () => {
-      const session = { token: makeToken(-3600), refreshToken: 'old' }
-      const request = createRequest(session)
-      refreshTokens.mockResolvedValue({
-        access_token: 'new-token',
-        refresh_token: 'new-refresh'
+    describe('when the token has expired', () => {
+      const makeProfileToken = (userRoles) =>
+        Jwt.token.generate(
+          {
+            contactId: 'crn1',
+            firstName: 'A',
+            lastName: 'B',
+            currentRelationshipId: 'rel1',
+            relationships: ['rel1:org1:Org One'],
+            roles: userRoles,
+            exp: Math.floor(Date.now() / 1000) + 3600
+          },
+          { key: 'secret', algorithm: 'HS256' }
+        )
+
+      const staleSession = () => ({
+        sessionId: 's',
+        token: makeToken(-3600),
+        idToken: 'old-id-token',
+        refreshToken: 'old',
+        roles: ['CompetentAuthority'],
+        scope: ['CompetentAuthority']
       })
 
-      const result = await options.validate(request, { sessionId: 's' })
+      test('refreshes tokens, verifies them and updates the cache', async () => {
+        const request = createRequest(staleSession())
+        const newToken = makeProfileToken(['rel1:CompetentAuthority:3'])
+        refreshTokens.mockResolvedValue({
+          access_token: newToken,
+          refresh_token: 'new-refresh',
+          id_token: 'new-id-token'
+        })
 
-      expect(refreshTokens).toHaveBeenCalledWith('old')
-      expect(request.server.app.cache.set).toHaveBeenCalledWith('s', {
-        token: 'new-token',
-        refreshToken: 'new-refresh'
+        const result = await options.validate(request, { sessionId: 's' })
+
+        expect(refreshTokens).toHaveBeenCalledWith('old')
+        expect(verifyToken).toHaveBeenCalledWith(newToken)
+        expect(request.server.app.cache.set).toHaveBeenCalledWith(
+          's',
+          result.credentials
+        )
+        expect(result.isValid).toBe(true)
+        expect(result.credentials).toMatchObject({
+          sessionId: 's',
+          token: newToken,
+          refreshToken: 'new-refresh',
+          idToken: 'new-id-token',
+          organisationName: 'Org One'
+        })
       })
-      expect(result.isValid).toBe(true)
-      expect(result.credentials.token).toBe('new-token')
+
+      test('rebuilds scope from the refreshed token', async () => {
+        const request = createRequest(staleSession())
+        refreshTokens.mockResolvedValue({
+          access_token: makeProfileToken(['rel1:Viewer:3']),
+          refresh_token: 'new-refresh'
+        })
+
+        const { credentials } = await options.validate(request, {
+          sessionId: 's'
+        })
+
+        expect(credentials.scope).toEqual(['Viewer'])
+        expect(credentials.scope).not.toContain(roles.competentAuthority)
+      })
+
+      test('keeps the existing id token when none is returned', async () => {
+        const request = createRequest(staleSession())
+        refreshTokens.mockResolvedValue({
+          access_token: makeProfileToken([]),
+          refresh_token: 'new-refresh'
+        })
+
+        const { credentials } = await options.validate(request, {
+          sessionId: 's'
+        })
+
+        expect(credentials.idToken).toBe('old-id-token')
+      })
+
+      test.each([
+        [
+          'the refresh request fails',
+          () => refreshTokens.mockRejectedValue(new Error('revoked'))
+        ],
+        [
+          'the refreshed token cannot be verified',
+          () => {
+            refreshTokens.mockResolvedValue({
+              access_token: makeProfileToken([]),
+              refresh_token: 'r'
+            })
+            verifyToken.mockRejectedValue(new Error('bad signature'))
+          }
+        ]
+      ])(
+        'invalidates and drops the session when %s',
+        async (_name, arrange) => {
+          const request = createRequest(staleSession())
+          arrange()
+
+          await expect(
+            options.validate(request, { sessionId: 's' })
+          ).resolves.toEqual({ isValid: false })
+          expect(request.server.app.cache.drop).toHaveBeenCalledWith('s')
+          expect(request.server.app.cache.set).not.toHaveBeenCalled()
+        }
+      )
     })
 
     test('validate rejects an expired token when refresh is disabled', async () => {

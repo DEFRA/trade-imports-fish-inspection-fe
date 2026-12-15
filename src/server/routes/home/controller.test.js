@@ -63,7 +63,7 @@ describe('#homeController', () => {
 
     expect(response.statusCode).toBe(302)
     expect(response.headers.location).toBe(
-      '/auth/sign-in?redirect=/inspections'
+      '/auth/sign-in?redirect=%2Finspections'
     )
   })
 

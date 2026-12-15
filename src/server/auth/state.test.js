@@ -38,4 +38,28 @@ describe('#state', () => {
       'Invalid state, possible CSRF attack'
     )
   })
+
+  test.each([
+    ['both missing', undefined, undefined],
+    ['stored state missing', undefined, 'abc'],
+    ['submitted state missing', 'abc', undefined],
+    ['empty strings', '', '']
+  ])('validateState throws when %s', (_name, stored, submitted) => {
+    const request = createRequest()
+    if (stored !== undefined) request.yar.set('state', stored)
+
+    expect(() => validateState(request, submitted)).toThrow(
+      'Invalid state, possible CSRF attack'
+    )
+  })
+
+  test('validateState rejects a replayed state', () => {
+    const request = createRequest()
+    const state = createState(request)
+
+    validateState(request, state)
+    expect(() => validateState(request, state)).toThrow(
+      'Invalid state, possible CSRF attack'
+    )
+  })
 })

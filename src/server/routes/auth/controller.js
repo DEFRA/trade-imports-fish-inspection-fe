@@ -21,6 +21,8 @@ export const authController = {
       }
 
       const { profile, token, refreshToken } = request.auth.credentials
+      // The id token is the value Defra ID expects as `id_token_hint` at sign-out
+      const idToken = request.auth.artifacts?.id_token
       // verify token returned from Defra Identity against public key
       await verifyToken(token)
 
@@ -28,8 +30,8 @@ export const authController = {
       await request.server.app.cache.set(profile.sessionId, {
         isAuthenticated: true,
         ...profile,
-        scope: ['user', ...profile.roles],
         token,
+        idToken,
         refreshToken
       })
 
@@ -60,7 +62,7 @@ export const authController = {
 
         const signOutUrl = await getSignOutUrl(
           request,
-          request.auth.credentials.token
+          request.auth.credentials.idToken
         )
         return h.redirect(signOutUrl)
       }

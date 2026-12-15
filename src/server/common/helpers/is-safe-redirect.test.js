@@ -33,4 +33,18 @@ describe('isSafeRedirect', () => {
   test('returns false for non-string', () => {
     expect(isSafeRedirect(123)).toBe(false)
   })
+
+  test.each([
+    ['backslash host', '/\\evil.example.com'],
+    ['embedded backslash', '/path\\evil'],
+    ['tab after slash', '/\t/evil.example.com'],
+    ['newline', '/path\nSet-Cookie: x=1'],
+    ['carriage return', '/path\r'],
+    ['null byte', '/path\u0000'],
+    ['no leading slash', 'inspections'],
+    ['javascript scheme', 'javascript:alert(1)'],
+    ['non-string', ['/path']]
+  ])('returns false for %s', (_name, value) => {
+    expect(isSafeRedirect(value)).toBe(false)
+  })
 })

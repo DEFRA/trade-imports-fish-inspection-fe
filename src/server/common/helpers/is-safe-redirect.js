@@ -10,10 +10,17 @@
 // - Starts with "/" (relative to the current origin)
 // - Does NOT start with "//" (protocol-relative URL, which would navigate
 //   to an external domain)
+// - Contains no backslashes or control characters (browsers normalise "/\\host"
+//   to "//host", and tabs/newlines are stripped from URLs before parsing)
+
+// eslint-disable-next-line no-control-regex
+const unsafeCharacters = /[\\\u0000-\u001f\u007f]/
 
 export function isSafeRedirect(url) {
   if (!url || typeof url !== 'string') {
     return false
   }
-  return url.startsWith('/') && !url.startsWith('//')
+  return (
+    url.startsWith('/') && !url.startsWith('//') && !unsafeCharacters.test(url)
+  )
 }

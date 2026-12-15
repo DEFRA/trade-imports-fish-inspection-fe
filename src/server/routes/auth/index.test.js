@@ -16,6 +16,7 @@ describe('#auth routes', () => {
       '/auth/sign-out-oidc',
       '/auth/organisation'
     ])
+    expect(routes['/auth/sign-out'].method).toBe('POST')
     expect(routes['/auth/sign-in'].options.auth).toBe('defra-id')
     expect(routes['/auth/sign-in-oidc'].options.auth).toEqual({
       strategy: 'defra-id',
@@ -26,6 +27,8 @@ describe('#auth routes', () => {
     expect(routes['/auth/organisation'].options.auth).toEqual({
       strategy: 'defra-id'
     })
-    Object.values(routes).forEach((r) => expect(r.method).toBe('GET'))
+    Object.values(routes)
+      .filter((r) => r.path !== '/auth/sign-out')
+      .forEach((r) => expect(r.method).toBe('GET'))
   })
 })

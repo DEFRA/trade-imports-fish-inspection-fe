@@ -34,7 +34,10 @@ describe('#authController', () => {
 
   describe('signinOidc', () => {
     const credentials = {
-      profile: { sessionId: 'sid', roles: ['CompetentAuthority'] },
+      profile: {
+        sessionId: 'sid',
+        scope: ['CompetentAuthority']
+      },
       token: 't',
       refreshToken: 'r'
     }
@@ -49,7 +52,11 @@ describe('#authController', () => {
 
     test('verifies token, creates session and redirects to stored path', async () => {
       const request = createRequest({
-        auth: { isAuthenticated: true, credentials }
+        auth: {
+          isAuthenticated: true,
+          credentials,
+          artifacts: { id_token: 'id-token' }
+        }
       })
       request.yar.get.mockReturnValue('/inspections')
 
@@ -59,9 +66,9 @@ describe('#authController', () => {
       expect(request.server.app.cache.set).toHaveBeenCalledWith('sid', {
         isAuthenticated: true,
         sessionId: 'sid',
-        roles: ['CompetentAuthority'],
-        scope: ['user', 'CompetentAuthority'],
+        scope: ['CompetentAuthority'],
         token: 't',
+        idToken: 'id-token',
         refreshToken: 'r'
       })
       expect(request.cookieAuth.set).toHaveBeenCalledWith({ sessionId: 'sid' })
@@ -98,7 +105,7 @@ describe('#authController', () => {
       const request = createRequest({
         auth: {
           isAuthenticated: true,
-          credentials: { sessionId: 'sid', token: 't' }
+          credentials: { sessionId: 'sid', token: 'access', idToken: 'id' }
         }
       })
 
@@ -106,7 +113,7 @@ describe('#authController', () => {
 
       expect(request.server.app.cache.drop).toHaveBeenCalledWith('sid')
       expect(request.cookieAuth.clear).toHaveBeenCalled()
-      expect(getSignOutUrl).toHaveBeenCalledWith(request, 't')
+      expect(getSignOutUrl).toHaveBeenCalledWith(request, 'id')
       expect(result).toEqual({ redirectedTo: 'https://idp/logout' })
     })
 

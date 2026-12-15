@@ -21,4 +21,17 @@ describe('#getSignOutUrl', () => {
       )
     )
   })
+
+  test('omits id_token_hint when there is no id token', async () => {
+    getOidcConfig.mockResolvedValue({
+      end_session_endpoint: 'https://idp/logout'
+    })
+    const request = { yar: { set: vi.fn() } }
+
+    const url = await getSignOutUrl(request, undefined)
+
+    expect(url).not.toContain('id_token_hint')
+    expect(url).toContain('post_logout_redirect_uri=')
+    expect(url).toContain('state=')
+  })
 })

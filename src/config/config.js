@@ -143,7 +143,7 @@ export const config = convict({
     level: {
       doc: 'Logging level',
       format: ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'],
-      default: 'debug',
+      default: 'info',
       env: 'LOG_LEVEL'
     },
     format: {

@@ -12,8 +12,8 @@ function validateState(request, state) {
   const storedState = request.yar.get('state')
   request.yar.clear('state')
 
-  // If state has been modified, it is likely a potential CSRF attack
-  if (storedState !== state) {
+  // A missing or modified state is likely a potential CSRF attack
+  if (!storedState || storedState !== state) {
     throw new Error('Invalid state, possible CSRF attack')
   }
 }
