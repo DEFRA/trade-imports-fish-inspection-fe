@@ -1,8 +1,7 @@
 import { describe, beforeAll, afterAll, test, expect } from 'vitest'
 import { cookiesModel } from '#/server/routes/cookies/controller.js'
 import * as cheerio from 'cheerio'
-import { createServer } from '../../server.js'
-import { withAuthentication } from '#/test-helpers/authenticated-server.js'
+import { createAuthenticatedServer } from '#/test-helpers/create-authenticated-server.js'
 import { config } from '#/config/config.js'
 
 describe('cookiesModel', () => {
@@ -39,8 +38,7 @@ describe('Cookies route', () => {
   let server
 
   beforeAll(async () => {
-    server = withAuthentication(await createServer())
-    await server.initialize()
+    server = await createAuthenticatedServer()
   })
 
   afterAll(async () => {

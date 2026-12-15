@@ -2,6 +2,7 @@ import Wreck from '@hapi/wreck'
 import { getOidcConfig } from './get-oidc-config.js'
 import { config } from '#/config/config.js'
 
+vi.unmock('#/server/auth/get-oidc-config.js')
 vi.mock('@hapi/wreck')
 
 describe('#getOidcConfig', () => {
