@@ -13,6 +13,7 @@ Core delivery platform Node.js Frontend Template.
 - [Local Development](#local-development)
   - [Setup](#setup)
   - [Signed Commits](#signed-commits)
+  - [Defra ID stub](#defra-id-stub)
   - [Development](#development)
   - [Production](#production)
   - [Npm scripts](#npm-scripts)
@@ -235,9 +236,27 @@ Install the repository's native Git hooks (optional):
 npm run setup:git-hooks
 ```
 
+### Defra ID stub
+
+The frontend authenticates users through Defra ID, so a local stub of the identity provider must be running before you start the app. The server fetches the OIDC configuration at startup and will fail with `ECONNREFUSED` on port `3007` if the stub is not available.
+
+Clone and run [trade-imports-defra-id-stub](https://github.com/DEFRA/trade-imports-defra-id-stub) (it listens on port `3007` by default):
+
+```bash
+git clone git@github.com:DEFRA/trade-imports-defra-id-stub.git
+cd trade-imports-defra-id-stub
+npm ci
+npm run build:frontend
+npm run dev
+```
+
+The frontend defaults already match the stub (see [configuration](docs/configuration.md#authentication)). If you run the stub on a different port or host, set `DEFRA_ID_OIDC_CONFIGURATION_URL` to its well-known URL.
+
+Unit tests do not need the stub, as OIDC discovery is mocked in `test-helpers/setup-oidc-mock.js`.
+
 ### Development
 
-To run the application in `development` mode run:
+To run the application in `development` mode, with the [Defra ID stub](#defra-id-stub) running, run:
 
 ```bash
 npm run dev
@@ -245,7 +264,7 @@ npm run dev
 
 ### Production
 
-To mimic the application running in `production` mode locally run:
+To mimic the application running in `production` mode locally (also needs the [Defra ID stub](#defra-id-stub)) run:
 
 ```bash
 npm start
@@ -374,6 +393,8 @@ A local environment with:
 - MongoDB
 - This service.
 - A commented out backend example.
+
+The Defra ID stub is not part of this compose file. See [Defra ID stub](#defra-id-stub). Note that inside the compose network `localhost:3007` will not reach a stub running on your host, so set `DEFRA_ID_OIDC_CONFIGURATION_URL` for the frontend container accordingly.
 
 ```bash
 docker compose up --build -d
