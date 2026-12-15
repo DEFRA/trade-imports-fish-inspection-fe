@@ -1,3 +1,4 @@
 import { isSafeRedirect } from './is-safe-redirect.js'
 
-export const getSafeRedirect = (redirect) => isSafeRedirect(redirect) ? redirect : '/'
+export const getSafeRedirect = (redirect) =>
+  isSafeRedirect(redirect) ? redirect : '/'

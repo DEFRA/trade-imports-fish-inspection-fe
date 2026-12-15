@@ -23,5 +23,3 @@ async function refreshTokens(refreshToken) {
 }
 
 export { refreshTokens }
-
-

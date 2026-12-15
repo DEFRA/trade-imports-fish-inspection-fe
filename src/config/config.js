@@ -76,7 +76,8 @@ export const config = convict({
     wellKnownUrl: {
       doc: 'Defra ID OIDC well-known configuration URL',
       format: String,
-      default: 'http://localhost:3007/idphub/b2c/b2c_1a_cui_cpdev_signupsigninsfi/.well-known/openid-configuration',
+      default:
+        'http://localhost:3007/idphub/b2c/b2c_1a_cui_cpdev_signupsigninsfi/.well-known/openid-configuration',
       env: 'DEFRA_ID_OIDC_CONFIGURATION_URL'
     },
     clientId: {
