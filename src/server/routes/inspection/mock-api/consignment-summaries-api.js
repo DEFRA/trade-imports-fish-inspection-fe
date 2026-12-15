@@ -230,7 +230,7 @@ const buildConsignmentSummary = (seed, startOfToday) => {
     additionalDocumentCount: seed.additionalDocumentCount,
     status: seed.status,
     riskFlags: seed.riskFlags,
-    portId: seed.portId || 'FELIXSTOWE',
+    portId: seed.portId || 'GRIMSBY',
     notificationStatus: seed.notificationStatus || 'SUBMITTED',
     riskNotes: seed.riskNotes || '',
     warningText: seed.warningText,
@@ -252,7 +252,7 @@ const listConsignmentSummaries = (portId, today = new Date()) => {
   return consignmentSummarySeeds
     .filter(
       (seed) =>
-        (seed?.portId || 'FELIXSTOWE') === portId &&
+        (seed?.portId || 'GRIMSBY') === portId &&
         (seed?.notificationStatus || 'SUBMITTED') === 'SUBMITTED'
     )
     .map((seed) => buildConsignmentSummary(seed, startOfToday))

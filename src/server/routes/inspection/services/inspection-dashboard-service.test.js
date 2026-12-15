@@ -85,7 +85,7 @@ const withTimeZone = (timeZone, callback) => {
 
 describe('inspection dashboard view model', () => {
   test('builds a grouped commodity and document summary for a multi-species consignment', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       query: {
         search: 'GB-IUU-2026-11021'
@@ -117,7 +117,7 @@ describe('inspection dashboard view model', () => {
   })
 
   test('applies filters, sorts results, and creates reset links for active filters', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       basePath: '/trade',
       query: {
@@ -160,7 +160,7 @@ describe('inspection dashboard view model', () => {
   })
 
   test('clears status from the completed queue while retaining its other filters', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       query: {
         tab: 'active',
@@ -194,7 +194,7 @@ describe('inspection dashboard view model', () => {
     ['importer', 'importer'],
     ['status', 'statusLabel']
   ])('groups rows when sorting by %s', (sortBy, groupField) => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       query: { 'sort-by': sortBy }
     })
@@ -211,7 +211,7 @@ describe('inspection dashboard view model', () => {
   })
 
   test('orders arrivals on the same day by time of day', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       query: { tab: 'active' }
     })
@@ -244,7 +244,7 @@ describe('inspection dashboard view model', () => {
   })
 
   test('does not group rows when sorting by consignment reference', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       query: { 'sort-by': 'reference' }
     })
@@ -253,7 +253,7 @@ describe('inspection dashboard view model', () => {
   })
 
   test('provides navigable tab variants and a removable chip for mismatches', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       basePath: '/trade',
       query: {
@@ -285,7 +285,7 @@ describe('inspection dashboard view model', () => {
   })
 
   test('provides tab-specific remove links for active summary filters', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       basePath: '/trade',
       query: {
@@ -322,7 +322,7 @@ describe('inspection dashboard view model', () => {
   ])(
     'applying %s replaces the existing card and keeps the other filters and sort',
     (key, tab, expected) => {
-      const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+      const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
         today,
         basePath: '/trade',
         query: {
@@ -361,7 +361,7 @@ describe('inspection dashboard view model', () => {
   )
 
   test('treats a card matching the selected status as already applied', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       basePath: '/trade',
       query: {
@@ -382,7 +382,7 @@ describe('inspection dashboard view model', () => {
   })
 
   test('applying a card replaces a previously applied card', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       basePath: '/trade',
       query: { tab: 'active', 'quick-filter': 'mismatches-flagged' }
@@ -391,7 +391,7 @@ describe('inspection dashboard view model', () => {
       ({ key }) => key === 'awaiting-inspection'
     )
     const cardParams = new URL(card.href, 'http://example.test').searchParams
-    const applied = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const applied = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       basePath: '/trade',
       query: {
@@ -413,7 +413,7 @@ describe('inspection dashboard view model', () => {
   })
 
   test('applying a card replaces a card applied through the status filter', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       basePath: '/trade',
       query: { tab: 'active', 'filter-status': 'IN_PROGRESS' }
@@ -447,7 +447,7 @@ describe('inspection dashboard view model', () => {
       'REJECTED'
     ]
   ])('resolves %o to one status filter', (query, status) => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       query
     })
@@ -461,11 +461,11 @@ describe('inspection dashboard view model', () => {
   test.each(['2026-02-31', 'not-a-date'])(
     'does not apply an invalid arrival date filter (%s)',
     (arrivalFrom) => {
-      const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+      const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
         today,
         query: { 'filter-arrival-from': arrivalFrom }
       })
-      const unfiltered = buildInspectionDashboardViewModel('FELIXSTOWE', {
+      const unfiltered = buildInspectionDashboardViewModel('GRIMSBY', {
         today
       })
 
@@ -480,7 +480,7 @@ describe('inspection dashboard view model', () => {
 
   test('filters consignments by UTC arrival date in a negative-offset timezone', () => {
     withTimeZone('America/Los_Angeles', () => {
-      const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+      const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
         today,
         query: {
           'filter-arrival-from': '2026-11-17',
@@ -501,11 +501,10 @@ describe('inspection dashboard view model', () => {
 
   test('recognizes UTC-midnight completion overrides in a negative-offset timezone', () => {
     withTimeZone('America/Los_Angeles', () => {
-      const baselineDashboard = buildInspectionDashboardViewModel(
-        'FELIXSTOWE',
-        { today }
-      )
-      const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+      const baselineDashboard = buildInspectionDashboardViewModel('GRIMSBY', {
+        today
+      })
+      const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
         today,
         statusOverrides: {
           'GB-IUU-2026-11002': {
@@ -522,7 +521,7 @@ describe('inspection dashboard view model', () => {
   })
 
   test('applies status overrides to active and completed dashboard counts', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       query: {
         tab: 'completed'
@@ -568,7 +567,7 @@ describe('inspection dashboard view model', () => {
   })
 
   test('returns empty pagination details when the selected filters match no consignments', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       query: {
         search: 'no matching consignment'
@@ -626,7 +625,7 @@ describe('inspection dashboard view model', () => {
   })
 
   test('reads legacy search parameters but generates links with only combined search', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       basePath: '/trade',
       today,
       query: {
@@ -657,7 +656,7 @@ describe('inspection dashboard view model', () => {
       )
     ).toEqual(['to'])
 
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       basePath: '/trade',
       today,
       query: {
@@ -687,11 +686,11 @@ describe('inspection dashboard view model', () => {
 
   test('limits suggestions to values from each tab current listing', () => {
     const query = { 'quick-filter': 'awaiting-inspection' }
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       query
     })
-    const fullListing = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const fullListing = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       query: { ...query, page: '999' }
     })
@@ -791,12 +790,12 @@ describe('inspection dashboard view model', () => {
       'filter-arrival-from': '2026-11-24',
       'filter-arrival-to': '2026-11-23'
     }
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       query,
       appliedQuery
     })
-    const previousDashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const previousDashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       query: appliedQuery
     })
@@ -825,7 +824,7 @@ describe('inspection dashboard view model', () => {
     const query = { tab: 'active', 'filter-origin': 'France' }
 
     expect(
-      buildInspectionDashboardViewModel('FELIXSTOWE', {
+      buildInspectionDashboardViewModel('GRIMSBY', {
         today,
         query,
         appliedQuery: { search: 'stale' }
@@ -834,7 +833,7 @@ describe('inspection dashboard view model', () => {
   })
 
   test('removing a workload card preserves other cards, filters, sorting, and unrelated query parameters', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       basePath: '/trade',
       today,
       query: {
@@ -885,7 +884,7 @@ describe('inspection dashboard view model', () => {
   })
 
   test('provides a removable search chip when no rows match', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       basePath: '/trade',
       today,
       query: {
@@ -910,7 +909,7 @@ describe('inspection dashboard view model', () => {
   })
 
   test('builds one removable chip per selected workload card and ordinary filter', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       query: {
         'quick-filter': ['mismatches-flagged', 'in-progress'],
@@ -942,7 +941,7 @@ describe('inspection dashboard view model', () => {
   })
 
   test('removing each ordinary filter preserves repeated cards, search, and sorting', () => {
-    const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
       basePath: '/trade',
       today,
       query: {
@@ -1035,7 +1034,7 @@ describe('inspection dashboard view model', () => {
   })
 
   test('shows ten notifications initially and keeps the selected results when showing more', () => {
-    const firstPage = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const firstPage = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       basePath: '/trade',
       query: {
@@ -1045,7 +1044,7 @@ describe('inspection dashboard view model', () => {
         'sort-order': 'desc'
       }
     })
-    const nextPage = buildInspectionDashboardViewModel('FELIXSTOWE', {
+    const nextPage = buildInspectionDashboardViewModel('GRIMSBY', {
       today,
       basePath: '/trade',
       query: {

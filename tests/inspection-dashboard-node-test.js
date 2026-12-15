@@ -80,7 +80,7 @@ test('reads legacy searches but emits only the combined search parameter', () =>
   const legacyFilters = buildDashboardFilters({
     'search-importer-name': '  frinsa  '
   })
-  const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+  const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
     query: { 'search-reference': 'GB-IUU-2026-11002' }
   })
   const params = new URL(
@@ -162,7 +162,7 @@ test('clear and removable-filter links retain unrelated dashboard state', () => 
     'sort-order': 'desc',
     source: 'notification-link'
   }
-  const dashboard = buildInspectionDashboardViewModel('FELIXSTOWE', {
+  const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
     basePath: '/trade',
     query
   })

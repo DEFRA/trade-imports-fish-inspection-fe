@@ -24,7 +24,7 @@ describe('inspection consignment view model', () => {
 
   test('does not link references for other evidence types', () => {
     const consignment = buildInspectionConsignmentViewModel(
-      'FELIXSTOWE',
+      'GRIMSBY',
       'GB-IUU-2026-11003',
       new Date('2026-11-18T12:00:00.000Z')
     )

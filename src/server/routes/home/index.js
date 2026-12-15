@@ -3,27 +3,8 @@ import {
   consignmentController,
   notificationHistoryController,
   evidenceController,
-  catchCertificatePdfController,
-  accountController,
-  signOutController,
-  mockAuthController,
-  mockAuthEnabled
+  catchCertificatePdfController
 } from './controller.js'
-
-const mockAuthRoutes = mockAuthEnabled
-  ? [
-      {
-        method: 'GET',
-        path: '/mock-auth',
-        ...mockAuthController.select
-      },
-      {
-        method: 'POST',
-        path: '/mock-auth',
-        ...mockAuthController.login
-      }
-    ]
-  : []
 
 /**
  * Sets up the routes used in the home page.
@@ -34,7 +15,6 @@ export const home = {
     name: 'home',
     register(server) {
       server.route([
-        ...mockAuthRoutes,
         {
           method: 'GET',
           path: '/',
@@ -66,16 +46,6 @@ export const home = {
           method: 'GET',
           path: '/inspection/{reference}/evidence/catch-certificate/{id}/file',
           ...catchCertificatePdfController
-        },
-        {
-          method: 'GET',
-          path: '/account',
-          ...accountController
-        },
-        {
-          method: 'POST',
-          path: '/sign-out',
-          ...signOutController
         }
       ])
     }

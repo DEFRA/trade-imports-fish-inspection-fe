@@ -1,11 +1,12 @@
 import { createServer } from '#/server/server.js'
+import { withAuthentication } from '#/test-helpers/authenticated-server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 
 describe('#aboutController', () => {
   let server
 
   beforeAll(async () => {
-    server = await createServer()
+    server = withAuthentication(await createServer())
     await server.initialize()
   })
 

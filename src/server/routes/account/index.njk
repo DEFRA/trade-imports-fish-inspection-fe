@@ -15,8 +15,8 @@
           <dd class="govuk-summary-list__value">{{ user.name }}</dd>
         </div>
         <div class="govuk-summary-list__row">
-          <dt class="govuk-summary-list__key">User ID</dt>
-          <dd class="govuk-summary-list__value">{{ user.id }}</dd>
+          <dt class="govuk-summary-list__key">User CRN</dt>
+          <dd class="govuk-summary-list__value">{{ user.crn }}</dd>
         </div>
         <div class="govuk-summary-list__row">
           <dt class="govuk-summary-list__key">Organisation</dt>
@@ -26,23 +26,10 @@
           <dt class="govuk-summary-list__key">Organisation ID</dt>
           <dd class="govuk-summary-list__value">{{ user.organisationId }}</dd>
         </div>
-        <div class="govuk-summary-list__row">
-          <dt class="govuk-summary-list__key">Roles</dt>
-          <dd class="govuk-summary-list__value">{{ user.roles | join(", ") }}</dd>
-        </div>
-        {% if user.portId %}
-        <div class="govuk-summary-list__row">
-          <dt class="govuk-summary-list__key">Port</dt>
-          <dd class="govuk-summary-list__value">{{ user.portId }}</dd>
-        </div>
-        {% endif %}
       </dl>
       <div class="govuk-!-margin-bottom-4">
         <p class="govuk-body"><a class="govuk-link" href="/inspections">Back to dashboard</a></p>
-        <form method="post" action="/sign-out">
-          <input type="hidden" name="crumb" value="{{ crumb }}">
-          <button class="govuk-button govuk-button--secondary" type="submit">Sign out</button>
-        </form>
+        <a href="/auth/sign-out" class="govuk-button govuk-button--secondary">Sign out</a>
       </div>
     </div>
   </div>

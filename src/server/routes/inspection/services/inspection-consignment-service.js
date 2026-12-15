@@ -172,7 +172,7 @@ const buildInspectionConsignmentViewModel = (
     arrivalTime: view.estimatedArrivalTimeDisplay,
     port:
       consignment.port ||
-      (consignment.portId === 'DOVER' ? 'Dover' : 'Felixstowe'),
+      (consignment.portId === 'DOVER' ? 'Dover' : 'Grimsby'),
     importerEori: consignment.importerEori,
     declaredWeight: view.declaredWeightDisplay,
     productDescription: buildProductDescription(consignment),

@@ -1,6 +1,8 @@
 import path from 'path'
 import hapi from '@hapi/hapi'
 import Scooter from '@hapi/scooter'
+import Bell from '@hapi/bell'
+import Cookie from '@hapi/cookie'
 
 import { router } from './plugins/router.js'
 import { config } from '#/config/config.js'
@@ -16,6 +18,7 @@ import { contentSecurityPolicy } from './plugins/content-security-policy.js'
 import { metrics } from '@defra/cdp-metrics'
 import { cookieConsent } from '#/server/plugins/cookie-consent.js'
 import { csrf } from '#/server/plugins/csrf.js'
+import { auth } from '#/server/plugins/auth.js'
 
 export async function createServer() {
   const server = hapi.server({
@@ -69,8 +72,17 @@ export async function createServer() {
     Scooter,
     csrf,
     cookieConsent,
-    router // Register all the controllers/routes defined in src/server/router.js
+    Bell,
+    Cookie,
+    auth,
+    router
   ])
+
+  server.app.cache = server.cache({
+    segment: 'auth-sessions',
+    cache: config.get('session.cache.name'),
+    expiresIn: config.get('session.cache.ttl')
+  })
 
   return server
 }

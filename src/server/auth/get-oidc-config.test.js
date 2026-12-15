@@ -1,0 +1,17 @@
+import Wreck from '@hapi/wreck'
+import { getOidcConfig } from './get-oidc-config.js'
+import { config } from '#/config/config.js'
+
+vi.mock('@hapi/wreck')
+
+describe('#getOidcConfig', () => {
+  test('fetches the well-known configuration', async () => {
+    const payload = { token_endpoint: 'https://idp/token' }
+    Wreck.get.mockResolvedValue({ payload })
+
+    await expect(getOidcConfig()).resolves.toBe(payload)
+    expect(Wreck.get).toHaveBeenCalledWith(config.get('defraId.wellKnownUrl'), {
+      json: true
+    })
+  })
+})

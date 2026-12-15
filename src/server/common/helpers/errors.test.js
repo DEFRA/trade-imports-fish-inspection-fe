@@ -3,6 +3,7 @@ import * as cheerio from 'cheerio'
 
 import { catchAll } from './errors.js'
 import { createServer } from '../../server.js'
+import { withAuthentication } from '#/test-helpers/authenticated-server.js'
 import { statusCodes } from '../constants/status-codes.js'
 import { config } from '#/config/config.js'
 
@@ -10,7 +11,7 @@ describe('#errors', () => {
   let server
 
   beforeAll(async () => {
-    server = await createServer()
+    server = withAuthentication(await createServer())
     await server.initialize()
   })
 

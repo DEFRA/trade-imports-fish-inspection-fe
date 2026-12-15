@@ -19,13 +19,21 @@ Defaults marked "production" depend on `NODE_ENV === 'production'`.
 
 `isProduction`, `isDevelopment`, and `isTest` are derived from `NODE_ENV`.
 
-## Authentication mode
+## Authentication
 
-| Key        | Environment variable | Default                      | Notes                                                                                                 |
-| ---------- | -------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `authMode` | `AUTH_MODE`          | `mock` or `disabled` (below) | `disabled` or `mock`. `mock` enables the fictional user picker; see [routes](routes.md#mock-sign-in). |
+| Key                          | Environment variable              | Default                                                                                              | Notes                                      |
+| ---------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `defraId.wellKnownUrl`       | `DEFRA_ID_OIDC_CONFIGURATION_URL` | `http://localhost:3007/idphub/b2c/b2c_1a_cui_cpdev_signupsigninsfi/.well-known/openid-configuration` | Defra ID OIDC well-known configuration URL |
+| `defraId.clientId`           | `DEFRA_ID_CLIENT_ID`              | `test-client-id`                                                                                     |                                            |
+| `defraId.clientSecret`       | `DEFRA_ID_CLIENT_SECRET`          | `test-secret`                                                                                        | Sensitive                                  |
+| `defraId.serviceId`          | `DEFRA_ID_SERVICE_ID`             | `trade-imports-fish-frontend`                                                                        |                                            |
+| `defraId.policy`             | `DEFRA_ID_POLICY`                 | `b2c_1a_cui_cpdev_signupsigninsfi`                                                                   | Defra ID B2C policy name                   |
+| `defraId.redirectUrl`        | `DEFRA_ID_REDIRECT_URL`           | `http://localhost:3000/auth/sign-in-oidc`                                                            | OIDC callback after sign-in                |
+| `defraId.signOutRedirectUrl` | `DEFRA_ID_SIGN_OUT_REDIRECT_URL`  | `http://localhost:3000/auth/sign-out-oidc`                                                           | Redirect after Defra ID sign-out           |
+| `defraId.refreshTokens`      | `DEFRA_ID_REFRESH_TOKENS`         | `true`                                                                                               | Enables refresh tokens                     |
+| `auth.cookieName`            | `AUTH_SESSION_COOKIE_NAME`        | `sid`                                                                                                | Name of the auth session cookie            |
 
-The default is `mock` when `ENVIRONMENT` is `dev`, `test`, `perf-test` or `ext-test`, otherwise `disabled`. `AUTH_MODE` overrides it, so `AUTH_MODE=disabled` turns the picker off in `ext-test`.
+See [routes](routes.md#authentication) for how these are used.
 
 ## Logging
 
