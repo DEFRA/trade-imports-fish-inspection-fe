@@ -6,11 +6,20 @@ import {
   getClearFiltersQuery
 } from '../inspection/services/inspection-dashboard-service.js'
 import { buildInspectionConsignmentViewModel } from '../inspection/services/inspection-consignment-service.js'
+import {
+  readConsignmentActionPayload,
+  validateConsignmentAction
+} from '../inspection/services/inspection-consignment-action-service.js'
 import { buildCatchCertificateMockDetails } from '../inspection/services/catch-certificate-mock-details.js'
 import { findMockUser, mockUsers } from '../inspection/mock-users.js'
 import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
+import {
+  beginActionFlashScope,
+  endActionFlashScope,
+  getActionFlashStore
+} from './action-flash.js'
 
 const mockAuthPath = '/mock-auth'
 const CATCH_CERTIFICATE_LABEL = 'Catch certificate'
@@ -198,6 +207,8 @@ export const homeController = {
       return h.redirect(completedTabRedirectUrl)
     }
 
+    // The success banner is a one-time message from the last action submission,
+    // shown on the consignment page it was submitted from.
     return h.view('inspection/dashboard/index', {
       pageTitle: 'Dashboard',
       basePath: '',
@@ -213,8 +224,39 @@ export const homeController = {
   })
 }
 
+// Unread flash records are scoped to the sign-in, so ending the scope makes them
+// unreadable. They then expire on their own.
+function clearSignedInState(request) {
+  request.yar.clear('mock-user')
+  endActionFlashScope(request)
+}
+
+function renderConsignment(
+  h,
+  user,
+  consignment,
+  { errors = [], actionData = {}, dashboardUrl, actionSubmittedReference } = {}
+) {
+  const errorMap = Object.fromEntries(
+    errors.map(({ name, text }) => [name, text])
+  )
+
+  return h.view('inspection/consignment', {
+    pageTitle: `Consignment ${consignment.reference}`,
+    basePath: '',
+    user,
+    consignment,
+    dashboardUrl,
+    actionSubmittedReference,
+    hasErrors: errors.length > 0,
+    errorList: errors.map(({ name, text }) => ({ text, href: `#${name}` })),
+    errorMap,
+    actionData
+  })
+}
+
 export const consignmentController = {
-  handler: requirePhaUser((request, h, user) => {
+  handler: requirePhaUser(async (request, h, user) => {
     const consignment = buildInspectionConsignmentViewModel(
       user.portId,
       request.params.reference
@@ -223,13 +265,78 @@ export const consignmentController = {
       throw Boom.notFound()
     }
 
-    return h.view('inspection/consignment', {
-      pageTitle: `Consignment ${consignment.reference}`,
-      basePath: '',
-      user,
-      consignment,
-      dashboardUrl: getDashboardReturnUrl(request.query.returnUrl)
+    // Each is a one-time flash for the submission this page was redirected from.
+    // Entered notes may be sensitive, so they are removed as soon as they are read.
+    const flash = getActionFlashStore(request)
+    const savedRecord =
+      (await flash.takeErrors(
+        request,
+        consignment.reference,
+        request.query.errorToken
+      )) ?? {}
+    const actionSubmittedReference = await flash.takeSuccess(
+      request,
+      consignment.reference,
+      request.query.successToken
+    )
+    return renderConsignment(h, user, consignment, {
+      errors: savedRecord.errors || [],
+      actionData: savedRecord.actionData || {},
+      dashboardUrl: getDashboardReturnUrl(request.query.returnUrl),
+      actionSubmittedReference
     })
+  })
+}
+
+function getConsignmentRedirectUrl(reference, returnUrl, flashParams = {}) {
+  const dashboardUrl = getDashboardReturnUrl(returnUrl)
+  const params = new URLSearchParams(flashParams)
+  if (dashboardUrl !== inspectionsPath) {
+    params.set('returnUrl', dashboardUrl)
+  }
+  const query = params.size ? `?${params}` : ''
+  return `/inspection/${encodeURIComponent(reference)}${query}`
+}
+
+export const consignmentActionController = {
+  handler: requirePhaUser(async (request, h, user) => {
+    const consignment = buildInspectionConsignmentViewModel(
+      user.portId,
+      request.params.reference
+    )
+    if (!consignment) {
+      throw Boom.notFound()
+    }
+
+    const actionData = readConsignmentActionPayload(request.payload)
+    const errors = validateConsignmentAction(actionData)
+    const returnUrl = request.payload?.returnUrl
+    const flash = getActionFlashStore(request)
+    // Redirect rather than render so the browser never holds a POST response
+    // (which cannot be re-sent on Back, causing ERR_CACHE_MISS). Each submission
+    // gets its own token, so overlapping submissions cannot overwrite each other.
+    if (errors.length) {
+      const errorToken = await flash.saveErrors(
+        request,
+        consignment.reference,
+        {
+          actionData,
+          errors
+        }
+      )
+      return h.redirect(
+        getConsignmentRedirectUrl(consignment.reference, returnUrl, {
+          errorToken
+        })
+      )
+    }
+
+    const successToken = await flash.saveSuccess(request, consignment.reference)
+    return h.redirect(
+      getConsignmentRedirectUrl(consignment.reference, returnUrl, {
+        successToken
+      })
+    )
   })
 }
 
@@ -327,7 +434,7 @@ export const accountController = {
 
 export const signOutController = {
   handler(request, h) {
-    request.yar.clear('mock-user')
+    clearSignedInState(request)
     return h.redirect(mockAuthEnabled ? mockAuthPath : inspectionsPath)
   }
 }
@@ -351,7 +458,7 @@ export const mockAuthController = {
         return h.response().code(statusCodes.notFound)
       }
 
-      request.yar.clear('mock-user')
+      clearSignedInState(request)
       const user = findMockUser(request.payload?.mockUser)
       if (!user) {
         return h
@@ -364,6 +471,7 @@ export const mockAuthController = {
       }
 
       request.yar.set('mock-user', user)
+      beginActionFlashScope(request)
       return h.redirect(inspectionsPath)
     }
   }

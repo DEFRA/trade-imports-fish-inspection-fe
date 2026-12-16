@@ -6,6 +6,7 @@
 @use 'components';
 @use 'partials';
 @use 'inspection-dashboard';
+@use 'inspection-action-form';
 
 .inspection-overview__tag-list {
   display: flex;

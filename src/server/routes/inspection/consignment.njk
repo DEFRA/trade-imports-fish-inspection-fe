@@ -1,5 +1,7 @@
 {% extends 'layouts/page.njk' %}
 {% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
 {% from "inspection-action-form/macro.njk" import renderInspectionActionForm %}
 {% from "consignment-overview/evidence-summary-list.njk" import renderEvidenceSummaryList %}
 {% from "consignment-overview/commodity-weight-comparison.njk" import renderCommodityWeightComparison %}
@@ -13,6 +15,16 @@
 {% block content %}
 <div class="govuk-grid-row">
   <div class="govuk-grid-column-full">
+    {% if actionSubmittedReference %}
+      {{ govukNotificationBanner({
+        type: "success",
+        text: "Action captured for " + actionSubmittedReference + ". The actions form is a work in progress feature, so no changes were made to the consignment.",
+        attributes: { "data-action-success": "" }
+      }) }}
+    {% endif %}
+    {% if hasErrors %}
+      {{ govukErrorSummary({ titleText: "There is a problem", errorList: errorList, attributes: { "data-action-errors": "" } }) }}
+    {% endif %}
     <h1 class="govuk-heading-xl govuk-!-margin-bottom-3">Consignment {{ consignment.reference }}</h1>
 
     <div class="inspection-overview__tag-list" aria-label="Consignment status and risk tags">
@@ -109,7 +121,7 @@
       {{ renderEvidenceSummaryList(consignment.evidenceRows) }}
     </section>
 
-    {{ renderInspectionActionForm('', consignment.reference, crumb, {}, {}) }}
+    {{ renderInspectionActionForm({ basePath: '', reference: consignment.reference, crumb: crumb, actionData: actionData, errorMap: errorMap, returnUrl: dashboardUrl, draftOwner: user.id }) }}
   </div>
 </div>
 {% endblock %}

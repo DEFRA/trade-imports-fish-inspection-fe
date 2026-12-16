@@ -1,6 +1,7 @@
 import {
   homeController,
   consignmentController,
+  consignmentActionController,
   notificationHistoryController,
   evidenceController,
   catchCertificatePdfController,
@@ -9,6 +10,7 @@ import {
   mockAuthController,
   mockAuthEnabled
 } from './controller.js'
+import { createActionFlashStore } from './action-flash.js'
 
 const mockAuthRoutes = mockAuthEnabled
   ? [
@@ -33,6 +35,7 @@ export const home = {
   plugin: {
     name: 'home',
     register(server) {
+      server.app.actionFlash = createActionFlashStore(server)
       server.route([
         ...mockAuthRoutes,
         {
@@ -51,6 +54,11 @@ export const home = {
           method: 'GET',
           path: '/inspection/{reference}',
           ...consignmentController
+        },
+        {
+          method: 'POST',
+          path: '/inspection/{reference}/action',
+          ...consignmentActionController
         },
         {
           method: 'GET',
