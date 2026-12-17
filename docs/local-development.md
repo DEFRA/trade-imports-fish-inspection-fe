@@ -36,13 +36,13 @@ The stub's users sign in with a CRN and a shared password, then choose an organi
 
 ## Local stack with Docker Compose
 
-[compose.yml](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/compose.yml) starts the dependencies and the frontend:
+[compose.yml](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/compose.yml) starts Redis, the Defra ID stub and the frontend:
 
-- `floci` (port 4566): AWS emulation for S3 and SQS. Loads [compose/aws.env](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/compose/aws.env) and runs scripts from [compose/floci/start.d](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/compose/floci/start.d). The default script is commented out.
 - `redis` (port 6379): session cache.
-- `mongodb` (port 27017): loads [compose/mongo/10-init.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/compose/mongo/10-init.js) on first start. A healthcheck is defined.
-- `your-frontend` (port 3000): built from the repository `Dockerfile`. It runs with `NODE_ENV=production`, `REDIS_HOST=redis`, `LOG_FORMAT=pino-pretty`, `SESSION_COOKIE_SECURE=false`, `USE_SINGLE_INSTANCE_CACHE=true`, and `REDIS_TLS=false`.
-- A commented-out `your-backend` example.
+- `defra-id-stub` (port 3007): the [Defra ID stub](https://github.com/DEFRA/trade-imports-defra-id-stub) image, with a healthcheck. It sets `WELL_KNOWN_API_HOST_OVERRIDE=http://defra-id-stub:3007`, so the token, keys and issuer URLs in its discovery document use the Compose service name. The login and sign-out URLs stay on `localhost:3007` for the browser.
+- `trade-imports-fish-inspection-fe` (port 3000): built from the repository `Dockerfile`. It runs with `NODE_ENV=production`, `REDIS_HOST=redis`, `DEFRA_ID_WELL_KNOWN_URL=http://defra-id-stub:3007/idphub/b2c/b2c_1a_cui_cpdev_signupsigninsfi/.well-known/openid-configuration`, `LOG_FORMAT=pino-pretty`, `SESSION_COOKIE_SECURE=false`, `USE_SINGLE_INSTANCE_CACHE=true`, and `REDIS_TLS=false`.
+
+The frontend waits for the stub to be healthy before starting, because it fetches the discovery document at startup.
 
 ```bash
 docker compose up --build -d
