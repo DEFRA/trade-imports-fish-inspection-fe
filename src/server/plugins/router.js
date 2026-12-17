@@ -4,7 +4,6 @@ import inert from '@hapi/inert'
 import Boom from '@hapi/boom'
 
 import { home } from '../routes/home/index.js'
-import { about } from '../routes/about/index.js'
 import { account } from '../routes/account/index.js'
 import { health } from '../routes/health/index.js'
 import { cookies } from '../routes/cookies/controller.js'
@@ -25,7 +24,7 @@ export const router = {
       await server.register([cookies])
 
       // Application specific routes, add your own routes here
-      await server.register([home, about, account, authRoutes])
+      await server.register([home, account, authRoutes])
 
       server.route({
         method: '*',
