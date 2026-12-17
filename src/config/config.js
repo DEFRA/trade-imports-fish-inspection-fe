@@ -161,7 +161,7 @@ export const config = convict({
       doc: 'The Defra Identity well known URL.',
       format: String,
       default:
-        'http://localhost:3007/idphub/b2c/b2c_1a_cui_cpdev_signupsigninsfi/.well-known/openid-configuration',
+        'https://trade-imports-defra-id-stub.dev.cdp-int.defra.cloud/idphub/b2c/b2c_1a_cui_cpdev_signupsigninsfi/.well-known/openid-configuration',
       env: 'DEFRA_ID_WELL_KNOWN_URL'
     },
     clientId: {

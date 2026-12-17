@@ -16,7 +16,6 @@ permissions:
 env:
   AWS_REGION: eu-west-2
   AWS_ACCOUNT_ID: '094954420758'
-  DEFRA_ID_WELL_KNOWN_URL: https://trade-imports-defra-id-stub.dev.cdp-int.defra.cloud/idphub/b2c/b2c_1a_cui_cpdev_signupsigninsfi/.well-known/openid-configuration
 
 jobs:
   build:
