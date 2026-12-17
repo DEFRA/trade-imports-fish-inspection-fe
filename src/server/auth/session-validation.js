@@ -1,0 +1,54 @@
+import Jwt from '@hapi/jwt'
+import { config } from '#/config/config.js'
+import { refreshTokens } from '#/server/auth/refresh-tokens.js'
+
+const CLOCK_SKEW_TOLERANCE_SEC = 60
+
+export async function validateSession(request, session) {
+  const { cache } = request.server.app
+  const userSession = await cache.get(session.sessionId)
+
+  if (!userSession) {
+    return { isValid: false }
+  }
+
+  if (isTokenExpired(userSession.token)) {
+    const refreshed = await tryRefreshSession(cache, session.sessionId, userSession)
+
+    if (!refreshed) {
+      return { isValid: false }
+    }
+  }
+
+  return { isValid: true, credentials: userSession }
+}
+
+function isTokenExpired(token) {
+  try {
+    Jwt.token.verifyTime(Jwt.token.decode(token), {
+      timeSkewSec: CLOCK_SKEW_TOLERANCE_SEC
+    })
+    return false
+  } catch {
+    return true
+  }
+}
+
+async function tryRefreshSession(cache, sessionId, userSession) {
+  if (!config.get('defraId.refreshTokens')) {
+    return false
+  }
+
+  try {
+    const { access_token: token, refresh_token: refreshToken } = await refreshTokens(
+      userSession.refreshToken
+    )
+
+    userSession.token = token
+    userSession.refreshToken = refreshToken
+    await cache.set(sessionId, userSession)
+    return true
+  } catch {
+    return false
+  }
+}

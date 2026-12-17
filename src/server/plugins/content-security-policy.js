@@ -1,5 +1,9 @@
 import Blankie from 'blankie'
 
+import { config } from '#/config/config.js'
+
+const defraIdOrigin = new URL(config.get('defraId.wellKnownUrl')).origin
+
 /**
  * Manage content security policies.
  * @satisfies {import('@hapi/hapi').Plugin}
@@ -30,7 +34,7 @@ const contentSecurityPolicy = {
     ],
     styleSrc: ['self'],
     frameAncestors: ['none'],
-    formAction: ['self'],
+    formAction: ['self', defraIdOrigin],
     manifestSrc: ['self'],
     generateNonces: true
   }

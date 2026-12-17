@@ -9,7 +9,7 @@ import {
   YELLOWFIN_TUNA
 } from './inspection-dashboard-consignment-seed-values.js'
 
-const detailedFelixstoweConsignmentSeeds = [
+const detailedGrimsbyConsignmentSeeds = [
   {
     id: 'consignment-11001',
     reference: 'GB-IUU-2026-11002',
@@ -52,15 +52,10 @@ const detailedFelixstoweConsignmentSeeds = [
         label: 'Supporting documents received',
         actor: 'Importer',
         occurredAt: '2026-10-26T11:42:00Z',
-        description:
-          'Catch certificate documents were added to the notification.'
+        description: 'Catch certificate documents were added to the notification.'
       }
     ],
-    riskFlags: [
-      'WEIGHT_MISMATCH',
-      'MISSING_EVIDENCE',
-      'IMPORTER_DECLARATION_MISSING'
-    ],
+    riskFlags: ['WEIGHT_MISMATCH', 'MISSING_EVIDENCE', 'IMPORTER_DECLARATION_MISSING'],
     riskNotes:
       'Weight Reconciliation (Fail). Catch Certificate contains both Skipjack and Yellowfin tuna, and certified weight exceeds the declaration by 34,000 kg.'
   },
@@ -104,8 +99,7 @@ const detailedFelixstoweConsignmentSeeds = [
         label: 'Supporting documents reviewed',
         actor: 'Port Health Authority',
         occurredAt: '2026-10-26T10:15:00Z',
-        description:
-          'The submitted documents are being checked by an inspector.'
+        description: 'The submitted documents are being checked by an inspector.'
       },
       {
         label: 'Notification submitted',
@@ -229,4 +223,4 @@ const detailedFelixstoweConsignmentSeeds = [
   }
 ]
 
-export default detailedFelixstoweConsignmentSeeds
+export default detailedGrimsbyConsignmentSeeds

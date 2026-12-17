@@ -9,8 +9,7 @@ const MS_PER_MINUTE = 60 * 1000
 const DRAFT_MAX_AGE_MINUTES = 30
 // Older drafts are discarded, so notes do not linger in sessionStorage.
 const DRAFT_MAX_AGE_MS = DRAFT_MAX_AGE_MINUTES * MS_PER_MINUTE
-const DRAFT_CONTROL_SELECTOR =
-  'input[type="radio"], input[type="checkbox"], textarea'
+const DRAFT_CONTROL_SELECTOR = 'input[type="radio"], input[type="checkbox"], textarea'
 // Sign-out clears drafts in every tab, because sessionStorage is per tab.
 const SIGN_OUT_CHANNEL_NAME = 'inspection-action-drafts'
 const SIGNED_OUT_MESSAGE = 'signed-out'

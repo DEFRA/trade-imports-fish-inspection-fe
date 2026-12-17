@@ -8,17 +8,12 @@ import {
   STATUS_LABELS,
   STATUS_TAG_CLASSES
 } from './inspection-dashboard-constants.js'
-import {
-  RISK_FLAG_CODES,
-  STATUS_CODES
-} from '../mock-api/consignment-summaries-api.js'
+import { RISK_FLAG_CODES, STATUS_CODES } from '../mock-api/consignment-summaries-api.js'
 
 const DATE_INPUT_PATTERN = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/
 
 const toUtcDate = (date) =>
-  new Date(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
-  )
+  new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
 
 const formatShortDate = (date) =>
   new Intl.DateTimeFormat('en-GB', {
@@ -36,8 +31,7 @@ const formatArrivalDateHeading = (isoDate) =>
     timeZone: 'UTC'
   }).format(new Date(`${isoDate}T00:00:00Z`))
 
-const formatWeightKg = (value) =>
-  new Intl.NumberFormat('en-GB').format(value) + ' kg'
+const formatWeightKg = (value) => new Intl.NumberFormat('en-GB').format(value) + ' kg'
 
 const parseIsoDateInput = (value) => {
   const normalizedValue = String(value || '').trim()
@@ -51,9 +45,7 @@ const parseIsoDateInput = (value) => {
   }
 
   const { year, month, day } = match.groups
-  const parsedDate = new Date(
-    Date.UTC(Number(year), Number(month) - 1, Number(day))
-  )
+  const parsedDate = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)))
   if (
     Number.isNaN(parsedDate.getTime()) ||
     parsedDate.getUTCFullYear() !== Number(year) ||
@@ -127,10 +119,7 @@ const buildDocumentsProvidedText = (consignment) => {
 
   return documentEntries
     .filter((entry) => entry.count > 0)
-    .map(
-      (entry) =>
-        `${entry.count === 1 ? entry.singular : entry.plural} (${entry.count})`
-    )
+    .map((entry) => `${entry.count === 1 ? entry.singular : entry.plural} (${entry.count})`)
 }
 
 const buildCommoditySpeciesSummary = (consignment) => {
@@ -162,12 +151,10 @@ const buildCommoditySpeciesSummary = (consignment) => {
 
 const buildStatusOptions = () => [
   { value: ALL_FILTER_VALUE, text: 'All statuses' },
-  ...STATUS_CODES.filter((statusCode) => statusCode !== 'COMPLETED').map(
-    (statusCode) => ({
-      value: statusCode,
-      text: STATUS_LABELS[statusCode]
-    })
-  )
+  ...STATUS_CODES.filter((statusCode) => statusCode !== 'COMPLETED').map((statusCode) => ({
+    value: statusCode,
+    text: STATUS_LABELS[statusCode]
+  }))
 ]
 
 const buildRiskOptions = () => [
@@ -193,19 +180,14 @@ const mapConsignmentForView = (consignment) => ({
   estimatedArrivalIsoDate: toIsoDate(consignment.estimatedArrival),
   daysUntilArrival: consignment.daysUntilArrival,
   arrivalTimingLabel: formatArrivalTiming(consignment.daysUntilArrival),
-  daysUntilArrivalTagClass: mapDaysUntilArrivalTagClass(
-    consignment.daysUntilArrival
-  ),
+  daysUntilArrivalTagClass: mapDaysUntilArrivalTagClass(consignment.daysUntilArrival),
   commodityCodes: consignment.commodityCodes,
   commoditySpeciesSummary: buildCommoditySpeciesSummary(consignment),
   species: consignment.species,
   declaredWeightDisplay: formatWeightKg(consignment.declaredWeightKg),
   documentsProvidedLines: buildDocumentsProvidedText(consignment),
-  statusLabel:
-    consignment.statusLabelOverride || STATUS_LABELS[consignment.status],
-  statusTagClass:
-    consignment.statusTagClassOverride ||
-    STATUS_TAG_CLASSES[consignment.status],
+  statusLabel: consignment.statusLabelOverride || STATUS_LABELS[consignment.status],
+  statusTagClass: consignment.statusTagClassOverride || STATUS_TAG_CLASSES[consignment.status],
   riskFlags: consignment.riskFlags.map((riskFlagCode) => ({
     code: riskFlagCode,
     text: RISK_FLAG_LABELS[riskFlagCode]

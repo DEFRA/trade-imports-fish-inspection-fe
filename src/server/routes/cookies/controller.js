@@ -7,6 +7,7 @@ export const cookiePolicyController = {
   method: 'GET',
   path: '/cookies',
   options: {
+    auth: false,
     validate: {
       query: Joi.object({
         updated: Joi.boolean().default(false)
@@ -16,10 +17,7 @@ export const cookiePolicyController = {
   handler: function (request, h) {
     return h.view('cookies/policy', {
       pageTitle: 'Cookies',
-      ...cookiesModel(
-        request.query.updated,
-        request.state[config.get('cookieConsent.name')]
-      )
+      ...cookiesModel(request.query.updated, request.state[config.get('cookieConsent.name')])
     })
   }
 }
@@ -28,6 +26,7 @@ export const updateCookiePreferencesController = {
   method: 'POST',
   path: '/cookies',
   options: {
+    auth: false,
     validate: {
       payload: Joi.object().keys({
         analytics: Joi.boolean().required(),

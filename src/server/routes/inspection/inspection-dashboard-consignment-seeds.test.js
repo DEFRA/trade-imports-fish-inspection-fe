@@ -63,9 +63,7 @@ describe('inspection dashboard consignment seeds', () => {
         label: `Inspector status changed to ${STATUS_LABELS[seed.status]}`,
         actor: 'Port Health Authority'
       })
-      expect(Number.isNaN(Date.parse(seed.recentChanges[0].occurredAt))).toBe(
-        false
-      )
+      expect(Number.isNaN(Date.parse(seed.recentChanges[0].occurredAt))).toBe(false)
       statusChangeTimes.add(seed.recentChanges[0].occurredAt)
     }
 
@@ -80,19 +78,15 @@ describe('inspection dashboard consignment seeds', () => {
       expect(seed.commodityCodes.length).toBeGreaterThanOrEqual(2)
       expect(seed.commodityCodes.length).toBeLessThanOrEqual(7)
       expect(seed.commoditySpecies).toHaveLength(seed.commodityCodes.length)
-      expect(
-        new Set(seed.commoditySpecies.map(({ species }) => species)).size
-      ).toBeGreaterThan(1)
-      expect(
-        seed.commoditySpecies.map(({ commodityCode }) => commodityCode)
-      ).toEqual(seed.commodityCodes)
+      expect(new Set(seed.commoditySpecies.map(({ species }) => species)).size).toBeGreaterThan(1)
+      expect(seed.commoditySpecies.map(({ commodityCode }) => commodityCode)).toEqual(
+        seed.commodityCodes
+      )
     }
   })
 
   test('includes five Dover notifications with multiple commodity codes', () => {
-    const doverSeeds = consignmentSeeds.filter((seed) =>
-      seed.id.startsWith('consignment-dover-')
-    )
+    const doverSeeds = consignmentSeeds.filter((seed) => seed.id.startsWith('consignment-dover-'))
     const updatedSeeds = doverSeeds.slice(0, 5)
 
     expect(updatedSeeds).toHaveLength(5)
@@ -100,12 +94,10 @@ describe('inspection dashboard consignment seeds', () => {
       expect(seed.commodityCodes.length).toBeGreaterThanOrEqual(2)
       expect(seed.commodityCodes.length).toBeLessThanOrEqual(7)
       expect(seed.commoditySpecies).toHaveLength(seed.commodityCodes.length)
-      expect(
-        new Set(seed.commoditySpecies.map(({ species }) => species)).size
-      ).toBeGreaterThan(1)
-      expect(
-        seed.commoditySpecies.map(({ commodityCode }) => commodityCode)
-      ).toEqual(seed.commodityCodes)
+      expect(new Set(seed.commoditySpecies.map(({ species }) => species)).size).toBeGreaterThan(1)
+      expect(seed.commoditySpecies.map(({ commodityCode }) => commodityCode)).toEqual(
+        seed.commodityCodes
+      )
     }
   })
 })

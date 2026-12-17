@@ -67,17 +67,13 @@ describe('context and cache', () => {
 
       describe('With valid asset path', () => {
         test('Should provide expected asset path', () => {
-          expect(contextResult.getAssetPath('application.js')).toBe(
-            '/public/application.js'
-          )
+          expect(contextResult.getAssetPath('application.js')).toBe('/public/application.js')
         })
       })
 
       describe('With invalid asset path', () => {
         test('Should provide expected asset', () => {
-          expect(contextResult.getAssetPath('an-image.png')).toBe(
-            '/public/an-image.png'
-          )
+          expect(contextResult.getAssetPath('an-image.png')).toBe('/public/an-image.png')
         })
       })
     })
@@ -96,9 +92,7 @@ describe('context and cache', () => {
       })
 
       test('Should log that the Vite Manifest file is not available', () => {
-        expect(mockLoggerError).toHaveBeenCalledWith(
-          'Vite manifest.json not found'
-        )
+        expect(mockLoggerError).toHaveBeenCalledWith('Vite manifest.json not found')
       })
     })
   })

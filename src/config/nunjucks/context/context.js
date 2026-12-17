@@ -6,10 +6,7 @@ import { createLogger } from '#/server/common/helpers/logging/logger.js'
 
 const logger = createLogger()
 const assetPath = config.get('assetPath')
-const manifestPath = path.join(
-  config.get('root'),
-  '.public/.vite/manifest.json'
-)
+const manifestPath = path.join(config.get('root'), '.public/.vite/manifest.json')
 
 const googleTagManagerKey = config.get('googleAnalytics.googleTagManagerKey')
 if (!googleTagManagerKey && config.get('isProduction')) {

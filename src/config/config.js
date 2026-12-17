@@ -12,7 +12,6 @@ const oneWeekMs = 604800000
 const isProduction = process.env.NODE_ENV === 'production'
 const isTest = process.env.NODE_ENV === 'test'
 const isDevelopment = process.env.NODE_ENV === 'development'
-const mockAuthEnvironments = ['dev', 'test', 'perf-test', 'ext-test']
 
 convict.addFormats(convictFormatWithValidator)
 
@@ -72,14 +71,6 @@ export const config = convict({
     doc: 'If this application running in the test environment',
     format: Boolean,
     default: isTest
-  },
-  authMode: {
-    doc: 'Enable the fictional user picker by default in selected pre-production CDP environments',
-    format: ['disabled', 'mock'],
-    default: mockAuthEnvironments.includes(process.env.ENVIRONMENT)
-      ? 'mock'
-      : 'disabled',
-    env: 'AUTH_MODE'
   },
   log: {
     enabled: {
@@ -163,6 +154,65 @@ export const config = convict({
         default: isProduction,
         env: 'SESSION_COOKIE_SECURE'
       }
+    }
+  },
+  defraId: {
+    wellKnownUrl: {
+      doc: 'The Defra Identity well known URL.',
+      format: String,
+      default:
+        'http://localhost:3007/idphub/b2c/b2c_1a_cui_cpdev_signupsigninsfi/.well-known/openid-configuration',
+      env: 'DEFRA_ID_WELL_KNOWN_URL'
+    },
+    clientId: {
+      doc: 'The Defra Identity client ID.',
+      format: String,
+      default: 'test-client-id',
+      env: 'DEFRA_ID_CLIENT_ID'
+    },
+    clientSecret: {
+      doc: 'The Defra Identity client secret.',
+      format: String,
+      default: 'test-secret',
+      env: 'DEFRA_ID_CLIENT_SECRET'
+    },
+    serviceId: {
+      doc: 'The Defra Identity service ID.',
+      format: String,
+      default: 'trade-imports-fish-inspection-frontend',
+      env: 'DEFRA_ID_SERVICE_ID'
+    },
+    policy: {
+      doc: 'The Defra Identity policy.',
+      format: String,
+      default: 'b2c_1a_cui_cpdev_signupsigninsfi',
+      env: 'DEFRA_ID_POLICY'
+    },
+    redirectUrl: {
+      doc: 'The Defra Identity redirect URl.',
+      format: String,
+      default: 'http://localhost:3000/auth/sign-in-oidc',
+      env: 'DEFRA_ID_REDIRECT_URL'
+    },
+    signOutRedirectUrl: {
+      doc: 'The Defra Identity sign out redirect URl.',
+      format: String,
+      default: 'http://localhost:3000/auth/sign-out-oidc',
+      env: 'DEFRA_ID_SIGN_OUT_REDIRECT_URL'
+    },
+    refreshTokens: {
+      doc: 'True if Defra Identity refresh tokens are enabled.',
+      format: Boolean,
+      default: true,
+      env: 'DEFRA_ID_REFRESH_TOKENS'
+    }
+  },
+  auth: {
+    cookieName: {
+      doc: 'Auth session cookie name. Each frontend uses a distinct name in development so signing in to one does not overwrite another frontend session on localhost.',
+      format: String,
+      default: 'sid',
+      env: 'AUTH_SESSION_COOKIE_NAME'
     }
   },
   redis: {
