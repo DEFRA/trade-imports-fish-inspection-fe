@@ -20,6 +20,12 @@ One-time messages from the consignment action form (validation errors with the s
 
 The read-and-drop step is guarded per process. With the Redis engine, two instances reading the same token at the same instant could both show it, but no record is lost.
 
+## Authentication sessions
+
+The signed-in user is not kept in the Yar session. On sign-in, the profile (`sessionId`, `crn`, `name`, `organisationId`, `organisationName`, `roles`), the `scope` and the Defra ID `token` and `refreshToken` are written to `server.app.cache`, a segment named `auth-sessions` in the same Hapi cache as the Yar session, with the same `session.cache.ttl`. The auth cookie only carries the `sessionId`, and `validateSession` loads the cached entry on every request. When the access token has expired, the tokens are refreshed and the entry is rewritten (see [routes](routes.md#authentication)). Sign-out drops the entry.
+
+The Yar session also holds two short-lived auth values: `redirect` (the post-sign-in destination, removed once used) and `state` (the sign-out state, removed when checked).
+
 ## Cache engine selection
 
 [src/server/common/helpers/session-cache/cache-engine.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/common/helpers/session-cache/cache-engine.js) picks the engine from `session.cache.engine`:

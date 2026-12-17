@@ -34,10 +34,15 @@ Plugins are registered in this order in `createServer()`:
 8. `nunjucksConfig` (`@hapi/vision`): see [views and templates](views-and-templates.md)
 9. `Scooter` (`@hapi/scooter`, user agent parsing)
 10. `csrf` (`@hapi/crumb`): see [security](security.md)
-11. `cookieConsent`: [cookie-consent.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/plugins/cookie-consent.js), see [cookie consent](cookie-consent.md)
-12. `router`: [router.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/plugins/router.js), see [routes](routes.md)
+11. `Cookie` (`@hapi/cookie`): the session cookie authentication scheme used by `authPlugin`
+12. `Bell` (`@hapi/bell`): the OAuth2 login scheme used by `authPlugin` for Defra ID
+13. `cookieConsent`: [cookie-consent.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/plugins/cookie-consent.js), see [cookie consent](cookie-consent.md)
+14. `authPlugin`: [auth.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/plugins/auth.js) registers the `session` and `defra-id` strategies and the default scoped auth. It fetches the Defra ID discovery document, so the server fails to start if that request fails. See [routes](routes.md#authentication).
+15. `router`: [router.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/plugins/router.js), see [routes](routes.md)
 
-After registration, `server.ext('onPreResponse', catchAll)` installs the error handler from [errors.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/common/helpers/errors.js). Error responses render the `error/index` view with a message derived from the status code. Server errors (5xx) are logged with the request logger.
+After the plugins are registered, `server.app.cache` is created: a cache segment named `auth-sessions` on the same cache as the Yar session, with the same `session.cache.ttl`. It holds the signed-in user's profile and tokens (see [sessions and caching](sessions-and-caching.md#authentication-sessions)).
+
+Before registration, `server.ext('onPreResponse', catchAll)` installs the error handler from [errors.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/common/helpers/errors.js). Error responses render the `error/index` view with a message derived from the status code. Server errors (5xx) are logged with the request logger.
 
 ## Notes
 
