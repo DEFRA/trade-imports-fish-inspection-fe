@@ -19,7 +19,10 @@ export function buildProfile(token) {
 function getRolesForOrganisation(organisationId, roles = []) {
   return roles
     .map((entry) => entry.split(':'))
-    .filter(([relationshipId, , status]) => relationshipId === organisationId && status === ROLE_STATUS_ACTIVE)
+    .filter(
+      ([relationshipId, , status]) =>
+        relationshipId === organisationId && status === ROLE_STATUS_ACTIVE
+    )
     .map(([, role]) => role)
 }
 
