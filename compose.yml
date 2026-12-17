@@ -17,7 +17,7 @@ services:
       SECURE_COOKIE: false
       AUTH_MODE: mock
       AUTH_PASSWORD: Password123
-      WELL_KNOWN_API_HOST_OVERRIDE: http://defra-id-stub:3007
+      WELL_KNOWN_API_HOST_OVERRIDE: http://host.docker.internal:3007
     healthcheck:
       test: ['CMD', 'curl', '-f', 'http://localhost:3007/health']
     networks:
@@ -42,7 +42,7 @@ services:
       SESSION_COOKIE_SECURE: false
       USE_SINGLE_INSTANCE_CACHE: true
       REDIS_TLS: false
-      DEFRA_ID_WELL_KNOWN_URL: http://defra-id-stub:3007/idphub/b2c/b2c_1a_cui_cpdev_signupsigninsfi/.well-known/openid-configuration
+      DEFRA_ID_WELL_KNOWN_URL: http://host.docker.internal:3007/idphub/b2c/b2c_1a_cui_cpdev_signupsigninsfi/.well-known/openid-configuration
     networks:
       - cdp-tenant
 
