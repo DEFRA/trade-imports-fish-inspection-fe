@@ -36,8 +36,7 @@ const initializeActionOptions = (actionSyncers) => {
     extra.id = `${radios.closest('[data-action-radios]').id}-additional`
 
     const divider = document.createElement('hr')
-    divider.className =
-      'govuk-section-break govuk-section-break--m govuk-section-break--visible'
+    divider.className = 'govuk-section-break govuk-section-break--m govuk-section-break--visible'
 
     const more = document.createElement('button')
     more.type = 'button'
@@ -77,9 +76,7 @@ const initializeActionOptions = (actionSyncers) => {
 
     more.addEventListener('click', () => {
       setExpanded(true)
-      const selectedItem = additionalItems.find((item) =>
-        item.querySelector('input:checked')
-      )
+      const selectedItem = additionalItems.find((item) => item.querySelector('input:checked'))
       const focusItem = selectedItem ?? additionalItems[0]
       focusItem.querySelector('input').focus()
     })
@@ -97,33 +94,25 @@ const initializeDeclarations = (actionSyncers) => {
     .querySelectorAll('[data-action-declaration], [data-action-content]')
     .forEach((declaration) => {
       const form = declaration.closest('form')
-      const actionRadios = form.querySelectorAll(
-        'input[name="inspection-action"]'
-      )
+      const actionRadios = form.querySelectorAll('input[name="inspection-action"]')
       const requiresOutcome = 'requiresOutcome' in declaration.dataset
       const outcomeRadios = requiresOutcome
         ? form.querySelectorAll('input[name="documentary-check-outcome"]')
         : []
       const updateVisibility = () => {
         const actions = (
-          declaration.dataset.actionDeclaration ||
-          declaration.dataset.actionContent
+          declaration.dataset.actionDeclaration || declaration.dataset.actionContent
         ).split(' ')
         const selected = Array.from(actionRadios).find((radio) => radio.checked)
-        const outcomeSelected =
-          !requiresOutcome || Array.from(outcomeRadios).some((r) => r.checked)
+        const outcomeSelected = !requiresOutcome || Array.from(outcomeRadios).some((r) => r.checked)
         declaration.classList.toggle(
           CONDITIONAL_VISIBLE_CLASS,
           actions.includes(selected?.value) && outcomeSelected
         )
       }
 
-      actionRadios.forEach((radio) =>
-        radio.addEventListener('change', updateVisibility)
-      )
-      outcomeRadios.forEach((radio) =>
-        radio.addEventListener('change', updateVisibility)
-      )
+      actionRadios.forEach((radio) => radio.addEventListener('change', updateVisibility))
+      outcomeRadios.forEach((radio) => radio.addEventListener('change', updateVisibility))
       updateVisibility()
       actionSyncers.push(updateVisibility)
       enhancedForms.add(form)
@@ -186,23 +175,18 @@ const ACTION_ERROR_RULES = [
     }
 ]
 
-const getFormControls = (actionForm) =>
-  Array.from(actionForm.querySelectorAll('input, textarea'))
+const getFormControls = (actionForm) => Array.from(actionForm.querySelectorAll('input, textarea'))
 
 const getNotesControl = (actionForm) =>
-  getFormControls(actionForm).find(
-    (control) => control.name === 'inspection-action-notes'
-  )
+  getFormControls(actionForm).find((control) => control.name === 'inspection-action-notes')
 
 const getCheckedValue = (actionForm, name) =>
-  getFormControls(actionForm).find(
-    (control) => control.name === name && control.checked
-  )?.value ?? ''
+  getFormControls(actionForm).find((control) => control.name === name && control.checked)?.value ??
+  ''
 
 const isDeclarationConfirmed = (actionForm, name) =>
   getFormControls(actionForm).some(
-    (control) =>
-      control.name === name && control.checked && control.value === 'confirmed'
+    (control) => control.name === name && control.checked && control.value === 'confirmed'
   )
 
 // Mirrors the validation rules in inspection-consignment-action-service.js.
@@ -269,24 +253,18 @@ const initializeActionValidation = (actionForm) => {
   // over the limit. Blocking stops the server from validating, so the error
   // summary lists every error the server would report, in one box.
   // Without a limit in the markup, the notes are not checked against one.
-  const notesMaxLength =
-    Number(actionForm.dataset.notesMaxLength) || Number.POSITIVE_INFINITY
+  const notesMaxLength = Number(actionForm.dataset.notesMaxLength) || Number.POSITIVE_INFINITY
   // Reuses the server error summary when the page already has one, so only one
   // error box is shown.
   let actionErrorSummary = null
   const showActionErrors = () => {
     if (!actionErrorSummary) {
       actionErrorSummary =
-        document.querySelector('[data-action-errors]') ??
-        createActionErrorSummary()
+        document.querySelector('[data-action-errors]') ?? createActionErrorSummary()
     }
-    renderActionErrors(
-      actionErrorSummary,
-      getActionErrors(actionForm, notesMaxLength)
-    )
+    renderActionErrors(actionErrorSummary, getActionErrors(actionForm, notesMaxLength))
   }
-  const isNotesOverLimit = () =>
-    (getNotesControl(actionForm)?.value.length ?? 0) > notesMaxLength
+  const isNotesOverLimit = () => (getNotesControl(actionForm)?.value.length ?? 0) > notesMaxLength
 
   return {
     isNotesOverLimit,
@@ -295,9 +273,7 @@ const initializeActionValidation = (actionForm) => {
 }
 
 const initializeActionForm = (actionSyncers) => {
-  const actionForm = document
-    .querySelector('[data-action-radios]')
-    ?.closest('form')
+  const actionForm = document.querySelector('[data-action-radios]')?.closest('form')
   if (!actionForm) {
     return null
   }
@@ -335,22 +311,20 @@ const initializeActionForm = (actionSyncers) => {
 }
 
 const initializeOutcomeReset = () => {
-  document
-    .querySelectorAll('input[name="inspection-action"]')
-    .forEach((radio) => {
-      radio.addEventListener('change', () => {
-        if (radio.value === ISSUE_DECISION_ACTION) {
-          return
-        }
-        document
-          .querySelectorAll(
-            'input[name="documentary-check-outcome"], [data-action-declaration] input[type="checkbox"]'
-          )
-          .forEach((control) => {
-            control.checked = false
-          })
-      })
+  document.querySelectorAll('input[name="inspection-action"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      if (radio.value === ISSUE_DECISION_ACTION) {
+        return
+      }
+      document
+        .querySelectorAll(
+          'input[name="documentary-check-outcome"], [data-action-declaration] input[type="checkbox"]'
+        )
+        .forEach((control) => {
+          control.checked = false
+        })
     })
+  })
 }
 
 export const initializeInspectionActionForm = () => {

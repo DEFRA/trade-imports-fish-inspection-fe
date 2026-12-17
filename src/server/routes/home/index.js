@@ -4,28 +4,9 @@ import {
   consignmentActionController,
   notificationHistoryController,
   evidenceController,
-  catchCertificatePdfController,
-  accountController,
-  signOutController,
-  mockAuthController,
-  mockAuthEnabled
+  catchCertificatePdfController
 } from './controller.js'
 import { createActionFlashStore } from './action-flash.js'
-
-const mockAuthRoutes = mockAuthEnabled
-  ? [
-      {
-        method: 'GET',
-        path: '/mock-auth',
-        ...mockAuthController.select
-      },
-      {
-        method: 'POST',
-        path: '/mock-auth',
-        ...mockAuthController.login
-      }
-    ]
-  : []
 
 /**
  * Sets up the routes used in the home page.
@@ -37,7 +18,6 @@ export const home = {
     register(server) {
       server.app.actionFlash = createActionFlashStore(server)
       server.route([
-        ...mockAuthRoutes,
         {
           method: 'GET',
           path: '/',
@@ -74,16 +54,6 @@ export const home = {
           method: 'GET',
           path: '/inspection/{reference}/evidence/catch-certificate/{id}/file',
           ...catchCertificatePdfController
-        },
-        {
-          method: 'GET',
-          path: '/account',
-          ...accountController
-        },
-        {
-          method: 'POST',
-          path: '/sign-out',
-          ...signOutController
         }
       ])
     }

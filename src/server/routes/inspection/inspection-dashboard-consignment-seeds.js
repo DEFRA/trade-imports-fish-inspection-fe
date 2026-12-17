@@ -3,9 +3,9 @@ import {
   ADDITIONAL_DOVER_BASE_WEIGHT_KG,
   ADDITIONAL_DOVER_REFERENCE_START,
   ADDITIONAL_DOVER_WEIGHT_INCREMENT_KG,
-  ADDITIONAL_FELIXSTOWE_BASE_WEIGHT_KG,
-  ADDITIONAL_FELIXSTOWE_REFERENCE_START,
-  ADDITIONAL_FELIXSTOWE_WEIGHT_INCREMENT_KG,
+  ADDITIONAL_GRIMSBY_BASE_WEIGHT_KG,
+  ADDITIONAL_GRIMSBY_REFERENCE_START,
+  ADDITIONAL_GRIMSBY_WEIGHT_INCREMENT_KG,
   CONTAINER_SERIAL_DIGITS,
   DOCUMENT_COUNT_CYCLE,
   GENERATED_IMO_NUMBER_START,
@@ -13,7 +13,7 @@ import {
   STATUS_CHANGE_HASH_MULTIPLIER
 } from './inspection-dashboard-consignment-seed-generator-controls.js'
 import { STATUS_LABELS } from './services/inspection-dashboard-constants.js'
-import felixstoweConsignmentSeeds from './felixstoweConsignmentSeeds.js'
+import grimsbyConsignmentSeeds from './grimsbyConsignmentSeeds.js'
 import {
   ATLANTIC_SEAFOODS,
   ATLANTIC_TUNA_IMPORTS,
@@ -115,33 +115,27 @@ const importerEoris = {
   'Channel Fish Traders Ltd': 'GB901234567890'
 }
 
-const additionalConsignmentSeeds = pairedArrivalSeeds.map(
-  ([arrivalOffsetDays, status], index) => {
-    const referenceNumber = ADDITIONAL_FELIXSTOWE_REFERENCE_START + index
-    return {
-      id: `consignment-${referenceNumber}`,
-      reference: `GB-IUU-2026-${referenceNumber}`,
-      importer: additionalImporters[index % additionalImporters.length],
-      originCountry: additionalOrigins[index % additionalOrigins.length],
-      arrivalOffsetDays,
-      arrivalTime:
-        additionalArrivalTimes[index % additionalArrivalTimes.length],
-      commodityCodes: [
-        additionalCommodityCodes[index % additionalCommodityCodes.length]
-      ],
-      species: additionalSpecies[index],
-      declaredWeightKg:
-        ADDITIONAL_FELIXSTOWE_BASE_WEIGHT_KG +
-        index * ADDITIONAL_FELIXSTOWE_WEIGHT_INCREMENT_KG,
-      catchCertificateCount: 1 + (index % 2),
-      processingStatementCount: index % DOCUMENT_COUNT_CYCLE,
-      nmdCount: index % 2,
-      additionalDocumentCount: index % DOCUMENT_COUNT_CYCLE,
-      status,
-      riskFlags: index % 4 === 0 ? ['MISSING_EVIDENCE'] : []
-    }
+const additionalConsignmentSeeds = pairedArrivalSeeds.map(([arrivalOffsetDays, status], index) => {
+  const referenceNumber = ADDITIONAL_GRIMSBY_REFERENCE_START + index
+  return {
+    id: `consignment-${referenceNumber}`,
+    reference: `GB-IUU-2026-${referenceNumber}`,
+    importer: additionalImporters[index % additionalImporters.length],
+    originCountry: additionalOrigins[index % additionalOrigins.length],
+    arrivalOffsetDays,
+    arrivalTime: additionalArrivalTimes[index % additionalArrivalTimes.length],
+    commodityCodes: [additionalCommodityCodes[index % additionalCommodityCodes.length]],
+    species: additionalSpecies[index],
+    declaredWeightKg:
+      ADDITIONAL_GRIMSBY_BASE_WEIGHT_KG + index * ADDITIONAL_GRIMSBY_WEIGHT_INCREMENT_KG,
+    catchCertificateCount: 1 + (index % 2),
+    processingStatementCount: index % DOCUMENT_COUNT_CYCLE,
+    nmdCount: index % 2,
+    additionalDocumentCount: index % DOCUMENT_COUNT_CYCLE,
+    status,
+    riskFlags: index % 4 === 0 ? ['MISSING_EVIDENCE'] : []
   }
-)
+})
 
 const doverConsignmentSeeds = [
   {
@@ -210,67 +204,53 @@ const doverConsignmentSeeds = [
   }
 ]
 
-const additionalDoverConsignmentSeeds = Array.from(
-  { length: 40 },
-  (_, index) => {
-    const [arrivalOffsetDays, status] =
-      pairedArrivalSeeds[index % pairedArrivalSeeds.length]
-    const referenceNumber = ADDITIONAL_DOVER_REFERENCE_START + index
-    const commodityCodes =
-      index < MULTI_COMMODITY_SEED_COUNT
-        ? [
-            additionalCommodityCodes[index % additionalCommodityCodes.length],
-            additionalCommodityCodes[
-              (index + 1) % additionalCommodityCodes.length
-            ]
-          ]
-        : [additionalCommodityCodes[index % additionalCommodityCodes.length]]
-    return {
-      id: `consignment-dover-${referenceNumber}`,
-      reference: `GB-IUU-2026-${referenceNumber}`,
-      importer: additionalImporters[index % additionalImporters.length],
-      originCountry: additionalOrigins[index % additionalOrigins.length],
-      arrivalOffsetDays,
-      arrivalTime:
-        additionalArrivalTimes[index % additionalArrivalTimes.length],
-      port: 'Dover',
-      portId: 'DOVER',
-      notificationStatus: 'SUBMITTED',
-      commodityCodes,
-      ...(index < MULTI_COMMODITY_SEED_COUNT && {
-        commoditySpecies: commodityCodes.map(
-          (commodityCode, commodityIndex) => ({
-            commodityCode,
-            species:
-              additionalSpecies[
-                (index + commodityIndex) % additionalSpecies.length
-              ],
-            weight: `${new Intl.NumberFormat('en-GB').format(
-              Math.round(
-                (ADDITIONAL_DOVER_BASE_WEIGHT_KG +
-                  index * ADDITIONAL_DOVER_WEIGHT_INCREMENT_KG) /
-                  commodityCodes.length
-              )
-            )} kg`
-          })
-        )
-      }),
-      species: additionalSpecies[index % additionalSpecies.length],
-      declaredWeightKg:
-        ADDITIONAL_DOVER_BASE_WEIGHT_KG +
-        index * ADDITIONAL_DOVER_WEIGHT_INCREMENT_KG,
-      catchCertificateCount: 1 + (index % 2),
-      processingStatementCount: index % DOCUMENT_COUNT_CYCLE,
-      nmdCount: index % 2,
-      additionalDocumentCount: index % DOCUMENT_COUNT_CYCLE,
-      status,
-      riskFlags: index % 4 === 0 ? ['MISSING_EVIDENCE'] : []
-    }
+const additionalDoverConsignmentSeeds = Array.from({ length: 40 }, (_, index) => {
+  const [arrivalOffsetDays, status] = pairedArrivalSeeds[index % pairedArrivalSeeds.length]
+  const referenceNumber = ADDITIONAL_DOVER_REFERENCE_START + index
+  const commodityCodes =
+    index < MULTI_COMMODITY_SEED_COUNT
+      ? [
+          additionalCommodityCodes[index % additionalCommodityCodes.length],
+          additionalCommodityCodes[(index + 1) % additionalCommodityCodes.length]
+        ]
+      : [additionalCommodityCodes[index % additionalCommodityCodes.length]]
+  return {
+    id: `consignment-dover-${referenceNumber}`,
+    reference: `GB-IUU-2026-${referenceNumber}`,
+    importer: additionalImporters[index % additionalImporters.length],
+    originCountry: additionalOrigins[index % additionalOrigins.length],
+    arrivalOffsetDays,
+    arrivalTime: additionalArrivalTimes[index % additionalArrivalTimes.length],
+    port: 'Dover',
+    portId: 'DOVER',
+    notificationStatus: 'SUBMITTED',
+    commodityCodes,
+    ...(index < MULTI_COMMODITY_SEED_COUNT && {
+      commoditySpecies: commodityCodes.map((commodityCode, commodityIndex) => ({
+        commodityCode,
+        species: additionalSpecies[(index + commodityIndex) % additionalSpecies.length],
+        weight: `${new Intl.NumberFormat('en-GB').format(
+          Math.round(
+            (ADDITIONAL_DOVER_BASE_WEIGHT_KG + index * ADDITIONAL_DOVER_WEIGHT_INCREMENT_KG) /
+              commodityCodes.length
+          )
+        )} kg`
+      }))
+    }),
+    species: additionalSpecies[index % additionalSpecies.length],
+    declaredWeightKg:
+      ADDITIONAL_DOVER_BASE_WEIGHT_KG + index * ADDITIONAL_DOVER_WEIGHT_INCREMENT_KG,
+    catchCertificateCount: 1 + (index % 2),
+    processingStatementCount: index % DOCUMENT_COUNT_CYCLE,
+    nmdCount: index % 2,
+    additionalDocumentCount: index % DOCUMENT_COUNT_CYCLE,
+    status,
+    riskFlags: index % 4 === 0 ? ['MISSING_EVIDENCE'] : []
   }
-)
+})
 
 const allConsignmentSeeds = [
-  ...felixstoweConsignmentSeeds,
+  ...grimsbyConsignmentSeeds,
   ...additionalConsignmentSeeds,
   ...doverConsignmentSeeds,
   ...additionalDoverConsignmentSeeds
@@ -279,8 +259,7 @@ const allConsignmentSeeds = [
 const getStatusChangeTime = (id) => {
   let hash = 0
   for (const character of id) {
-    hash =
-      (hash * STATUS_CHANGE_HASH_MULTIPLIER + character.codePointAt(0)) >>> 0
+    hash = (hash * STATUS_CHANGE_HASH_MULTIPLIER + character.codePointAt(0)) >>> 0
   }
 
   const minutesAfterEightAm = hash % (10 * 60)
@@ -324,8 +303,7 @@ export default allConsignmentSeeds.map((seed, index) => {
         : seed.vesselName,
     imoNumber: seed.imoNumber || String(GENERATED_IMO_NUMBER_START + index),
     containerNumber:
-      seed.containerNumber ||
-      `TIFU${String(index + 1).padStart(CONTAINER_SERIAL_DIGITS, '0')}`,
+      seed.containerNumber || `TIFU${String(index + 1).padStart(CONTAINER_SERIAL_DIGITS, '0')}`,
     importerEori
   }
 })

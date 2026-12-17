@@ -24,8 +24,7 @@ const createSlowPolicy = () => {
 const createRequest = (sessionId = 'session-1', scope = 'scope-1') => ({
   yar: {
     id: sessionId,
-    get: (name) =>
-      name === 'inspection-action-flash-scope' ? scope : undefined
+    get: (name) => (name === 'inspection-action-flash-scope' ? scope : undefined)
   }
 })
 
@@ -82,26 +81,17 @@ describe('#createActionFlashStore', () => {
     ['another consignment', createRequest(), 'REF-2'],
     ['another session', createRequest('session-2'), 'REF-1'],
     ['another sign-in', createRequest('session-1', 'scope-2'), 'REF-1']
-  ])(
-    'does not return a record to %s',
-    async (_name, otherRequest, reference) => {
-      const token = await store.saveSuccess(createRequest(), 'REF-1')
+  ])('does not return a record to %s', async (_name, otherRequest, reference) => {
+    const token = await store.saveSuccess(createRequest(), 'REF-1')
 
-      expect(
-        await store.takeSuccess(otherRequest, reference, token)
-      ).toBeUndefined()
-      expect(await store.takeSuccess(createRequest(), 'REF-1', token)).toBe(
-        'REF-1'
-      )
-    }
-  )
+    expect(await store.takeSuccess(otherRequest, reference, token)).toBeUndefined()
+    expect(await store.takeSuccess(createRequest(), 'REF-1', token)).toBe('REF-1')
+  })
 
   test.each([undefined, '', 'not-a-token', ['a'], 'x'.repeat(500)])(
     'ignores the invalid token %j',
     async (token) => {
-      expect(
-        await store.takeSuccess(createRequest(), 'REF-1', token)
-      ).toBeUndefined()
+      expect(await store.takeSuccess(createRequest(), 'REF-1', token)).toBeUndefined()
     }
   )
 })

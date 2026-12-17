@@ -3,7 +3,7 @@ import { buildInspectionConsignmentViewModel } from './inspection-consignment-se
 describe('inspection consignment view model', () => {
   test('shows document references including the exporting country code', () => {
     const consignment = buildInspectionConsignmentViewModel(
-      'DOVER',
+      'b3f1a2d4-5e68-4c1b-9a37-2d8e4f6a1c05',
       'GB-IUU-2026-21002',
       new Date('2026-11-18T12:00:00.000Z')
     )
@@ -24,7 +24,7 @@ describe('inspection consignment view model', () => {
 
   test('does not link references for other evidence types', () => {
     const consignment = buildInspectionConsignmentViewModel(
-      'FELIXSTOWE',
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
       'GB-IUU-2026-11003',
       new Date('2026-11-18T12:00:00.000Z')
     )
@@ -40,7 +40,7 @@ describe('inspection consignment view model', () => {
 
   test('does not show references for documents that were not supplied', () => {
     const consignment = buildInspectionConsignmentViewModel(
-      'DOVER',
+      'b3f1a2d4-5e68-4c1b-9a37-2d8e4f6a1c05',
       'GB-IUU-2026-21002',
       new Date('2026-11-18T12:00:00.000Z')
     )

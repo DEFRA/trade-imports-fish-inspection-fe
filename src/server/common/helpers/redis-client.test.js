@@ -44,21 +44,18 @@ describe('#buildRedisClient', () => {
     })
 
     test('Should instantiate a Redis Cluster client', () => {
-      expect(Cluster).toHaveBeenCalledWith(
-        [{ host: '127.0.0.1', port: 6379 }],
-        {
-          dnsLookup: expect.any(Function),
-          keyPrefix: 'trade-imports-fish-inspection-fe:',
-          redisOptions: {
-            db: 0,
-            enableReadyCheck: false,
-            password: 'pass',
-            tls: {},
-            username: 'user'
-          },
-          slotsRefreshTimeout: 10000
-        }
-      )
+      expect(Cluster).toHaveBeenCalledWith([{ host: '127.0.0.1', port: 6379 }], {
+        dnsLookup: expect.any(Function),
+        keyPrefix: 'trade-imports-fish-inspection-fe:',
+        redisOptions: {
+          db: 0,
+          enableReadyCheck: false,
+          password: 'pass',
+          tls: {},
+          username: 'user'
+        },
+        slotsRefreshTimeout: 10000
+      })
     })
   })
 })

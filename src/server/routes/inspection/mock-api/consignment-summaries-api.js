@@ -59,9 +59,7 @@ const statusCodeSet = new Set(STATUS_CODES)
 const riskFlagCodeSet = new Set(RISK_FLAG_CODES)
 
 const toUtcDate = (date) =>
-  new Date(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
-  )
+  new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
 
 const addDays = (date, dayOffset) => {
   const nextDate = new Date(date)
@@ -70,9 +68,7 @@ const addDays = (date, dayOffset) => {
 }
 
 const getDifferenceInDays = (laterDate, earlierDate) => {
-  return Math.round(
-    (laterDate.getTime() - earlierDate.getTime()) / MILLISECONDS_PER_DAY
-  )
+  return Math.round((laterDate.getTime() - earlierDate.getTime()) / MILLISECONDS_PER_DAY)
 }
 
 const assertPositiveInteger = (value, fieldName, reference) => {
@@ -88,13 +84,7 @@ const assertSeedIsObject = (seed) => {
 }
 
 const assertRequiredFields = (seed) => {
-  if (
-    !seed.id ||
-    !seed.reference ||
-    !seed.importer ||
-    !seed.originCountry ||
-    !seed.species
-  ) {
+  if (!seed.id || !seed.reference || !seed.importer || !seed.originCountry || !seed.species) {
     throw new Error(
       `Missing required consignment data for ${seed.reference || seed.id || 'unknown reference'}`
     )
@@ -103,24 +93,17 @@ const assertRequiredFields = (seed) => {
 
 const assertArrivalDate = (seed) => {
   if (!seed.arrivalDate && !Number.isInteger(seed.arrivalOffsetDays)) {
-    throw new Error(
-      `arrivalOffsetDays must be an integer for ${seed.reference}`
-    )
+    throw new Error(`arrivalOffsetDays must be an integer for ${seed.reference}`)
   }
 
-  if (
-    seed.arrivalDate &&
-    Number.isNaN(Date.parse(seed.arrivalDate + 'T00:00:00Z'))
-  ) {
+  if (seed.arrivalDate && Number.isNaN(Date.parse(seed.arrivalDate + 'T00:00:00Z'))) {
     throw new Error(`Invalid arrivalDate for ${seed.reference}`)
   }
 }
 
 const assertCommodityCodes = (seed) => {
   if (!Array.isArray(seed.commodityCodes) || seed.commodityCodes.length === 0) {
-    throw new Error(
-      `commodityCodes must be a non-empty array for ${seed.reference}`
-    )
+    throw new Error(`commodityCodes must be a non-empty array for ${seed.reference}`)
   }
 }
 
@@ -143,27 +126,11 @@ const assertRiskFlags = (seed) => {
 }
 
 const assertDocumentCounts = (seed) => {
-  assertPositiveInteger(
-    seed.declaredWeightKg,
-    'declaredWeightKg',
-    seed.reference
-  )
-  assertPositiveInteger(
-    seed.catchCertificateCount,
-    'catchCertificateCount',
-    seed.reference
-  )
-  assertPositiveInteger(
-    seed.processingStatementCount,
-    'processingStatementCount',
-    seed.reference
-  )
+  assertPositiveInteger(seed.declaredWeightKg, 'declaredWeightKg', seed.reference)
+  assertPositiveInteger(seed.catchCertificateCount, 'catchCertificateCount', seed.reference)
+  assertPositiveInteger(seed.processingStatementCount, 'processingStatementCount', seed.reference)
   assertPositiveInteger(seed.nmdCount, 'nmdCount', seed.reference)
-  assertPositiveInteger(
-    seed.additionalDocumentCount,
-    'additionalDocumentCount',
-    seed.reference
-  )
+  assertPositiveInteger(seed.additionalDocumentCount, 'additionalDocumentCount', seed.reference)
 }
 
 const assertSeedValid = (seed) => {
@@ -198,13 +165,10 @@ const buildConsignmentSummary = (seed, startOfToday) => {
     {
       commodityCode: seed.commodityCodes[0],
       species: seed.species,
-      weight:
-        new Intl.NumberFormat('en-GB').format(seed.declaredWeightKg) + ' kg'
+      weight: new Intl.NumberFormat('en-GB').format(seed.declaredWeightKg) + ' kg'
     }
   ]
-  const commodityCodes = [
-    ...new Set(commoditySpecies.map((item) => item.commodityCode))
-  ]
+  const commodityCodes = [...new Set(commoditySpecies.map((item) => item.commodityCode))]
 
   return {
     id: seed.id,
@@ -230,7 +194,7 @@ const buildConsignmentSummary = (seed, startOfToday) => {
     additionalDocumentCount: seed.additionalDocumentCount,
     status: seed.status,
     riskFlags: seed.riskFlags,
-    portId: seed.portId || 'FELIXSTOWE',
+    portId: seed.portId || 'GRIMSBY',
     notificationStatus: seed.notificationStatus || 'SUBMITTED',
     riskNotes: seed.riskNotes || '',
     warningText: seed.warningText,
@@ -252,7 +216,7 @@ const listConsignmentSummaries = (portId, today = new Date()) => {
   return consignmentSummarySeeds
     .filter(
       (seed) =>
-        (seed?.portId || 'FELIXSTOWE') === portId &&
+        (seed?.portId || 'GRIMSBY') === portId &&
         (seed?.notificationStatus || 'SUBMITTED') === 'SUBMITTED'
     )
     .map((seed) => buildConsignmentSummary(seed, startOfToday))

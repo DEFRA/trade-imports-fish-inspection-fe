@@ -68,9 +68,7 @@ function deleteGoogleAnalyticsCookies() {
 
   for (const cookie of allCookies) {
     const cookieName = cookie.split('=')[0].trim()
-    const isGaCookie = GA_COOKIE_PREFIXES.some((prefix) =>
-      cookieName.startsWith(prefix)
-    )
+    const isGaCookie = GA_COOKIE_PREFIXES.some((prefix) => cookieName.startsWith(prefix))
 
     if (isGaCookie) {
       // Delete without domain (covers exact hostname match)
@@ -143,9 +141,7 @@ export default {
     }
 
     // If GTM isn't loaded but GA cookies exist, they're stale — remove them
-    const gtmScript = document.querySelector(
-      'script[src*="googletagmanager.com/gtm.js"]'
-    )
+    const gtmScript = document.querySelector('script[src*="googletagmanager.com/gtm.js"]')
 
     if (!gtmScript) {
       deleteGoogleAnalyticsCookies()

@@ -12,8 +12,7 @@ const ARRIVAL_YELLOW_TAG_MAX_DAYS = 8
 const STATUS_LABELS = {
   REQUIRES_DOCUMENT_CHECK: 'Requires document check',
   IN_PROGRESS: 'In progress',
-  REQUEST_ADDITIONAL_INFORMATION:
-    'Request Additional Information from Importer',
+  REQUEST_ADDITIONAL_INFORMATION: 'Request Additional Information from Importer',
   REFERRED_TO_MMO: 'Referred To MMO',
   COMPLETED: 'Completed',
   REQUIRES_PHYSICAL_INSPECTION: 'Requires physical inspection',
@@ -47,9 +46,7 @@ const RISK_FLAG_LABELS = {
 const hasEvidenceIssues = (consignment) => consignment.riskFlags.length > 0
 
 const hasMismatch = (consignment) =>
-  consignment.riskFlags.some(
-    (flag) => flag === 'COMMODITY_MISMATCH' || flag === 'WEIGHT_MISMATCH'
-  )
+  consignment.riskFlags.some((flag) => flag === 'COMMODITY_MISMATCH' || flag === 'WEIGHT_MISMATCH')
 
 const QUICK_FILTER_GROUPS = [
   {

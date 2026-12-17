@@ -24,9 +24,7 @@ describe('#errors', () => {
       url: '/non-existent-path'
     })
 
-    expect(result).toEqual(
-      expect.stringContaining('Page not found | Fish import inspection')
-    )
+    expect(result).toEqual(expect.stringContaining('Page not found | Fish import inspection'))
     expect(statusCode).toBe(statusCodes.notFound)
   })
 
@@ -72,9 +70,7 @@ describe('#errors', () => {
 
       expect(notFound.statusCode).toBe(statusCodes.notFound)
       expect(errorPage('.govuk-cookie-banner').length).toBe(0)
-      expect(
-        notFound.request.response.source.context.cookiesPolicy
-      ).toMatchObject({
+      expect(notFound.request.response.source.context.cookiesPolicy).toMatchObject({
         confirmed: true,
         analytics
       })
@@ -172,8 +168,6 @@ describe('#catchAll', () => {
       heading: statusCodes.internalServerError,
       message: 'Something went wrong'
     })
-    expect(mockToolkitCode).toHaveBeenCalledWith(
-      statusCodes.internalServerError
-    )
+    expect(mockToolkitCode).toHaveBeenCalledWith(statusCodes.internalServerError)
   })
 })
