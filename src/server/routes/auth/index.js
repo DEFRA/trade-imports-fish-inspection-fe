@@ -22,7 +22,7 @@ export const authRoutes = {
           handler: authController.signInOidc
         },
         {
-          method: 'GET',
+          method: 'POST',
           path: '/auth/sign-out',
           options: { auth: { mode: 'try' } },
           handler: authController.signOut
