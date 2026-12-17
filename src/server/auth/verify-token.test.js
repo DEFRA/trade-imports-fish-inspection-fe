@@ -12,6 +12,7 @@ vi.mock('./get-oidc-config.js', () => ({
 }))
 
 const ISSUER = 'http://idp/issuer'
+const KID = 'test-key'
 
 const createKeys = () => {
   const { publicKey, privateKey } = generateKeyPairSync('rsa', {
@@ -19,12 +20,12 @@ const createKeys = () => {
   })
 
   return {
-    jwk: publicKey.export({ format: 'jwk' }),
+    jwk: { ...publicKey.export({ format: 'jwk' }), kid: KID },
     privatePem: privateKey.export({ type: 'pkcs8', format: 'pem' })
   }
 }
 
-const sign = (privatePem, claims = {}) =>
+const sign = (privatePem, claims = {}, kid = KID) =>
   Jwt.token.generate(
     {
       aud: config.get('defraId.clientId'),
@@ -32,7 +33,8 @@ const sign = (privatePem, claims = {}) =>
       exp: Math.floor(Date.now() / 1000) + 600,
       ...claims
     },
-    { key: privatePem, algorithm: 'RS256' }
+    { key: privatePem, algorithm: 'RS256' },
+    { header: { kid } }
   )
 
 describe('#verifyToken', () => {
@@ -71,6 +73,19 @@ describe('#verifyToken', () => {
 
   test('rejects a token from another issuer', async () => {
     await expect(verifyToken(sign(keys.privatePem, { iss: 'http://evil' }))).rejects.toThrow()
+  })
+
+  test('verifies against the key matching the token kid, not the first key', async () => {
+    const other = createKeys()
+    Wreck.get.mockResolvedValue({ payload: { keys: [{ ...other.jwk, kid: 'other' }, keys.jwk] } })
+
+    await expect(verifyToken(sign(keys.privatePem))).resolves.toBeUndefined()
+  })
+
+  test('rejects a token whose kid is not published', async () => {
+    await expect(verifyToken(sign(keys.privatePem, {}, 'unknown'))).rejects.toThrow(
+      'No signing key found for token'
+    )
   })
 
   test('rejects a malformed token', async () => {

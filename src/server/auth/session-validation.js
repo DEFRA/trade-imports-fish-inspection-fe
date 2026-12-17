@@ -13,7 +13,7 @@ export async function validateSession(request, session) {
   }
 
   if (isTokenExpired(userSession.token)) {
-    const refreshed = await tryRefreshSession(cache, session.sessionId, userSession)
+    const refreshed = await tryRefreshSession(request, session.sessionId, userSession)
 
     if (!refreshed) {
       return { isValid: false }
@@ -34,7 +34,7 @@ function isTokenExpired(token) {
   }
 }
 
-async function tryRefreshSession(cache, sessionId, userSession) {
+async function tryRefreshSession(request, sessionId, userSession) {
   if (!config.get('defraId.refreshTokens')) {
     return false
   }
@@ -46,9 +46,10 @@ async function tryRefreshSession(cache, sessionId, userSession) {
 
     userSession.token = token
     userSession.refreshToken = refreshToken
-    await cache.set(sessionId, userSession)
+    await request.server.app.cache.set(sessionId, userSession)
     return true
-  } catch {
+  } catch (err) {
+    request.logger?.warn({ err }, 'Token refresh failed, session is no longer valid')
     return false
   }
 }

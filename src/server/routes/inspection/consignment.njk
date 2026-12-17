@@ -121,7 +121,7 @@
       {{ renderEvidenceSummaryList(consignment.evidenceRows) }}
     </section>
 
-    {{ renderInspectionActionForm({ basePath: '', reference: consignment.reference, crumb: crumb, actionData: actionData, errorMap: errorMap, returnUrl: dashboardUrl, draftOwner: user.id }) }}
+    {{ renderInspectionActionForm({ basePath: '', reference: consignment.reference, crumb: crumb, actionData: actionData, errorMap: errorMap, returnUrl: dashboardUrl, draftOwner: user.crn }) }}
   </div>
 </div>
 {% endblock %}

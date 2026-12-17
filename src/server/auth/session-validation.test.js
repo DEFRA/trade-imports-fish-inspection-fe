@@ -86,12 +86,15 @@ describe('#validateSession', () => {
 
     test('is invalid and does not cache when the refresh fails', async () => {
       cache.get.mockResolvedValue(expiredSession())
-      vi.mocked(refreshTokens).mockRejectedValue(new Error('invalid_grant'))
+      const err = new Error('invalid_grant')
+      vi.mocked(refreshTokens).mockRejectedValue(err)
+      const request = { ...createRequest(), logger: { warn: vi.fn() } }
 
-      await expect(validateSession(createRequest(), { sessionId: 's1' })).resolves.toEqual({
+      await expect(validateSession(request, { sessionId: 's1' })).resolves.toEqual({
         isValid: false
       })
       expect(cache.set).not.toHaveBeenCalled()
+      expect(request.logger.warn).toHaveBeenCalledWith({ err }, expect.any(String))
     })
   })
 

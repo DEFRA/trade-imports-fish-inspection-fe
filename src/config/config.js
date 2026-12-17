@@ -174,6 +174,7 @@ export const config = convict({
       doc: 'The Defra Identity client secret.',
       format: String,
       default: 'test-secret',
+      sensitive: true,
       env: 'DEFRA_ID_CLIENT_SECRET'
     },
     serviceId: {

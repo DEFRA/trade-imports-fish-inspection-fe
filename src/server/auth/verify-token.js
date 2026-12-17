@@ -13,14 +13,18 @@ async function verifyToken(token) {
     timeout: OIDC_DOCUMENT_TIMEOUT_MS
   })
 
-  const { keys } = payload
+  const decoded = Jwt.token.decode(token)
+  const jwk = payload.keys.find(({ kid }) => kid === decoded.decoded.header.kid)
 
-  const pem = createPublicKey({ key: keys[0], format: 'jwk' }).export({
+  if (!jwk) {
+    throw new Error('No signing key found for token')
+  }
+
+  const pem = createPublicKey({ key: jwk, format: 'jwk' }).export({
     type: 'spki',
     format: 'pem'
   })
 
-  const decoded = Jwt.token.decode(token)
   Jwt.token.verify(
     decoded,
     { key: pem, algorithm: 'RS256' },
