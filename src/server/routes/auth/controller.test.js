@@ -31,8 +31,10 @@ describe('#authController', () => {
           profile,
           token: 't',
           refreshToken: 'rt',
+          idToken: 'id-t',
           sessionId: 's1'
-        }
+        },
+        artifacts: { id_token: 'id-t' }
       },
       query: {},
       logger: { error: vi.fn() },
@@ -97,7 +99,8 @@ describe('#authController', () => {
         ...profile,
         scope: profile.roles,
         token: 't',
-        refreshToken: 'rt'
+        refreshToken: 'rt',
+        idToken: 'id-t'
       })
       expect(request.cookieAuth.set).toHaveBeenCalledWith({ sessionId: 's1' })
       expect(beginActionFlashScope).toHaveBeenCalledWith(request)
@@ -129,7 +132,7 @@ describe('#authController', () => {
 
       const result = await authController.signOut(request, h)
 
-      expect(getSignOutUrl).toHaveBeenCalledWith(request, 't')
+      expect(getSignOutUrl).toHaveBeenCalledWith(request, 'id-t')
       expect(request.server.app.cache.drop).toHaveBeenCalledWith('s1')
       expect(request.cookieAuth.clear).toHaveBeenCalled()
       expect(endActionFlashScope).toHaveBeenCalledWith(request)

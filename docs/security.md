@@ -28,12 +28,12 @@ Changes to inline scripts or Google hosts require updating this policy.
 See [routes](routes.md#authentication) for the flow and [configuration](configuration.md#authentication) for the settings.
 
 - Routes are protected by default and public routes opt out with `auth: false`.
-- The browser holds only the auth session cookie (`auth.cookieName`, encrypted with `session.cookie.password`, `SameSite=Strict`, `Secure` in production). The profile and the Defra ID tokens are kept server-side in the `auth-sessions` cache.
+- The browser holds only the auth session cookie (`auth.cookieName`, encrypted with `session.cookie.password`, `SameSite=Strict`, `Secure` when `session.cookie.secure` is true). The profile and the Defra ID tokens are kept server-side in the `auth-sessions` cache.
 - On sign-in, `verifyToken` checks the token's signature against the signing key whose `kid` matches the token, from the discovery document's `jwks_uri`, and checks the audience (`defraId.clientId`), issuer and expiry. A token whose `kid` is not published is rejected. The profile is only cached after verification succeeds.
 - The Bell login cookie uses `SameSite=Lax` so it survives the redirect back from Defra ID. Bell validates the OAuth `state` on the callback.
 - Sign-out sends a separate generated `state`, stored in the Yar session and checked on `/auth/sign-out-oidc`. A mismatch throws.
 - Sign-out is a `GET` route, so it is not covered by crumb CSRF protection (crumb checks POST requests).
-- An expired access token is refreshed with the stored refresh token when `defraId.refreshTokens` is `true`. If the refresh fails, the failure is logged and the session is treated as invalid.
+- An expired access token is refreshed with the stored refresh token when `defraId.refreshTokens` is `true`. The new access token is verified and the profile and scope are rebuilt from it, so roles removed from the token stop granting access. If the refresh or verification fails, the failure is logged and the session is treated as invalid.
 - The `redirect` query parameter is saved in the Yar session and checked by `getSafeRedirect`, which accepts only paths starting with a single `/` and rejects `//`, `://`, backslashes and line breaks.
 
 ## CSRF protection

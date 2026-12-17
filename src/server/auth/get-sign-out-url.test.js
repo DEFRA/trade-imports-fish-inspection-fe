@@ -29,6 +29,12 @@ describe('#getSignOutUrl', () => {
     expect(createState).toHaveBeenCalledWith(request)
   })
 
+  test('omits the id token hint when there is no ID token', async () => {
+    const url = new URL(await getSignOutUrl(request, undefined))
+
+    expect(url.searchParams.has('id_token_hint')).toBe(false)
+  })
+
   test('encodes values that contain reserved characters', async () => {
     const result = await getSignOutUrl(request, 'a b&c=d')
 

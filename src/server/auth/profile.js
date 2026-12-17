@@ -11,22 +11,19 @@ export function buildProfile(token) {
     crn: payload.contactId,
     name: `${payload.firstName} ${payload.lastName}`,
     organisationId,
-    roles: getRolesForOrganisation(payload.roles, organisationId),
-    organisationName: getOrganisationName(payload.relationships, organisationId)
+    roles: getRolesForOrganisation(organisationId, payload.roles),
+    organisationName: getOrganisationName(organisationId, payload.relationships)
   }
 }
 
-function getRolesForOrganisation(roles = [], organisationId) {
+function getRolesForOrganisation(organisationId, roles = []) {
   return roles
     .map((entry) => entry.split(':'))
-    .filter(
-      ([relationshipId, , status]) =>
-        relationshipId === organisationId && status === ROLE_STATUS_ACTIVE
-    )
+    .filter(([relationshipId, , status]) => relationshipId === organisationId && status === ROLE_STATUS_ACTIVE)
     .map(([, role]) => role)
 }
 
-function getOrganisationName(relationships = [], relationshipId) {
+function getOrganisationName(relationshipId, relationships = []) {
   const entry = relationships.find((item) => item.startsWith(`${relationshipId}:`))
   const [, , name] = entry?.split(':') ?? []
 

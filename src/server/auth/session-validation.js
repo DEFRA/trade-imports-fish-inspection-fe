@@ -1,6 +1,8 @@
 import Jwt from '@hapi/jwt'
 import { config } from '#/config/config.js'
+import { buildProfile } from '#/server/auth/profile.js'
 import { refreshTokens } from '#/server/auth/refresh-tokens.js'
+import { verifyToken } from '#/server/auth/verify-token.js'
 
 const CLOCK_SKEW_TOLERANCE_SEC = 60
 
@@ -40,12 +42,28 @@ async function tryRefreshSession(request, sessionId, userSession) {
   }
 
   try {
-    const { access_token: token, refresh_token: refreshToken } = await refreshTokens(
-      userSession.refreshToken
-    )
+    const {
+      access_token: token,
+      refresh_token: refreshToken,
+      id_token: idToken
+    } = await refreshTokens(userSession.refreshToken)
 
-    userSession.token = token
-    userSession.refreshToken = refreshToken
+    await verifyToken(token)
+
+    // Rebuild the profile and scope so claims removed from the new token stop granting access
+    const profile = buildProfile(token)
+
+    if (!profile.organisationId) {
+      throw new Error('Missing organisationId in refreshed token')
+    }
+
+    Object.assign(userSession, profile, {
+      sessionId,
+      scope: profile.roles,
+      token,
+      refreshToken,
+      idToken: idToken ?? userSession.idToken
+    })
     await request.server.app.cache.set(sessionId, userSession)
     return true
   } catch (err) {
