@@ -57,6 +57,17 @@ describe('#getCookieOptions', () => {
     expect(options.validate).toBe(validateSession)
   })
 
+  test('follows the session cookie secure setting rather than NODE_ENV', () => {
+    vi.spyOn(config, 'get').mockImplementation((key) =>
+      key === 'session.cookie.secure' ? false : undefined
+    )
+
+    expect(getCookieOptions().cookie.isSecure).toBe(false)
+    expect(getBellOptions(oidcConfig).isSecure).toBe(false)
+
+    vi.restoreAllMocks()
+  })
+
   test('redirects unauthenticated requests to sign-in with the encoded target', () => {
     const request = { url: { pathname: '/consignments/1', search: '?a=b&c=d' } }
 

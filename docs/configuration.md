@@ -35,7 +35,7 @@ Defra ID (OpenID Connect) settings. See [routes](routes.md#authentication) for h
 | `defraId.refreshTokens`      | `DEFRA_ID_REFRESH_TOKENS`        | `true`                                                                                               | When `false`, an expired access token ends the session.          |
 | `auth.cookieName`            | `AUTH_SESSION_COOKIE_NAME`       | `sid`                                                                                                | Name of the auth session cookie.                                 |
 
-The auth session cookie is encrypted with `session.cookie.password` and is `Secure` in production. The mock sign-in and `AUTH_MODE` no longer exist.
+The auth session cookie is encrypted with `session.cookie.password` and follows `session.cookie.secure` for its `Secure` flag (as does the Defra ID Bell cookie). The mock sign-in and `AUTH_MODE` no longer exist.
 
 ## Logging
 

@@ -42,7 +42,7 @@ export function getBellOptions(oidcConfig) {
     clientId: config.get('defraId.clientId'),
     clientSecret: config.get('defraId.clientSecret'),
     password: config.get('session.cookie.password'),
-    isSecure: config.get('isProduction'),
+    isSecure: config.get('session.cookie.secure'),
     isSameSite: 'Lax',
     location: resolveRedirectUrl,
     providerParams: buildProviderParams
@@ -55,7 +55,7 @@ export function getCookieOptions() {
       name: config.get('auth.cookieName'),
       password: config.get('session.cookie.password'),
       path: '/',
-      isSecure: config.get('isProduction'),
+      isSecure: config.get('session.cookie.secure'),
       isSameSite: 'Strict'
     },
     redirectTo: buildSignInRedirect,

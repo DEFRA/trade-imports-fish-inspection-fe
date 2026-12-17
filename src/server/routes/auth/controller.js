@@ -44,6 +44,7 @@ export const authController = {
     }
 
     const { profile, token, refreshToken } = request.auth.credentials
+    const idToken = request.auth.artifacts?.id_token
 
     if (!profile.organisationId) {
       return rejectSignIn(
@@ -65,7 +66,8 @@ export const authController = {
       ...profile,
       scope: profile.roles,
       token,
-      refreshToken
+      refreshToken,
+      idToken
     })
 
     // The cookie strategy authenticates all subsequent requests
@@ -80,10 +82,10 @@ export const authController = {
       return h.redirect(DEFAULT_REDIRECT)
     }
 
-    const { token } = request.auth.credentials
+    const { idToken } = request.auth.credentials
     await clearSession(request)
 
-    return h.redirect(await getSignOutUrl(request, token))
+    return h.redirect(await getSignOutUrl(request, idToken))
   },
 
   async signOutOidc(request, h) {
