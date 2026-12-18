@@ -1,3 +1,4 @@
+import { getPortIdForOrganisation } from './organisation-port-ids.js'
 import { mockConsignmentSummariesApi } from '../mock-api/consignment-summaries-api.js'
 import {
   ACTIVE_TAB,
@@ -242,8 +243,11 @@ const buildDashboardTabs = (consignments, filters, requestedPage, basePath) => {
   }
 }
 
+const getRequestedPage = (query) =>
+  Math.max(1, Number.parseInt(normalizeString(query.page), 10) || 1)
+
 const buildInspectionDashboardViewModel = (
-  portId,
+  organisationId,
   {
     query = {},
     appliedQuery = {},
@@ -262,12 +266,12 @@ const buildInspectionDashboardViewModel = (
     effectiveQuery === query
       ? submittedFilters
       : buildDashboardFilters(effectiveQuery)
-  const requestedPage = Math.max(
-    1,
-    Number.parseInt(normalizeString(effectiveQuery.page), 10) || 1
-  )
+  const requestedPage = getRequestedPage(effectiveQuery)
   const consignments = applyStatusOverrides(
-    mockConsignmentSummariesApi.listConsignmentSummaries(portId, today),
+    mockConsignmentSummariesApi.listConsignmentSummaries(
+      getPortIdForOrganisation(organisationId),
+      today
+    ),
     statusOverrides,
     today
   )

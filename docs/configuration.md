@@ -19,13 +19,23 @@ Defaults marked "production" depend on `NODE_ENV === 'production'`.
 
 `isProduction`, `isDevelopment`, and `isTest` are derived from `NODE_ENV`.
 
-## Authentication mode
+## Authentication
 
-| Key        | Environment variable | Default                      | Notes                                                                                                 |
-| ---------- | -------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `authMode` | `AUTH_MODE`          | `mock` or `disabled` (below) | `disabled` or `mock`. `mock` enables the fictional user picker; see [routes](routes.md#mock-sign-in). |
+Defra ID (OpenID Connect) settings. See [routes](routes.md#authentication) for how they are used.
 
-The default is `mock` when `ENVIRONMENT` is `dev`, `test`, `perf-test` or `ext-test`, otherwise `disabled`. `AUTH_MODE` overrides it, so `AUTH_MODE=disabled` turns the picker off in `ext-test`.
+| Key                          | Environment variable             | Default                                                                                              | Notes                                                            |
+| ---------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `defraId.wellKnownUrl`       | `DEFRA_ID_WELL_KNOWN_URL`        | `http://localhost:3007/idphub/b2c/b2c_1a_cui_cpdev_signupsigninsfi/.well-known/openid-configuration` | OIDC discovery document. The default is the local Defra ID stub. |
+| `defraId.clientId`           | `DEFRA_ID_CLIENT_ID`             | `test-client-id`                                                                                     | Also the expected token audience.                                |
+| `defraId.clientSecret`       | `DEFRA_ID_CLIENT_SECRET`         | `test-secret`                                                                                        | Placeholder default; override in every deployed environment.     |
+| `defraId.serviceId`          | `DEFRA_ID_SERVICE_ID`            | `trade-imports-fish-inspection-frontend`                                                             | Sent as `serviceId` on the authorisation request.                |
+| `defraId.policy`             | `DEFRA_ID_POLICY`                | `b2c_1a_cui_cpdev_signupsigninsfi`                                                                   | Sent as `p` on the authorisation request.                        |
+| `defraId.redirectUrl`        | `DEFRA_ID_REDIRECT_URL`          | `http://localhost:3000/auth/sign-in-oidc`                                                            | Sign-in callback.                                                |
+| `defraId.signOutRedirectUrl` | `DEFRA_ID_SIGN_OUT_REDIRECT_URL` | `http://localhost:3000/auth/sign-out-oidc`                                                           | `post_logout_redirect_uri` on sign-out.                          |
+| `defraId.refreshTokens`      | `DEFRA_ID_REFRESH_TOKENS`        | `true`                                                                                               | When `false`, an expired access token ends the session.          |
+| `auth.cookieName`            | `AUTH_SESSION_COOKIE_NAME`       | `sid`                                                                                                | Name of the auth session cookie.                                 |
+
+The auth session cookie is encrypted with `session.cookie.password` and follows `session.cookie.secure` for its `Secure` flag (as does the Defra ID Bell cookie). The mock sign-in and `AUTH_MODE` no longer exist.
 
 ## Logging
 

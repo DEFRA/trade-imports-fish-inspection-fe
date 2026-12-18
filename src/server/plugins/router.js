@@ -1,12 +1,17 @@
+import { finished } from 'node:stream/promises'
+
 import inert from '@hapi/inert'
 import Boom from '@hapi/boom'
 
 import { home } from '../routes/home/index.js'
-import { about } from '../routes/about/index.js'
+import { account } from '../routes/account/index.js'
 import { health } from '../routes/health/index.js'
 import { cookies } from '../routes/cookies/controller.js'
 import { serveStaticFiles } from './serve-static-files.js'
 import { config } from '#/config/config.js'
+import { authRoutes } from '#/server/routes/auth/index.js'
+
+const VITE_PATH = '/public'
 
 export const router = {
   plugin: {
@@ -19,11 +24,12 @@ export const router = {
       await server.register([cookies])
 
       // Application specific routes, add your own routes here
-      await server.register([home, about])
+      await server.register([home, account, authRoutes])
 
       server.route({
         method: '*',
         path: '/{any*}',
+        options: { auth: false },
         handler() {
           throw Boom.notFound()
         }
@@ -38,12 +44,26 @@ export const router = {
             appType: 'custom'
           })
 
-          await server.register({
-            plugin: (await import('@defra/hapi-connect')).default,
-            options: {
-              path: '/public',
-              middleware: [vite.middlewares]
+          // onRequest runs before routing and auth, so dev assets need no route
+          server.ext('onRequest', async (request, h) => {
+            if (!request.path.startsWith(`${VITE_PATH}/`)) {
+              return h.continue
             }
+
+            const { req, res } = request.raw
+            const originalUrl = req.url
+            req.url = originalUrl.slice(VITE_PATH.length)
+
+            const passedThrough = new Promise((resolve) => {
+              vite.middlewares(req, res, () => resolve(true))
+            })
+
+            if (await Promise.race([finished(res), passedThrough])) {
+              req.url = originalUrl
+              return h.continue
+            }
+
+            return h.abandon
           })
         })()
       } else {

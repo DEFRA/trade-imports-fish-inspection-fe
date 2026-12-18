@@ -9,7 +9,7 @@ import {
   YELLOWFIN_TUNA
 } from './inspection-dashboard-consignment-seed-values.js'
 
-const detailedFelixstoweConsignmentSeeds = [
+const detailedGrimsbyConsignmentSeeds = [
   {
     id: 'consignment-11001',
     reference: 'GB-IUU-2026-11002',
@@ -229,4 +229,4 @@ const detailedFelixstoweConsignmentSeeds = [
   }
 ]
 
-export default detailedFelixstoweConsignmentSeeds
+export default detailedGrimsbyConsignmentSeeds

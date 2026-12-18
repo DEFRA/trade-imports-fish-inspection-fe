@@ -1,18 +1,40 @@
 import { createServer } from '#/server/server.js'
-import {
-  consignmentController,
-  homeController,
-  signOutController
-} from './controller.js'
+import { AUTH_STRATEGIES } from '#/server/common/constants/auth-strategies.js'
+import { ROLES } from '#/server/common/constants/roles.js'
+import { beginActionFlashScope } from './action-flash.js'
 import * as cheerio from 'cheerio'
 
-// CDP Testing runs a production build without a service-specific auth override.
 vi.hoisted(() => {
   vi.stubEnv('NODE_ENV', 'production')
   vi.stubEnv('ENVIRONMENT', 'test')
-  vi.stubEnv('AUTH_MODE', undefined)
   vi.stubEnv('SESSION_CACHE_ENGINE', 'memory')
   vi.stubEnv('LOG_ENABLED', 'false')
+})
+
+const TEST_USER_COOKIE = 'test-user'
+const TEST_SIGN_IN_PATH = '/test-sign-in'
+
+const testUsers = {
+  'grimsby-test': {
+    name: 'Aren Valtoris-Okafor',
+    organisationId: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+    organisationName: 'Port of Grimsby Port Health Authority',
+    portId: 'GRIMSBY'
+  },
+  'dover-test': {
+    name: 'Sefa Quillan-Mirabeau',
+    organisationId: 'b3f1a2d4-5e68-4c1b-9a37-2d8e4f6a1c05',
+    organisationName: 'Port of Dover Port Health Authority',
+    portId: 'DOVER'
+  }
+}
+
+const credentialsFor = (key) => ({
+  ...testUsers[key],
+  sessionId: `session-${key}`,
+  crn: `crn-${key}`,
+  roles: [ROLES.COMPETENT_AUTHORITY],
+  scope: [ROLES.COMPETENT_AUTHORITY]
 })
 
 describe('#homeController', () => {
@@ -34,30 +56,43 @@ describe('#homeController', () => {
       .join('; ')
   }
 
-  const signInAs = async (mockUser) => {
-    const signInPage = await server.inject({
-      method: 'GET',
-      url: '/mock-auth'
-    })
-    const $ = cheerio.load(signInPage.payload)
-    const signInResponse = await server.inject({
-      method: 'POST',
-      url: '/mock-auth',
-      headers: { cookie: cookiesFor(signInPage) },
-      payload: {
-        mockUser,
-        crumb: $('input[name="crumb"]').val()
+  // Requests carrying the test-user cookie are authenticated as that user.
+  const installTestAuth = () => {
+    const inject = server.inject.bind(server)
+    server.inject = (options) => {
+      const request = typeof options === 'string' ? { url: options } : options
+      const match = new RegExp(`${TEST_USER_COOKIE}=([^;]+)`).exec(
+        request.headers?.cookie ?? ''
+      )
+      if (!match || !testUsers[match[1]]) {
+        return inject(request)
       }
-    })
 
-    return {
-      response: signInResponse,
-      cookie: cookiesFor(signInPage, signInResponse)
+      return inject({
+        ...request,
+        auth: {
+          strategy: AUTH_STRATEGIES.SESSION,
+          credentials: credentialsFor(match[1])
+        }
+      })
     }
   }
 
-  const getDashboardAs = async (mockUser, url = '/inspections') => {
-    const { cookie } = await signInAs(mockUser)
+  const signInAs = async (userKey) => {
+    const userCookie = `${TEST_USER_COOKIE}=${userKey}`
+    const response = await server.inject({
+      method: 'GET',
+      url: TEST_SIGN_IN_PATH
+    })
+
+    return {
+      response,
+      cookie: [cookiesFor(response), userCookie].filter(Boolean).join('; ')
+    }
+  }
+
+  const getDashboardAs = async (userKey, url = '/inspections') => {
+    const { cookie } = await signInAs(userKey)
     return server.inject({
       method: 'GET',
       url,
@@ -67,7 +102,18 @@ describe('#homeController', () => {
 
   beforeAll(async () => {
     server = await createServer()
+    // Starts a yar session and flash scope as the real sign-in callback does
+    server.route({
+      method: 'GET',
+      path: TEST_SIGN_IN_PATH,
+      options: { auth: false },
+      handler: (request) => {
+        beginActionFlashScope(request)
+        return 'signed in'
+      }
+    })
     await server.initialize()
+    installTestAuth()
   })
 
   afterAll(async () => {
@@ -76,7 +122,12 @@ describe('#homeController', () => {
   })
 
   test('redirects the root route to the dashboard route', async () => {
-    const response = await server.inject({ method: 'GET', url: '/' })
+    const { cookie } = await signInAs('grimsby-test')
+    const response = await server.inject({
+      method: 'GET',
+      url: '/',
+      headers: { cookie }
+    })
 
     expect(response.statusCode).toBe(302)
     expect(response.headers.location).toBe('/inspections')
@@ -89,7 +140,9 @@ describe('#homeController', () => {
     })
 
     expect(response.statusCode).toBe(302)
-    expect(response.headers.location).toBe('/mock-auth')
+    expect(response.headers.location).toBe(
+      '/auth/sign-in?redirect=%2Finspections'
+    )
   })
 
   test('does not register the previous versioned dashboard route', async () => {
@@ -101,250 +154,28 @@ describe('#homeController', () => {
     expect(response.statusCode).toBe(404)
   })
 
-  test('does not select a mock identity from a query parameter', async () => {
-    const signInPage = await server.inject({
-      method: 'GET',
-      url: '/mock-auth?mockUser=felixstowe'
-    })
+  test('denies dashboard access to a user without the competent authority role', async () => {
     const response = await server.inject({
       method: 'GET',
       url: '/inspections',
-      headers: { cookie: cookiesFor(signInPage) }
-    })
-
-    expect(signInPage.statusCode).toBe(200)
-    expect(response.statusCode).toBe(302)
-    expect(response.headers.location).toBe('/mock-auth')
-  })
-
-  test('offers the two port users and importer on CDP Testing', async () => {
-    const picker = await server.inject('/mock-auth')
-    expect(picker.statusCode).toBe(200)
-    const $ = cheerio.load(picker.payload)
-    const choices = $('input[name="mockUser"]')
-      .map((_, input) => $(input).val())
-      .get()
-    expect(choices.sort()).toEqual([
-      'dover-test',
-      'felixstowe-test',
-      'non-pha-test'
-    ])
-    expect($('label[for="mock-user-felixstowe-test"]').text()).toContain(
-      'Aren Valtoris-Okafor'
-    )
-    expect($('label[for="mock-user-dover-test"]').text()).toContain(
-      'Sefa Quillan-Mirabeau'
-    )
-  })
-
-  test('denies dashboard access to non-pha-test', async () => {
-    const mockUser = 'non-pha-test'
-    const { response: signInResponse, cookie } = await signInAs(mockUser)
-    const response = await server.inject({
-      method: 'GET',
-      url: '/inspections',
-      headers: { cookie }
-    })
-    const $ = cheerio.load(signInResponse.payload)
-
-    expect(signInResponse.statusCode).toBe(403)
-    expect($('h1').text()).toContain('403')
-    expect(response.statusCode).toBe(302)
-    expect(response.headers.location).toBe('/mock-auth')
-  })
-
-  test('shows account information for the signed-in user', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
-    const response = await server.inject({
-      method: 'GET',
-      url: '/account',
-      headers: { cookie }
-    })
-    const $ = cheerio.load(response.payload)
-
-    expect(response.statusCode).toBe(200)
-    expect($('h1').text()).toContain('Account information')
-    expect($('.govuk-summary-list').text()).toContain('Aren Valtoris-Okafor')
-    expect($('.govuk-summary-list').text()).toContain('PHA-FELIXSTOWE')
-    expect($('.govuk-summary-list').text()).toContain('FELIXSTOWE')
-  })
-
-  test('redirects anonymous account requests to sign-in', async () => {
-    const response = await server.inject({ method: 'GET', url: '/account' })
-
-    expect(response.statusCode).toBe(302)
-    expect(response.headers.location).toBe('/mock-auth')
-  })
-
-  test('denies a PHA session without an assigned port', () => {
-    for (const controller of [homeController, consignmentController]) {
-      const code = vi.fn()
-
-      controller.handler(
-        {
-          params: { reference: 'GB-IUU-2026-11002' },
-          yar: {
-            get: () => ({ roles: ['PHA'] })
-          }
-        },
-        { view: () => ({ code }) }
-      )
-
-      expect(code).toHaveBeenCalledWith(403)
-    }
-  })
-
-  test('selecting a non-PHA user removes previous PHA access', async () => {
-    const { cookie, response: signedIn } = await signInAs('dover-test')
-    const picker = await server.inject({
-      url: '/mock-auth',
-      headers: { cookie }
-    })
-    const $ = cheerio.load(picker.payload)
-    const denied = await server.inject({
-      method: 'POST',
-      url: '/mock-auth',
-      headers: { cookie },
-      payload: {
-        mockUser: 'non-pha-test',
-        crumb: $('input[name="crumb"]').val()
-      }
-    })
-    expect(denied.statusCode).toBe(403)
-    const dashboard = await server.inject({
-      url: '/inspections',
-      headers: { cookie: cookiesFor(signedIn, denied) }
-    })
-    expect(dashboard.statusCode).toBe(302)
-    expect(dashboard.headers.location).toBe('/mock-auth')
-  })
-
-  test('rejects an unknown mock user during sign-in', async () => {
-    const signInPage = await server.inject({
-      method: 'GET',
-      url: '/mock-auth'
-    })
-    const $ = cheerio.load(signInPage.payload)
-    const response = await server.inject({
-      method: 'POST',
-      url: '/mock-auth',
-      headers: { cookie: cookiesFor(signInPage) },
-      payload: {
-        mockUser: 'unknown-user',
-        crumb: $('input[name="crumb"]').val()
+      auth: {
+        strategy: AUTH_STRATEGIES.SESSION,
+        credentials: { ...credentialsFor('grimsby-test'), scope: ['Other'] }
       }
     })
 
-    expect(response.statusCode).toBe(400)
-    expect(response.payload).toContain('Choose a valid mock user')
-  })
-
-  test('signs out and clears the session', async () => {
-    const { response: signInResponse, cookie } =
-      await signInAs('felixstowe-test')
-    const accountPage = await server.inject({
-      method: 'GET',
-      url: '/account',
-      headers: { cookie }
-    })
-    const $ = cheerio.load(accountPage.payload)
-    const signOutResponse = await server.inject({
-      method: 'POST',
-      url: '/sign-out',
-      headers: { cookie },
-      payload: { crumb: $('input[name="crumb"]').val() }
-    })
-    const afterSignOut = await server.inject({
-      method: 'GET',
-      url: '/account',
-      headers: { cookie: cookiesFor(signInResponse, signOutResponse) }
-    })
-
-    expect($('form[action="/sign-out"] button').text()).toContain('Sign out')
-    expect(signOutResponse.statusCode).toBe(302)
-    expect(signOutResponse.headers.location).toBe('/mock-auth')
-    expect(afterSignOut.statusCode).toBe(302)
-    expect(afterSignOut.headers.location).toBe('/mock-auth')
-  })
-
-  test('sign-out clears the signed-in user and the flash scope', () => {
-    const yar = { clear: vi.fn() }
-    const h = { redirect: vi.fn().mockReturnValue('redirected') }
-
-    const result = signOutController.handler({ yar }, h)
-
-    expect(yar.clear).toHaveBeenCalledTimes(2)
-    expect(yar.clear).toHaveBeenCalledWith('mock-user')
-    expect(yar.clear).toHaveBeenCalledWith('inspection-action-flash-scope')
-    expect(result).toBe('redirected')
-  })
-
-  test('unread flash records cannot be read after signing out and back in', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
-    const page = await server.inject({
-      method: 'GET',
-      url: '/inspection/GB-IUU-2026-11002',
-      headers: { cookie }
-    })
-    const $page = cheerio.load(page.payload)
-    const crumb = $page('input[name="crumb"]').val()
-    const submitted = await server.inject({
-      method: 'POST',
-      url: '/inspection/GB-IUU-2026-11002/action',
-      headers: { cookie },
-      payload: { crumb }
-    })
-    const signOut = await server.inject({
-      method: 'POST',
-      url: '/sign-out',
-      headers: { cookie },
-      payload: { crumb }
-    })
-    const signInPage = await server.inject({
-      method: 'GET',
-      url: '/mock-auth',
-      headers: {
-        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, signOut)
-      }
-    })
-    const signedBackIn = await server.inject({
-      method: 'POST',
-      url: '/mock-auth',
-      headers: {
-        cookie: cookiesFor({ headers: { 'set-cookie': [cookie] } }, signOut)
-      },
-      payload: {
-        mockUser: 'felixstowe-test',
-        crumb: cheerio.load(signInPage.payload)('input[name="crumb"]').val()
-      }
-    })
-    const sessionCookie = cookiesFor(
-      { headers: { 'set-cookie': [cookie] } },
-      signOut,
-      signedBackIn
-    )
-
-    const returned = await server.inject({
-      method: 'GET',
-      url: submitted.headers.location,
-      headers: { cookie: sessionCookie }
-    })
-
-    expect(returned.statusCode).toBe(200)
-    expect(cheerio.load(returned.payload)('.govuk-error-summary')).toHaveLength(
-      0
-    )
+    expect(response.statusCode).toBe(403)
   })
 
   test('shows only submitted notifications for the signed-in PHA port', async () => {
-    const response = await getDashboardAs('felixstowe-test')
+    const response = await getDashboardAs('grimsby-test')
     const $ = cheerio.load(response.payload)
 
     expect(response.statusCode).toBe(200)
     expect($('.govuk-inset-text [onclick]')).toHaveLength(0)
     expect($('.govuk-inset-text').text()).toContain('Inspection guidance')
     expect(response.payload).toContain(
-      'Signed in as Aren Valtoris-Okafor, Port of Felixstowe Port Health Authority'
+      'Signed in as Aren Valtoris-Okafor, Port of Grimsby Port Health Authority'
     )
     expect(response.payload).toContain('GB-IUU-2026-11002')
     expect(response.payload).not.toContain('GB-IUU-2026-21001')
@@ -365,7 +196,7 @@ describe('#homeController', () => {
 
   test('sort controls share the filter form and its apply button', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspections?tab=active&search=GB-IUU-2026-11002&filter-status=SUBMITTED'
     )
     const $ = cheerio.load(response.payload)
@@ -390,7 +221,7 @@ describe('#homeController', () => {
 
   test('each filter panel applies search, filters, and sorting on its own tab', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspections?tab=completed&quick-filter=completed-today'
     )
     const $ = cheerio.load(response.payload)
@@ -417,7 +248,7 @@ describe('#homeController', () => {
     }
 
     const clearedResponse = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspections?tab=completed&clear-filters=true&search=GB-IUU-2026-11002&quick-filter=completed-today&source=notification-link'
     )
     const cleared = cheerio.load(clearedResponse.payload)
@@ -435,7 +266,7 @@ describe('#homeController', () => {
   })
 
   test('keeps invalid filters scoped to the dashboard that submitted them', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const franceResponse = await server.inject({
       url: '/inspections?tab=active&filter-origin=France',
       headers: { cookie }
@@ -483,7 +314,7 @@ describe('#homeController', () => {
 
   test('keeps every value of a repeated filter when redirecting a completed-tab status filter', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspections?tab=completed&filter-status=REQUIRES_DOCUMENT_CHECK&filter-origin=France&filter-origin=Canada'
     )
 
@@ -497,7 +328,7 @@ describe('#homeController', () => {
 
   test('redirects a completed-tab status filter to active while retaining other filters', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspections?tab=completed&filter-status=REQUIRES_DOCUMENT_CHECK&filter-origin=France'
     )
 
@@ -507,7 +338,7 @@ describe('#homeController', () => {
     )
 
     const dashboard = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       response.headers.location
     )
     const $ = cheerio.load(dashboard.payload)
@@ -532,7 +363,7 @@ describe('#homeController', () => {
   })
 
   test('preserves applied filters when a completed-tab status submission has a reversed arrival range', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const applied = await server.inject({
       url: '/inspections?tab=completed&filter-origin=France',
       headers: { cookie }
@@ -584,7 +415,7 @@ describe('#homeController', () => {
 
   test('removes status from the completed-tab link while retaining other filters', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspections?tab=active&filter-status=IN_PROGRESS&filter-origin=France&search=North'
     )
     const $ = cheerio.load(response.payload)
@@ -601,7 +432,7 @@ describe('#homeController', () => {
     expect(completedHref.searchParams.get('search')).toBe('North')
 
     const completedDashboard = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       `${completedHref.pathname}${completedHref.search}`
     )
     const completed = cheerio.load(completedDashboard.payload)
@@ -616,7 +447,7 @@ describe('#homeController', () => {
 
   test('keeps each results count focusable and immediately before its results table', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspections?search=GB-IUU-2026-11002'
     )
     const $ = cheerio.load(response.payload)
@@ -632,7 +463,7 @@ describe('#homeController', () => {
   })
 
   test('the In progress card sets the editable form status on top of existing state', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const loadDashboard = async (url) => {
       const response = await server.inject({ url, headers: { cookie } })
       expect(response.statusCode).toBe(200)
@@ -674,7 +505,7 @@ describe('#homeController', () => {
     const query =
       '?tab=active&search=GB-IUU-2026-110&sort-by=reference&sort-order=desc'
     const firstPage = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       `/inspections${query}`
     )
     const $firstPage = cheerio.load(firstPage.payload)
@@ -688,7 +519,7 @@ describe('#homeController', () => {
     expect(showMoreHref).toContain('sort-order=desc')
     expect(showMoreHref).toContain('page=2#active-next-batch')
 
-    const secondPage = await getDashboardAs('felixstowe-test', showMoreHref)
+    const secondPage = await getDashboardAs('grimsby-test', showMoreHref)
     const $secondPage = cheerio.load(secondPage.payload)
 
     expect(
@@ -708,7 +539,7 @@ describe('#homeController', () => {
 
   test('opens a scoped consignment overview from its reference', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspection/GB-IUU-2026-11002'
     )
     const $ = cheerio.load(response.payload)
@@ -727,7 +558,7 @@ describe('#homeController', () => {
       'MSCU2205101'
     )
     expect($('.inspection-overview__summary-card').eq(0).text()).toContain(
-      'Felixstowe'
+      'Grimsby'
     )
     expect($('.inspection-overview__summary-card').eq(1).text()).toContain(
       'EORI: GB123456789012'
@@ -769,7 +600,7 @@ describe('#homeController', () => {
 
   test('opens the notification history placeholder with only its heading and reference', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspection/GB-IUU-2026-11002/history'
     )
     const $ = cheerio.load(response.payload)
@@ -782,7 +613,7 @@ describe('#homeController', () => {
 
   test('returns not found for a history page without a matching consignment', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspection/GB-IUU-2026-21001/history'
     )
 
@@ -791,7 +622,7 @@ describe('#homeController', () => {
 
   test('shows schema-backed references and unavailable certificate details', async () => {
     const overviewResponse = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspection/GB-IUU-2026-11002'
     )
     const $overview = cheerio.load(overviewResponse.payload)
@@ -811,7 +642,7 @@ describe('#homeController', () => {
     )
 
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       certificateLink.attr('href')
     )
     const $ = cheerio.load(response.payload)
@@ -949,7 +780,7 @@ describe('#homeController', () => {
     )
 
     const pdfResponse = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       $('a.govuk-button').attr('href')
     )
     expect(pdfResponse.statusCode).toBe(200)
@@ -967,7 +798,7 @@ describe('#homeController', () => {
     ]
 
     for (const url of invalidPdfUrls) {
-      const response = await getDashboardAs('felixstowe-test', url)
+      const response = await getDashboardAs('grimsby-test', url)
 
       expect(response.statusCode).toBe(404)
     }
@@ -975,7 +806,7 @@ describe('#homeController', () => {
 
   test('provides previous and next links between catch certificates', async () => {
     const overviewResponse = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspection/GB-IUU-2026-11003'
     )
     const $overview = cheerio.load(overviewResponse.payload)
@@ -989,10 +820,7 @@ describe('#homeController', () => {
       .find('a')
       .map((_, link) => $overview(link).attr('href'))
       .get()
-    const response = await getDashboardAs(
-      'felixstowe-test',
-      certificateLinks[1]
-    )
+    const response = await getDashboardAs('grimsby-test', certificateLinks[1])
     const $ = cheerio.load(response.payload)
 
     expect(response.statusCode).toBe(200)
@@ -1014,7 +842,7 @@ describe('#homeController', () => {
 
   test('shows mock species rows for catch certificates', async () => {
     const overviewResponse = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspection/GB-IUU-2026-11004'
     )
     const $overview = cheerio.load(overviewResponse.payload)
@@ -1028,7 +856,7 @@ describe('#homeController', () => {
       .find('a')
       .first()
       .attr('href')
-    const response = await getDashboardAs('felixstowe-test', certificateHref)
+    const response = await getDashboardAs('grimsby-test', certificateHref)
     const $ = cheerio.load(response.payload)
     const rows = $('.govuk-table__body tr')
 
@@ -1040,7 +868,7 @@ describe('#homeController', () => {
 
   test('gives each catch certificate in a consignment its own mock validation status', async () => {
     const overviewResponse = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspection/GB-IUU-2026-11003'
     )
     const $overview = cheerio.load(overviewResponse.payload)
@@ -1057,7 +885,7 @@ describe('#homeController', () => {
     const validationStatuses = []
     for (const href of certificateLinks.slice(0, 2)) {
       const $ = cheerio.load(
-        (await getDashboardAs('felixstowe-test', href)).payload
+        (await getDashboardAs('grimsby-test', href)).payload
       )
       validationStatuses.push(
         $('.govuk-summary-list__row')
@@ -1075,7 +903,7 @@ describe('#homeController', () => {
 
   test('shows mock vessel details for catch certificates', async () => {
     const overviewResponse = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspection/GB-IUU-2026-11005'
     )
     const $overview = cheerio.load(overviewResponse.payload)
@@ -1089,7 +917,7 @@ describe('#homeController', () => {
       .find('a')
       .first()
       .attr('href')
-    const response = await getDashboardAs('felixstowe-test', certificateHref)
+    const response = await getDashboardAs('grimsby-test', certificateHref)
     const $ = cheerio.load(response.payload)
     const vesselDetails = $('.govuk-summary-card')
       .filter(
@@ -1106,7 +934,7 @@ describe('#homeController', () => {
 
   test('returns not found for an evidence reference outside the consignment', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspection/GB-IUU-2026-11002/evidence/catch-certificate/CC-ES-21002-01'
     )
 
@@ -1115,7 +943,7 @@ describe('#homeController', () => {
 
   test('enables the inspection action form with a CSRF token', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspection/GB-IUU-2026-11002'
     )
     const $ = cheerio.load(response.payload)
@@ -1129,7 +957,7 @@ describe('#homeController', () => {
   })
 
   test('limits inspection action notes to 1500 characters with a character count', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const page = await server.inject({
       method: 'GET',
       url: '/inspection/GB-IUU-2026-11002',
@@ -1148,7 +976,7 @@ describe('#homeController', () => {
   })
 
   test('rejects an inspection action without a selected action and shows an error summary', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const page = await server.inject({
       method: 'GET',
       url: '/inspection/GB-IUU-2026-11002',
@@ -1178,7 +1006,7 @@ describe('#homeController', () => {
   })
 
   test('keeps the submitted action form values when the submission has errors', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const page = await server.inject({
       method: 'GET',
       url: '/inspection/GB-IUU-2026-11002',
@@ -1212,7 +1040,7 @@ describe('#homeController', () => {
   })
 
   test('does not keep submitted notes in the session after the errors have been shown', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const page = await server.inject({
       method: 'GET',
       url: '/inspection/GB-IUU-2026-11002',
@@ -1252,7 +1080,7 @@ describe('#homeController', () => {
   })
 
   test('keeps the sanitized dashboard return URL through an invalid action submission', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const dashboardUrl = '/inspections?tab=completed&page=2'
     const page = await server.inject({
       method: 'GET',
@@ -1297,7 +1125,7 @@ describe('#homeController', () => {
   })
 
   test('shows the errors and values from the submission it was redirected from', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const page = await server.inject({
       method: 'GET',
       url: '/inspection/GB-IUU-2026-11002',
@@ -1346,7 +1174,7 @@ describe('#homeController', () => {
   })
 
   test('keeps the errors and notes of every overlapping submission', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const page = await server.inject({
       method: 'GET',
       url: '/inspection/GB-IUU-2026-11002',
@@ -1393,7 +1221,7 @@ describe('#homeController', () => {
   })
 
   test('shows a flash record once when it is read concurrently', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const page = await server.inject({
       method: 'GET',
       url: '/inspection/GB-IUU-2026-11002',
@@ -1424,8 +1252,8 @@ describe('#homeController', () => {
   })
 
   test('does not show a flash record to a different session', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
-    const { cookie: otherCookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
+    const { cookie: otherCookie } = await signInAs('grimsby-test')
     const page = await server.inject({
       method: 'GET',
       url: '/inspection/GB-IUU-2026-11002',
@@ -1459,7 +1287,7 @@ describe('#homeController', () => {
   })
 
   test('does not show errors from an earlier invalid submission after a valid one', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const page = await server.inject({
       method: 'GET',
       url: '/inspection/GB-IUU-2026-11002',
@@ -1496,7 +1324,7 @@ describe('#homeController', () => {
   })
 
   test('clears the action form after a successful submission', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const page = await server.inject({
       method: 'GET',
       url: '/inspection/GB-IUU-2026-11002',
@@ -1526,7 +1354,7 @@ describe('#homeController', () => {
   })
 
   test('clears the documentary check outcome when another action is re-rendered with errors', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const page = await server.inject({
       method: 'GET',
       url: '/inspection/GB-IUU-2026-11002',
@@ -1557,7 +1385,7 @@ describe('#homeController', () => {
   })
 
   test('shows each consignment its own action errors when several are queued', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const page = await server.inject({
       method: 'GET',
       url: '/inspection/GB-IUU-2026-11002',
@@ -1599,7 +1427,7 @@ describe('#homeController', () => {
   })
 
   test('returns not found when submitting an action for an unknown consignment', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const page = await server.inject({
       method: 'GET',
       url: '/inspection/GB-IUU-2026-11002',
@@ -1618,7 +1446,7 @@ describe('#homeController', () => {
   })
 
   test('requires notes for add-note and redirects to the consignment on a valid action', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const page = await server.inject({
       method: 'GET',
       url: '/inspection/GB-IUU-2026-11002',
@@ -1690,7 +1518,7 @@ describe('#homeController', () => {
   })
 
   test('keeps a success banner for each pending redirect and shows it only for its own consignment', async () => {
-    const { cookie: signedInCookie } = await signInAs('felixstowe-test')
+    const { cookie: signedInCookie } = await signInAs('grimsby-test')
     const page = await server.inject({
       method: 'GET',
       url: '/inspection/GB-IUU-2026-11002',
@@ -1749,7 +1577,7 @@ describe('#homeController', () => {
   })
 
   test('rejects an inspection action submitted without a crumb', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
 
     const response = await server.inject({
       method: 'POST',
@@ -1766,11 +1594,11 @@ describe('#homeController', () => {
 
   test('shows the document insights warning only for consignments with risk flags', async () => {
     const flagged = cheerio.load(
-      (await getDashboardAs('felixstowe-test', '/inspection/GB-IUU-2026-11003'))
+      (await getDashboardAs('grimsby-test', '/inspection/GB-IUU-2026-11003'))
         .payload
     )
     const unflagged = cheerio.load(
-      (await getDashboardAs('felixstowe-test', '/inspection/GB-IUU-2026-11006'))
+      (await getDashboardAs('grimsby-test', '/inspection/GB-IUU-2026-11006'))
         .payload
     )
 
@@ -1781,7 +1609,7 @@ describe('#homeController', () => {
   })
 
   test('closes each filter panel before its form', async () => {
-    const response = await getDashboardAs('felixstowe-test')
+    const response = await getDashboardAs('grimsby-test')
 
     expect(
       response.payload.match(/<form[^>]*data-inspection-sort-form/g)
@@ -1798,7 +1626,7 @@ describe('#homeController', () => {
 
   test('shows a back link to inspections on the consignment overview', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspection/GB-IUU-2026-11002'
     )
     const $ = cheerio.load(response.payload)
@@ -1809,7 +1637,7 @@ describe('#homeController', () => {
   })
 
   test('preserves the originating dashboard URL when another tab loads a dashboard', async () => {
-    const { cookie } = await signInAs('felixstowe-test')
+    const { cookie } = await signInAs('grimsby-test')
     const firstDashboardUrl = '/inspections?tab=active&search=GB-IUU-2026-11002'
     const secondDashboardUrl =
       '/inspections?tab=active&search=GB-IUU-2026-11006'
@@ -1850,7 +1678,7 @@ describe('#homeController', () => {
     'uses the dashboard fallback when the consignment return URL is %s',
     async (_description, returnUrl) => {
       const response = await getDashboardAs(
-        'felixstowe-test',
+        'grimsby-test',
         `/inspection/GB-IUU-2026-11002?${new URLSearchParams({ returnUrl })}`
       )
       const $ = cheerio.load(response.payload)
@@ -1862,7 +1690,7 @@ describe('#homeController', () => {
 
   test('shows a generated vessel for consignment GB-IUU-2026-11006', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspection/GB-IUU-2026-11006'
     )
     const $ = cheerio.load(response.payload)
@@ -1875,7 +1703,7 @@ describe('#homeController', () => {
 
   test('does not expose a consignment outside the signed-in PHA port', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspection/GB-IUU-2026-21001'
     )
 
@@ -1884,7 +1712,7 @@ describe('#homeController', () => {
 
   test('shows the GDS 404 page for the unimplemented completed inspections route', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspections/completed'
     )
     const $ = cheerio.load(response.payload)
@@ -1896,7 +1724,7 @@ describe('#homeController', () => {
 
   test('search, filters, and sorting share one form and retain applied state', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspections?tab=active&search=frinsa&filter-status=IN_PROGRESS'
     )
     const $ = cheerio.load(response.payload)
@@ -1912,7 +1740,7 @@ describe('#homeController', () => {
 
   test('rejects invalid arrival dates and renders a focusable error summary', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspections?search=frinsa&filter-arrival-from=2026-02-31'
     )
     const $ = cheerio.load(response.payload)
@@ -1945,7 +1773,7 @@ describe('#homeController', () => {
 
   test('summarizes reversed arrival dates above the dashboard and links to the to-date field', async () => {
     const response = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspections?search=GB-IUU-2026-11002&filter-status=REQUIRES_DOCUMENT_CHECK&filter-arrival-from=2026-11-24&filter-arrival-to=2026-11-23'
     )
     const $ = cheerio.load(response.payload)
@@ -1991,7 +1819,7 @@ describe('#homeController', () => {
     ).toBe(true)
 
     const searchResponse = await getDashboardAs(
-      'felixstowe-test',
+      'grimsby-test',
       '/inspections?tab=active&search=GB-IUU-2026-11002&filter-status=REQUIRES_DOCUMENT_CHECK'
     )
     const searchPage = cheerio.load(searchResponse.payload)
@@ -2008,7 +1836,7 @@ describe('#homeController', () => {
   })
 
   test('keeps the previously applied filters and results when new filters are invalid', async () => {
-    const { cookie: signInCookie } = await signInAs('felixstowe-test')
+    const { cookie: signInCookie } = await signInAs('grimsby-test')
     const applied = await server.inject({
       url: '/inspections?tab=active&filter-status=REQUIRES_DOCUMENT_CHECK',
       headers: { cookie: signInCookie }
@@ -2055,12 +1883,12 @@ describe('#homeController', () => {
 
   test('shows the active filters heading only when filters are applied', async () => {
     const unfiltered = cheerio.load(
-      (await getDashboardAs('felixstowe-test', '/inspections')).payload
+      (await getDashboardAs('grimsby-test', '/inspections')).payload
     )
     const filtered = cheerio.load(
       (
         await getDashboardAs(
-          'felixstowe-test',
+          'grimsby-test',
           '/inspections?filter-status=IN_PROGRESS'
         )
       ).payload

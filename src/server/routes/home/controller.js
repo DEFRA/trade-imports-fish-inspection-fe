@@ -11,17 +11,9 @@ import {
   validateConsignmentAction
 } from '../inspection/services/inspection-consignment-action-service.js'
 import { buildCatchCertificateMockDetails } from '../inspection/services/catch-certificate-mock-details.js'
-import { findMockUser, mockUsers } from '../inspection/mock-users.js'
-import { config } from '#/config/config.js'
-import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
-import {
-  beginActionFlashScope,
-  endActionFlashScope,
-  getActionFlashStore
-} from './action-flash.js'
+import { getActionFlashStore } from './action-flash.js'
 
-const mockAuthPath = '/mock-auth'
 const CATCH_CERTIFICATE_LABEL = 'Catch certificate'
 const CATCH_CERTIFICATES_EVIDENCE_TYPE = 'Catch certificates'
 const catchCertificatePdfPath = fileURLToPath(
@@ -63,7 +55,6 @@ const buildDocumentPagination = (consignment, reference) => {
 const inspectionsPath = '/inspections'
 const appliedDashboardQueryKey = 'applied-query'
 const localOrigin = 'http://localhost'
-export const mockAuthEnabled = config.get('authMode') === 'mock'
 
 function serializeDashboardQuery(query) {
   const searchParams = new URLSearchParams()
@@ -125,40 +116,6 @@ function getDashboardReturnUrl(returnUrl) {
   return `${parsedUrl.pathname}${parsedUrl.search}${parsedUrl.hash}`
 }
 
-function forbidden(
-  h,
-  message = 'You do not have permission to access this page'
-) {
-  return h
-    .view('error/index', {
-      pageTitle: 'Forbidden',
-      heading: statusCodes.forbidden,
-      message
-    })
-    .code(statusCodes.forbidden)
-}
-
-function hasPhaAccess(user) {
-  return user.roles?.includes('PHA') && user.portId
-}
-
-function requirePhaUser(handler) {
-  return (request, h) => {
-    if (!mockAuthEnabled) {
-      return forbidden(h, 'Dashboard sign-in is not available on this service.')
-    }
-
-    const user = request.yar.get('mock-user')
-    if (!user) {
-      return h.redirect(mockAuthPath)
-    }
-    if (!hasPhaAccess(user)) {
-      return forbidden(h)
-    }
-    return handler(request, h, user)
-  }
-}
-
 function getCompletedTabRedirectUrl(query, dashboard) {
   if (
     query.tab !== 'completed' ||
@@ -188,7 +145,9 @@ function getCompletedTabRedirectUrl(query, dashboard) {
 }
 
 export const homeController = {
-  handler: requirePhaUser((request, h, user) => {
+  handler(request, h) {
+    const user = request.auth.credentials
+
     const dashboardUrl = `${request.url.pathname}${request.url.search}`
     const { dashboardQuery, appliedQuery } = getDashboardQueryState(
       request.query
@@ -197,7 +156,7 @@ export const homeController = {
     const query = dashboardQuery['clear-filters']
       ? getClearFiltersQuery(dashboardQuery)
       : dashboardQuery
-    const dashboard = buildInspectionDashboardViewModel(user.portId, {
+    const dashboard = buildInspectionDashboardViewModel(user.organisationId, {
       query,
       appliedQuery
     })
@@ -221,14 +180,7 @@ export const homeController = {
       }).toString(),
       ...dashboard
     })
-  })
-}
-
-// Unread flash records are scoped to the sign-in, so ending the scope makes them
-// unreadable. They then expire on their own.
-function clearSignedInState(request) {
-  request.yar.clear('mock-user')
-  endActionFlashScope(request)
+  }
 }
 
 function renderConsignment(
@@ -256,9 +208,11 @@ function renderConsignment(
 }
 
 export const consignmentController = {
-  handler: requirePhaUser(async (request, h, user) => {
+  async handler(request, h) {
+    const user = request.auth.credentials
+
     const consignment = buildInspectionConsignmentViewModel(
-      user.portId,
+      user.organisationId,
       request.params.reference
     )
     if (!consignment) {
@@ -285,7 +239,7 @@ export const consignmentController = {
       dashboardUrl: getDashboardReturnUrl(request.query.returnUrl),
       actionSubmittedReference
     })
-  })
+  }
 }
 
 function getConsignmentRedirectUrl(reference, returnUrl, flashParams = {}) {
@@ -299,9 +253,11 @@ function getConsignmentRedirectUrl(reference, returnUrl, flashParams = {}) {
 }
 
 export const consignmentActionController = {
-  handler: requirePhaUser(async (request, h, user) => {
+  async handler(request, h) {
+    const user = request.auth.credentials
+
     const consignment = buildInspectionConsignmentViewModel(
-      user.portId,
+      user.organisationId,
       request.params.reference
     )
     if (!consignment) {
@@ -337,13 +293,15 @@ export const consignmentActionController = {
         successToken
       })
     )
-  })
+  }
 }
 
 export const notificationHistoryController = {
-  handler: requirePhaUser((request, h, user) => {
+  handler(request, h) {
+    const user = request.auth.credentials
+
     const consignment = buildInspectionConsignmentViewModel(
-      user.portId,
+      user.organisationId,
       request.params.reference
     )
     if (!consignment) {
@@ -356,13 +314,15 @@ export const notificationHistoryController = {
       user,
       consignment
     })
-  })
+  }
 }
 
 export const evidenceController = {
-  handler: requirePhaUser((request, h, user) => {
+  handler(request, h) {
+    const user = request.auth.credentials
+
     const consignment = buildInspectionConsignmentViewModel(
-      user.portId,
+      user.organisationId,
       request.params.reference
     )
     const evidence = consignment?.evidenceRows.find(
@@ -396,13 +356,13 @@ export const evidenceController = {
         request.params.id
       )
     })
-  })
+  }
 }
 
 export const catchCertificatePdfController = {
-  handler: requirePhaUser((request, h) => {
+  handler(request, h) {
     const consignment = buildInspectionConsignmentViewModel(
-      request.yar.get('mock-user').portId,
+      request.auth.credentials.organisationId,
       request.params.reference
     )
     const evidence = consignment?.evidenceRows.find(
@@ -420,59 +380,5 @@ export const catchCertificatePdfController = {
       mode: 'inline',
       filename: `${request.params.id}.pdf`
     })
-  })
-}
-
-export const accountController = {
-  handler: requirePhaUser((_request, h, user) => {
-    return h.view('inspection/account', {
-      pageTitle: 'Account information',
-      user
-    })
-  })
-}
-
-export const signOutController = {
-  handler(request, h) {
-    clearSignedInState(request)
-    return h.redirect(mockAuthEnabled ? mockAuthPath : inspectionsPath)
-  }
-}
-
-export const mockAuthController = {
-  select: {
-    handler(_request, h) {
-      if (!mockAuthEnabled) {
-        return h.response().code(statusCodes.notFound)
-      }
-
-      return h.view('inspection/mock-auth', {
-        pageTitle: 'Test user sign-in',
-        users: mockUsers
-      })
-    }
-  },
-  login: {
-    handler(request, h) {
-      if (!mockAuthEnabled) {
-        return h.response().code(statusCodes.notFound)
-      }
-
-      clearSignedInState(request)
-      const user = findMockUser(request.payload?.mockUser)
-      if (!user) {
-        return h
-          .response('Choose a valid mock user')
-          .code(statusCodes.badRequest)
-      }
-
-      if (!hasPhaAccess(user)) {
-        return forbidden(h)
-      }
-
-      request.yar.set('mock-user', user)
-      beginActionFlashScope(request)
-      return h.redirect(inspectionsPath)
-    }
   }
 }

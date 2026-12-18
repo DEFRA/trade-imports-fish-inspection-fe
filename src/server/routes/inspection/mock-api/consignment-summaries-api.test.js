@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 
-const PORT_ID = 'FELIXSTOWE'
+const PORT_ID = 'GRIMSBY'
 
 const withTimeZone = async (timeZone, callback) => {
   const originalTimeZone = process.env.TZ
@@ -132,11 +132,11 @@ describe('#mockConsignmentSummariesApi', () => {
       ...createSeed(),
       id: 'consignment-2',
       reference: 'GB-IUU-2026-2',
-      portId: 'GRIMSBY'
+      portId: 'DOVER'
     }
     const api = await loadApiWithSeeds([createSeed(), otherPortSeed])
 
-    expect(api.listConsignmentSummaries('GRIMSBY')).toHaveLength(1)
+    expect(api.listConsignmentSummaries(PORT_ID)).toHaveLength(1)
   })
 
   test('excludes draft notifications while including submitted and default-status notifications', async () => {

@@ -1,3 +1,4 @@
+import { getPortIdForOrganisation } from './organisation-port-ids.js'
 import { mockConsignmentSummariesApi } from '../mock-api/consignment-summaries-api.js'
 import { mapConsignmentForView } from './inspection-dashboard-display.js'
 
@@ -150,12 +151,12 @@ const buildProductDescription = (consignment) =>
   ].join(', ')
 
 const buildInspectionConsignmentViewModel = (
-  portId,
+  organisationId,
   reference,
   today = new Date()
 ) => {
   const consignment = mockConsignmentSummariesApi
-    .listConsignmentSummaries(portId, today)
+    .listConsignmentSummaries(getPortIdForOrganisation(organisationId), today)
     .find((item) => item.reference === reference)
 
   if (!consignment) {
@@ -172,7 +173,7 @@ const buildInspectionConsignmentViewModel = (
     arrivalTime: view.estimatedArrivalTimeDisplay,
     port:
       consignment.port ||
-      (consignment.portId === 'DOVER' ? 'Dover' : 'Felixstowe'),
+      (consignment.portId === 'DOVER' ? 'Dover' : 'Grimsby'),
     importerEori: consignment.importerEori,
     declaredWeight: view.declaredWeightDisplay,
     productDescription: buildProductDescription(consignment),

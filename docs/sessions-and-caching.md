@@ -16,9 +16,15 @@ Yar's `maxCookieSize` is left at its default, so session data is not limited to 
 
 ## Flash records
 
-One-time messages from the consignment action form (validation errors with the submitted values, and success banners) are not kept in the Yar session. Two overlapping POSTs would each rewrite their own copy of the cookie-backed session and drop the other's data. [src/server/routes/home/action-flash.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/home/action-flash.js) instead stores each record as its own entry in the Hapi cache named by `session.cache.name`, with a five minute expiry. The key combines the Yar session id, a per-sign-in scope (removed on sign-out), the consignment reference and a random per-submission token that is passed in the redirect URL. A record is dropped as it is read. See [Inspection dashboard](inspection-dashboard.md#consignment-actions).
+One-time messages from the consignment action form (validation errors with the submitted values, and success banners) are not kept in the Yar session. Two overlapping POSTs would each rewrite their own copy of the cookie-backed session and drop the other's data. [src/server/routes/home/action-flash.js](https://github.com/DEFRA/trade-imports-fish-inspection-fe/blob/main/src/server/routes/home/action-flash.js) instead stores each record as its own entry in the Hapi cache named by `session.cache.name`, with a five minute expiry. The key combines the Yar session id, the consignment reference and a random per-submission token that is passed in the redirect URL. A record is dropped as it is read. See [Inspection dashboard](inspection-dashboard.md#consignment-actions).
 
 The read-and-drop step is guarded per process. With the Redis engine, two instances reading the same token at the same instant could both show it, but no record is lost.
+
+## Authentication sessions
+
+The signed-in user is not kept in the Yar session. On sign-in, the profile (`sessionId`, `crn`, `name`, `organisationId`, `organisationName`, `roles`), the `scope` and the Defra ID `token`, `refreshToken` and `idToken` are written to `server.app.cache`, a segment named `auth-sessions` in the same Hapi cache as the Yar session, with the same `session.cache.ttl`. The auth cookie only carries the `sessionId`, and `validateSession` loads the cached entry on every request. When the access token has expired, the tokens are refreshed, the new token is verified, and the profile and `scope` are rebuilt from it before the entry is rewritten (see [routes](routes.md#authentication)). Sign-out drops the entry.
+
+The Yar session also holds two short-lived auth values: `redirect` (the post-sign-in destination, removed once used) and `state` (the sign-out state, removed when checked).
 
 ## Cache engine selection
 

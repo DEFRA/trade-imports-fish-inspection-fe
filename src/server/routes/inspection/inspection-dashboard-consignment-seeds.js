@@ -3,9 +3,9 @@ import {
   ADDITIONAL_DOVER_BASE_WEIGHT_KG,
   ADDITIONAL_DOVER_REFERENCE_START,
   ADDITIONAL_DOVER_WEIGHT_INCREMENT_KG,
-  ADDITIONAL_FELIXSTOWE_BASE_WEIGHT_KG,
-  ADDITIONAL_FELIXSTOWE_REFERENCE_START,
-  ADDITIONAL_FELIXSTOWE_WEIGHT_INCREMENT_KG,
+  ADDITIONAL_GRIMSBY_BASE_WEIGHT_KG,
+  ADDITIONAL_GRIMSBY_REFERENCE_START,
+  ADDITIONAL_GRIMSBY_WEIGHT_INCREMENT_KG,
   CONTAINER_SERIAL_DIGITS,
   DOCUMENT_COUNT_CYCLE,
   GENERATED_IMO_NUMBER_START,
@@ -13,7 +13,7 @@ import {
   STATUS_CHANGE_HASH_MULTIPLIER
 } from './inspection-dashboard-consignment-seed-generator-controls.js'
 import { STATUS_LABELS } from './services/inspection-dashboard-constants.js'
-import felixstoweConsignmentSeeds from './felixstoweConsignmentSeeds.js'
+import grimsbyConsignmentSeeds from './grimsbyConsignmentSeeds.js'
 import {
   ATLANTIC_SEAFOODS,
   ATLANTIC_TUNA_IMPORTS,
@@ -117,7 +117,7 @@ const importerEoris = {
 
 const additionalConsignmentSeeds = pairedArrivalSeeds.map(
   ([arrivalOffsetDays, status], index) => {
-    const referenceNumber = ADDITIONAL_FELIXSTOWE_REFERENCE_START + index
+    const referenceNumber = ADDITIONAL_GRIMSBY_REFERENCE_START + index
     return {
       id: `consignment-${referenceNumber}`,
       reference: `GB-IUU-2026-${referenceNumber}`,
@@ -131,8 +131,8 @@ const additionalConsignmentSeeds = pairedArrivalSeeds.map(
       ],
       species: additionalSpecies[index],
       declaredWeightKg:
-        ADDITIONAL_FELIXSTOWE_BASE_WEIGHT_KG +
-        index * ADDITIONAL_FELIXSTOWE_WEIGHT_INCREMENT_KG,
+        ADDITIONAL_GRIMSBY_BASE_WEIGHT_KG +
+        index * ADDITIONAL_GRIMSBY_WEIGHT_INCREMENT_KG,
       catchCertificateCount: 1 + (index % 2),
       processingStatementCount: index % DOCUMENT_COUNT_CYCLE,
       nmdCount: index % 2,
@@ -270,7 +270,7 @@ const additionalDoverConsignmentSeeds = Array.from(
 )
 
 const allConsignmentSeeds = [
-  ...felixstoweConsignmentSeeds,
+  ...grimsbyConsignmentSeeds,
   ...additionalConsignmentSeeds,
   ...doverConsignmentSeeds,
   ...additionalDoverConsignmentSeeds
