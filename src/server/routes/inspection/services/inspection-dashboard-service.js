@@ -243,6 +243,9 @@ const buildDashboardTabs = (consignments, filters, requestedPage, basePath) => {
   }
 }
 
+const getRequestedPage = (query) =>
+  Math.max(1, Number.parseInt(normalizeString(query.page), 10) || 1)
+
 const buildInspectionDashboardViewModel = (
   organisationId,
   {
@@ -263,10 +266,7 @@ const buildInspectionDashboardViewModel = (
     effectiveQuery === query
       ? submittedFilters
       : buildDashboardFilters(effectiveQuery)
-  const requestedPage = Math.max(
-    1,
-    Number.parseInt(normalizeString(effectiveQuery.page), 10) || 1
-  )
+  const requestedPage = getRequestedPage(effectiveQuery)
   const consignments = applyStatusOverrides(
     mockConsignmentSummariesApi.listConsignmentSummaries(
       getPortIdForOrganisation(organisationId),
