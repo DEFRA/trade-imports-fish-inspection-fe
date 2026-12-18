@@ -30,7 +30,7 @@ The server listens on `PORT` (default `3000`). Configuration is described in [co
 
 ## Signing in locally
 
-Sign-in uses Defra ID. The configuration defaults point at the hosted dev [Defra ID stub](https://github.com/DEFRA/trade-imports-defra-id-stub). To use a local stub on `http://localhost:3007`, start it before the frontend and set `DEFRA_ID_WELL_KNOWN_URL=http://localhost:3007/idphub/b2c/b2c_1a_cui_cpdev_signupsigninsfi/.well-known/openid-configuration`. The frontend fetches the discovery document at startup and fails to start if it cannot reach it. See [configuration](configuration.md#authentication) for the settings and [routes](routes.md#authentication) for the flow.
+Sign-in uses Defra ID. The configuration defaults point at a local [Defra ID stub](https://github.com/DEFRA/trade-imports-defra-id-stub) on `http://localhost:3007`, so start it before the frontend. To use a hosted stub instead, set `DEFRA_ID_WELL_KNOWN_URL` to its discovery URL. The frontend fetches the discovery document at startup and fails to start if it cannot reach it. See [configuration](configuration.md#authentication) for the settings and [routes](routes.md#authentication) for the flow.
 
 The stub's users sign in with a CRN and a shared password, then choose an organisation. A user only sees consignments for their organisation's port (see [inspection dashboard](inspection-dashboard.md)). Tests do not need the stub: `.vite/setup-files.js` mocks the discovery document.
 
