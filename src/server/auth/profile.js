@@ -27,7 +27,9 @@ function getRolesForOrganisation(organisationId, roles = []) {
 }
 
 function getOrganisationName(relationshipId, relationships = []) {
-  const entry = relationships.find((item) => item.startsWith(`${relationshipId}:`))
+  const entry = relationships.find((item) =>
+    item.startsWith(`${relationshipId}:`)
+  )
   const [, , name] = entry?.split(':') ?? []
 
   return name

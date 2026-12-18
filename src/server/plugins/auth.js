@@ -13,7 +13,11 @@ export const authPlugin = {
   plugin: {
     name: 'auth',
     register: async (server) => {
-      server.auth.strategy(AUTH_STRATEGIES.SESSION, 'cookie', getCookieOptions())
+      server.auth.strategy(
+        AUTH_STRATEGIES.SESSION,
+        'cookie',
+        getCookieOptions()
+      )
 
       server.auth.default({
         strategy: AUTH_STRATEGIES.SESSION,
@@ -21,7 +25,11 @@ export const authPlugin = {
       })
 
       const oidcConfig = await getOidcConfig()
-      server.auth.strategy(AUTH_STRATEGIES.DEFRA_ID, 'bell', getBellOptions(oidcConfig))
+      server.auth.strategy(
+        AUTH_STRATEGIES.DEFRA_ID,
+        'bell',
+        getBellOptions(oidcConfig)
+      )
     }
   }
 }

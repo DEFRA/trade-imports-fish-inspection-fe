@@ -4,6 +4,7 @@ const ORGANISATION_PORT_IDS = new Map([
 ])
 
 // This code will be removed when the backend is in place
-const getPortIdForOrganisation = (organisationId) => ORGANISATION_PORT_IDS.get(organisationId)
+const getPortIdForOrganisation = (organisationId) =>
+  ORGANISATION_PORT_IDS.get(organisationId)
 
 export { getPortIdForOrganisation }

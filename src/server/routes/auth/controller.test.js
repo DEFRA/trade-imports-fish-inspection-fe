@@ -1,13 +1,11 @@
 import { validateState } from '#/server/auth/state.js'
 import { getSignOutUrl } from '#/server/auth/get-sign-out-url.js'
 import { verifyToken } from '#/server/auth/verify-token.js'
-import { beginActionFlashScope, endActionFlashScope } from '#/server/routes/home/action-flash.js'
 import { authController } from './controller.js'
 
 vi.mock('#/server/auth/state.js')
 vi.mock('#/server/auth/get-sign-out-url.js')
 vi.mock('#/server/auth/verify-token.js')
-vi.mock('#/server/routes/home/action-flash.js')
 
 describe('#authController', () => {
   let h, request
@@ -103,7 +101,6 @@ describe('#authController', () => {
         idToken: 'id-t'
       })
       expect(request.cookieAuth.set).toHaveBeenCalledWith({ sessionId: 's1' })
-      expect(beginActionFlashScope).toHaveBeenCalledWith(request)
       expect(request.yar.clear).toHaveBeenCalledWith('redirect')
       expect(result).toEqual({ redirectedTo: '/consignments' })
     })
@@ -135,7 +132,6 @@ describe('#authController', () => {
       expect(getSignOutUrl).toHaveBeenCalledWith(request, 'id-t')
       expect(request.server.app.cache.drop).toHaveBeenCalledWith('s1')
       expect(request.cookieAuth.clear).toHaveBeenCalled()
-      expect(endActionFlashScope).toHaveBeenCalledWith(request)
       expect(result).toEqual({ redirectedTo: 'http://idp/logout' })
     })
   })
@@ -161,7 +157,9 @@ describe('#authController', () => {
         throw new Error('Invalid state')
       })
 
-      await expect(authController.signOutOidc(request, h)).rejects.toThrow('Invalid state')
+      await expect(authController.signOutOidc(request, h)).rejects.toThrow(
+        'Invalid state'
+      )
       expect(request.cookieAuth.clear).not.toHaveBeenCalled()
     })
 

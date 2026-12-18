@@ -107,7 +107,9 @@ describe('#getBellOptions', () => {
 
   describe('providerParams', () => {
     test('returns base params for sign-in', () => {
-      expect(options.providerParams({ path: '/auth/sign-in', query: {} })).toEqual({
+      expect(
+        options.providerParams({ path: '/auth/sign-in', query: {} })
+      ).toEqual({
         serviceId: config.get('defraId.serviceId'),
         p: config.get('defraId.policy'),
         response_mode: 'query'
@@ -115,7 +117,9 @@ describe('#getBellOptions', () => {
     })
 
     test('forces reselection on the organisation path', () => {
-      expect(options.providerParams({ path: '/auth/organisation', query: {} })).toMatchObject({
+      expect(
+        options.providerParams({ path: '/auth/organisation', query: {} })
+      ).toMatchObject({
         forceReselection: true
       })
     })
@@ -149,7 +153,10 @@ describe('#getBellOptions', () => {
 
       options.location(request)
 
-      expect(request.yar.set).toHaveBeenCalledWith('redirect', expect.not.stringContaining('evil'))
+      expect(request.yar.set).toHaveBeenCalledWith(
+        'redirect',
+        expect.not.stringContaining('evil')
+      )
     })
 
     test('does nothing to the session without a redirect', () => {

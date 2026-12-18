@@ -72,7 +72,9 @@ const createSearchOption = (search, value, term, index) => {
 
 const updateSearchSuggestions = (search) => {
   const term = search.input.value.trim().toLowerCase()
-  const matches = term ? search.options.filter((option) => option.toLowerCase().includes(term)) : []
+  const matches = term
+    ? search.options.filter((option) => option.toLowerCase().includes(term))
+    : []
 
   search.listbox.replaceChildren()
   matches.forEach((value, index) =>
@@ -104,7 +106,9 @@ const moveSearchSelection = (search, event, getIndex) => {
     updateSearchSuggestions(search)
   }
 
-  const optionCount = search.listbox.querySelectorAll(LISTBOX_OPTION_SELECTOR).length
+  const optionCount = search.listbox.querySelectorAll(
+    LISTBOX_OPTION_SELECTOR
+  ).length
   setActiveSearchOption(search, getIndex(optionCount))
 }
 
@@ -115,14 +119,17 @@ const handleSearchKeydown = (search, event) => {
       break
     case 'ArrowUp':
       moveSearchSelection(search, event, (optionCount) =>
-        search.activeOptionIndex < 0 ? optionCount - 1 : search.activeOptionIndex - 1
+        search.activeOptionIndex < 0
+          ? optionCount - 1
+          : search.activeOptionIndex - 1
       )
       break
     case 'Enter':
       if (search.activeOptionIndex >= 0) {
         event.preventDefault()
-        const selectedOption =
-          search.listbox.querySelectorAll(LISTBOX_OPTION_SELECTOR)[search.activeOptionIndex]
+        const selectedOption = search.listbox.querySelectorAll(
+          LISTBOX_OPTION_SELECTOR
+        )[search.activeOptionIndex]
         selectSearchOption(search, selectedOption.textContent)
       }
       break
@@ -148,8 +155,9 @@ const initializeInspectionSearch = (searchContainer) => {
     listbox: searchContainer.querySelector('[role="listbox"]'),
     status: searchContainer.querySelector('[data-search-status]'),
     clearButton: searchContainer.querySelector('.inspection-search__clear'),
-    options: Array.from(searchContainer.querySelectorAll('[data-search-option]'), (option) =>
-      option.textContent.trim()
+    options: Array.from(
+      searchContainer.querySelectorAll('[data-search-option]'),
+      (option) => option.textContent.trim()
     ).filter(Boolean),
     activeOptionIndex: -1
   }
@@ -158,7 +166,9 @@ const initializeInspectionSearch = (searchContainer) => {
   search.input.addEventListener('input', updateSuggestions)
   search.input.addEventListener('focus', updateSuggestions)
   search.input.addEventListener('click', updateSuggestions)
-  search.input.addEventListener('keydown', (event) => handleSearchKeydown(search, event))
+  search.input.addEventListener('keydown', (event) =>
+    handleSearchKeydown(search, event)
+  )
   document.addEventListener('click', (event) => {
     if (!searchContainer.contains(event.target)) {
       closeSearchSuggestions(search)
@@ -174,5 +184,7 @@ const initializeInspectionSearch = (searchContainer) => {
 }
 
 export const initializeInspectionSearches = () => {
-  document.querySelectorAll('[data-inspection-search]').forEach(initializeInspectionSearch)
+  document
+    .querySelectorAll('[data-inspection-search]')
+    .forEach(initializeInspectionSearch)
 }

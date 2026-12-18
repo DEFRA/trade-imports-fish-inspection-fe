@@ -24,25 +24,48 @@ import {
   getFilterQuery,
   getSummaryCards
 } from './inspection-dashboard-links.js'
-import { buildDashboardFilters, normalizeString } from './inspection-dashboard-query.js'
-import { addGroupHeadings, sortConsignments } from './inspection-dashboard-sorting.js'
+import {
+  buildDashboardFilters,
+  normalizeString
+} from './inspection-dashboard-query.js'
+import {
+  addGroupHeadings,
+  sortConsignments
+} from './inspection-dashboard-sorting.js'
 
 const NOTIFICATION_PAGE_SIZE = 10
 
 const getSortedUniqueValues = (values) =>
-  [...new Set(values)].sort((first, second) => first.localeCompare(second, 'en-GB'))
+  [...new Set(values)].sort((first, second) =>
+    first.localeCompare(second, 'en-GB')
+  )
 
 const buildSuggestionOptions = (listedRows) =>
-  getSortedUniqueValues(listedRows.flatMap(({ reference, importer }) => [reference, importer]))
+  getSortedUniqueValues(
+    listedRows.flatMap(({ reference, importer }) => [reference, importer])
+  )
 
-const buildTabViewModel = (consignments, filters, requestedPage, basePath, tabId) => {
+const buildTabViewModel = (
+  consignments,
+  filters,
+  requestedPage,
+  basePath,
+  tabId
+) => {
   const filteredConsignments = filterConsignments(consignments, filters)
   const sortedConsignments = sortConsignments(filteredConsignments, filters)
-  const pageCount = Math.ceil(sortedConsignments.length / NOTIFICATION_PAGE_SIZE)
+  const pageCount = Math.ceil(
+    sortedConsignments.length / NOTIFICATION_PAGE_SIZE
+  )
   const currentPage = Math.min(requestedPage, Math.max(pageCount, 1))
-  const visibleCount = Math.min(currentPage * NOTIFICATION_PAGE_SIZE, sortedConsignments.length)
+  const visibleCount = Math.min(
+    currentPage * NOTIFICATION_PAGE_SIZE,
+    sortedConsignments.length
+  )
   // Format only the visible batch; suggestions need just the raw fields.
-  const rows = sortedConsignments.slice(0, visibleCount).map(mapConsignmentForView)
+  const rows = sortedConsignments
+    .slice(0, visibleCount)
+    .map(mapConsignmentForView)
 
   addGroupHeadings(rows, filters.sortBy)
 
@@ -57,7 +80,8 @@ const buildTabViewModel = (consignments, filters, requestedPage, basePath, tabId
       currentPage,
       pageCount,
       firstNewRowIndex: (currentPage - 1) * NOTIFICATION_PAGE_SIZE + 1,
-      firstRowAnchorId: currentPage === 1 ? `${tabId}-first-batch` : `${tabId}-next-batch`,
+      firstRowAnchorId:
+        currentPage === 1 ? `${tabId}-first-batch` : `${tabId}-next-batch`,
       nextHref:
         currentPage < pageCount
           ? buildDashboardHref(
@@ -79,22 +103,30 @@ const applyStatusOverrides = (consignments, statusOverrides, today) =>
     }
 
     const isCompleted = override.statusCode === 'COMPLETED'
-    const completedAt = isCompleted && override.completedAt ? new Date(override.completedAt) : null
+    const completedAt =
+      isCompleted && override.completedAt
+        ? new Date(override.completedAt)
+        : null
 
     return {
       ...consignment,
       status: override.statusCode,
       completedAt,
       isCompletedToday:
-        completedAt !== null && toUtcDate(completedAt).getTime() === toUtcDate(today).getTime(),
+        completedAt !== null &&
+        toUtcDate(completedAt).getTime() === toUtcDate(today).getTime(),
       statusLabelOverride: override.statusLabel,
       statusTagClassOverride: override.statusTagClass
     }
   })
 
 const splitConsignmentsByStatus = (consignments) => ({
-  activeConsignments: consignments.filter((consignment) => consignment.status !== 'COMPLETED'),
-  completedConsignments: consignments.filter((consignment) => consignment.status === 'COMPLETED')
+  activeConsignments: consignments.filter(
+    (consignment) => consignment.status !== 'COMPLETED'
+  ),
+  completedConsignments: consignments.filter(
+    (consignment) => consignment.status === 'COMPLETED'
+  )
 })
 
 const buildDashboardFilterOptions = (consignments) => {
@@ -129,8 +161,16 @@ const hasActiveDashboardFilters = (filters) =>
     filters.sortOrder !== DEFAULT_SORT_ORDER
   ].some(Boolean)
 
-const getDashboardTabLinks = (basePath, filters, completedDashboardFilters) => ({
-  [ACTIVE_TAB]: buildDashboardHref(basePath, ACTIVE_TAB, getFilterQuery(filters)),
+const getDashboardTabLinks = (
+  basePath,
+  filters,
+  completedDashboardFilters
+) => ({
+  [ACTIVE_TAB]: buildDashboardHref(
+    basePath,
+    ACTIVE_TAB,
+    getFilterQuery(filters)
+  ),
   [COMPLETED_TAB]: buildDashboardHref(
     basePath,
     COMPLETED_TAB,
@@ -146,11 +186,16 @@ const getDashboardFilterOptions = (consignments, active, completed) => ({
   }
 })
 
-const getDashboardCounts = (consignments, activeConsignments, completedConsignments) => ({
+const getDashboardCounts = (
+  consignments,
+  activeConsignments,
+  completedConsignments
+) => ({
   activeCount: activeConsignments.length,
   completedCount: completedConsignments.length,
   completedTodayCount: consignments.filter(
-    (consignment) => consignment.status === 'COMPLETED' && consignment.isCompletedToday
+    (consignment) =>
+      consignment.status === 'COMPLETED' && consignment.isCompletedToday
   ).length,
   evidenceIssuesCount: consignments.filter(hasEvidenceIssues).length
 })
@@ -170,7 +215,8 @@ const getAppliedDashboardQuery = (submittedFilters, query, appliedQuery) => {
 }
 
 const buildDashboardTabs = (consignments, filters, requestedPage, basePath) => {
-  const { activeConsignments, completedConsignments } = splitConsignmentsByStatus(consignments)
+  const { activeConsignments, completedConsignments } =
+    splitConsignmentsByStatus(consignments)
   const completedDashboardFilters = {
     ...filters,
     status: ALL_FILTER_VALUE
@@ -180,7 +226,13 @@ const buildDashboardTabs = (consignments, filters, requestedPage, basePath) => {
     activeConsignments,
     completedConsignments,
     completedDashboardFilters,
-    active: buildTabViewModel(activeConsignments, filters, requestedPage, basePath, ACTIVE_TAB),
+    active: buildTabViewModel(
+      activeConsignments,
+      filters,
+      requestedPage,
+      basePath,
+      ACTIVE_TAB
+    ),
     completed: buildTabViewModel(
       completedConsignments,
       completedDashboardFilters,
@@ -193,13 +245,28 @@ const buildDashboardTabs = (consignments, filters, requestedPage, basePath) => {
 
 const buildInspectionDashboardViewModel = (
   organisationId,
-  { query = {}, appliedQuery = {}, today = new Date(), statusOverrides = {}, basePath = '' } = {}
+  {
+    query = {},
+    appliedQuery = {},
+    today = new Date(),
+    statusOverrides = {},
+    basePath = ''
+  } = {}
 ) => {
   const submittedFilters = buildDashboardFilters(query)
-  const effectiveQuery = getAppliedDashboardQuery(submittedFilters, query, appliedQuery)
+  const effectiveQuery = getAppliedDashboardQuery(
+    submittedFilters,
+    query,
+    appliedQuery
+  )
   const filters =
-    effectiveQuery === query ? submittedFilters : buildDashboardFilters(effectiveQuery)
-  const requestedPage = Math.max(1, Number.parseInt(normalizeString(effectiveQuery.page), 10) || 1)
+    effectiveQuery === query
+      ? submittedFilters
+      : buildDashboardFilters(effectiveQuery)
+  const requestedPage = Math.max(
+    1,
+    Number.parseInt(normalizeString(effectiveQuery.page), 10) || 1
+  )
   const consignments = applyStatusOverrides(
     mockConsignmentSummariesApi.listConsignmentSummaries(
       getPortIdForOrganisation(organisationId),
@@ -223,7 +290,11 @@ const buildInspectionDashboardViewModel = (
       status: ALL_FILTER_VALUE
     },
     appliedDashboardQuery: effectiveQuery,
-    dashboardTabLinks: getDashboardTabLinks(basePath, filters, completedDashboardFilters),
+    dashboardTabLinks: getDashboardTabLinks(
+      basePath,
+      filters,
+      completedDashboardFilters
+    ),
     filterOptions: getDashboardFilterOptions(consignments, active, completed),
     validationErrors: submittedFilters.validationErrors,
     validationErrorsByField: Object.fromEntries(
@@ -234,9 +305,17 @@ const buildInspectionDashboardViewModel = (
     summaryCards: getSummaryCards(consignments, filters, basePath),
     activeFilterChipsByTab: {
       [ACTIVE_TAB]: getActiveFilterChips(filters, basePath, ACTIVE_TAB),
-      [COMPLETED_TAB]: getActiveFilterChips(completedDashboardFilters, basePath, COMPLETED_TAB)
+      [COMPLETED_TAB]: getActiveFilterChips(
+        completedDashboardFilters,
+        basePath,
+        COMPLETED_TAB
+      )
     },
-    ...getDashboardCounts(consignments, activeConsignments, completedConsignments),
+    ...getDashboardCounts(
+      consignments,
+      activeConsignments,
+      completedConsignments
+    ),
     hasActiveDashboardFilters: hasActiveDashboardFilters(filters)
   }
 }

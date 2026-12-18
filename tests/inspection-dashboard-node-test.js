@@ -58,14 +58,21 @@ const consignments = [
 
 test('search trims input and matches full or partial references and importer names', () => {
   const search = (term) =>
-    filterConsignments(consignments, buildDashboardFilters({ search: term })).map(
-      ({ reference }) => reference
-    )
+    filterConsignments(
+      consignments,
+      buildDashboardFilters({ search: term })
+    ).map(({ reference }) => reference)
 
   assert.deepEqual(search('GB-IUU-2026-NEW-001'), ['GB-IUU-2026-NEW-001'])
   assert.deepEqual(search('new-001'), ['GB-IUU-2026-NEW-001'])
-  assert.deepEqual(search('  NEW ENGLAND  '), ['GB-IUU-2026-NEW-001', 'GB-IUU-2026-WRONG'])
-  assert.deepEqual(search('  nEW eNGLAND Seafood  '), ['GB-IUU-2026-NEW-001', 'GB-IUU-2026-WRONG'])
+  assert.deepEqual(search('  NEW ENGLAND  '), [
+    'GB-IUU-2026-NEW-001',
+    'GB-IUU-2026-WRONG'
+  ])
+  assert.deepEqual(search('  nEW eNGLAND Seafood  '), [
+    'GB-IUU-2026-NEW-001',
+    'GB-IUU-2026-WRONG'
+  ])
   assert.deepEqual(search('frinsa'), ['GB-IUU-2026-FR-002'])
 })
 
@@ -76,14 +83,20 @@ test('reads legacy searches but emits only the combined search parameter', () =>
   const dashboard = buildInspectionDashboardViewModel('GRIMSBY', {
     query: { 'search-reference': 'GB-IUU-2026-11002' }
   })
-  const params = new URL(dashboard.dashboardTabLinks.active, 'http://example.test').searchParams
+  const params = new URL(
+    dashboard.dashboardTabLinks.active,
+    'http://example.test'
+  ).searchParams
 
   assert.equal(legacyFilters.search, 'frinsa')
   assert.equal(dashboard.dashboardFilters.search, 'GB-IUU-2026-11002')
   assert.equal(params.get('search'), 'GB-IUU-2026-11002')
   assert.equal(params.has('search-reference'), false)
   assert.equal(params.has('search-importer-name'), false)
-  assert.equal(buildDashboardFilters({ 'filter-importer': 'Frinsa Seafood' }).status, '__all__')
+  assert.equal(
+    buildDashboardFilters({ 'filter-importer': 'Frinsa Seafood' }).status,
+    '__all__'
+  )
 })
 
 test('combines workload, status, origin, risk, search, and inclusive arrival boundaries', () => {
@@ -115,7 +128,8 @@ test('combines workload, status, origin, risk, search, and inclusive arrival bou
 
 test('reports invalid calendar dates and a reversed arrival range', () => {
   assert.deepEqual(
-    buildDashboardFilters({ 'filter-arrival-from': '2026-02-31' }).validationErrors,
+    buildDashboardFilters({ 'filter-arrival-from': '2026-02-31' })
+      .validationErrors,
     [
       {
         field: 'filter-arrival-from',

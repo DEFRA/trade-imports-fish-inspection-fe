@@ -63,7 +63,9 @@ const getSelectedTab = () => {
 // server applied to the initial tab for return links back to that tab.
 const initialSearchParams = new URL(window.location.href).searchParams
 const initialQueryTab =
-  initialSearchParams.get(TAB_PARAM) === COMPLETED_TAB ? COMPLETED_TAB : ACTIVE_TAB
+  initialSearchParams.get(TAB_PARAM) === COMPLETED_TAB
+    ? COMPLETED_TAB
+    : ACTIVE_TAB
 
 // The completed tab rejects the in-progress filters, so they must never be restored.
 const withoutCompletedRejectedFilters = (searchParams, tab) => {
@@ -88,7 +90,8 @@ const serverTab = getSelectedTab()
 // GOV.UK Tabs falls back to the first tab when the hash has no matching target.
 // Validation can suppress the selected tab's results heading, so use the server tab in that case.
 const missingResultsHeading = !hashTarget && hashId === `${serverTab}-results`
-const initialTab = resultsTab || ((!hashId || missingResultsHeading) && serverTab)
+const initialTab =
+  resultsTab || ((!hashId || missingResultsHeading) && serverTab)
 if (initialTab) {
   window.history.replaceState(window.history.state, '', `#${initialTab}`)
 }
@@ -120,13 +123,16 @@ if (dashboardTabIds.length) {
       const selectedTab = dashboardTabIds.includes(currentHash)
         ? currentHash
         : new URL(window.location.href).searchParams.get(TAB_PARAM)
-      if (!dashboardTabIds.includes(selectedTab) || getSelectedTab() === selectedTab) {
+      if (
+        !dashboardTabIds.includes(selectedTab) ||
+        getSelectedTab() === selectedTab
+      ) {
         return
       }
 
-      const selectedTabLink = Array.from(document.querySelectorAll(TAB_SELECTOR)).find(
-        (tabLink) => tabLink.getAttribute('href') === `#${selectedTab}`
-      )
+      const selectedTabLink = Array.from(
+        document.querySelectorAll(TAB_SELECTOR)
+      ).find((tabLink) => tabLink.getAttribute('href') === `#${selectedTab}`)
       if (!selectedTabLink) {
         return
       }
@@ -153,15 +159,24 @@ if (initialTab || resultsTab || isDashboardTabFragment) {
   const hasCompletedOnlyFilters =
     selectedDashboardTab === COMPLETED_TAB &&
     (searchParams.has(FILTER_STATUS_PARAM) ||
-      searchParams.getAll(QUICK_FILTER_PARAM).includes(IN_PROGRESS_QUICK_FILTER))
+      searchParams
+        .getAll(QUICK_FILTER_PARAM)
+        .includes(IN_PROGRESS_QUICK_FILTER))
 
   if (shouldPersistSelectedTab || hasCompletedOnlyFilters) {
-    const updatedSearchParams = withoutCompletedRejectedFilters(searchParams, selectedDashboardTab)
+    const updatedSearchParams = withoutCompletedRejectedFilters(
+      searchParams,
+      selectedDashboardTab
+    )
     updatedSearchParams.set(TAB_PARAM, selectedDashboardTab)
     queryString = `?${updatedSearchParams.toString()}`
   }
 
-  window.history.replaceState(window.history.state, '', `${pathname}${queryString}`)
+  window.history.replaceState(
+    window.history.state,
+    '',
+    `${pathname}${queryString}`
+  )
 }
 
 const updateConsignmentReturnLinks = (tab) => {
@@ -179,17 +194,26 @@ const updateConsignmentReturnLinks = (tab) => {
   }
 
   const queryString = searchParams.toString()
-  const returnUrl = queryString ? `${dashboardUrl.pathname}?${queryString}` : dashboardUrl.pathname
-  document.querySelectorAll('[data-dashboard-return-link]').forEach((consignmentLink) => {
-    const consignmentUrl = new URL(consignmentLink.getAttribute('href'), dashboardUrl)
-    consignmentUrl.searchParams.set('returnUrl', returnUrl)
-    consignmentLink.setAttribute(
-      'href',
-      `${consignmentUrl.pathname}${consignmentUrl.search}${consignmentUrl.hash}`
-    )
-  })
+  const returnUrl = queryString
+    ? `${dashboardUrl.pathname}?${queryString}`
+    : dashboardUrl.pathname
+  document
+    .querySelectorAll('[data-dashboard-return-link]')
+    .forEach((consignmentLink) => {
+      const consignmentUrl = new URL(
+        consignmentLink.getAttribute('href'),
+        dashboardUrl
+      )
+      consignmentUrl.searchParams.set('returnUrl', returnUrl)
+      consignmentLink.setAttribute(
+        'href',
+        `${consignmentUrl.pathname}${consignmentUrl.search}${consignmentUrl.hash}`
+      )
+    })
 }
-updateConsignmentReturnLinks(initialTab || (isDashboardTabFragment && hashId) || serverTab)
+updateConsignmentReturnLinks(
+  initialTab || (isDashboardTabFragment && hashId) || serverTab
+)
 
 // A tab-only fragment from an older link makes the browser scroll to the panel.
 if (isDashboardTabFragment) {
@@ -206,7 +230,9 @@ if (isDashboardTabFragment) {
 
 initializeInspectionSearches()
 
-const inspectionErrorSummary = document.querySelector('[data-inspection-error-summary]')
+const inspectionErrorSummary = document.querySelector(
+  '[data-inspection-error-summary]'
+)
 inspectionErrorSummary?.focus()
 
 if (resultsTab && !inspectionErrorSummary) {
@@ -231,17 +257,19 @@ const updateSummaryCards = (tab) => {
     return
   }
 
-  document.querySelectorAll('.inspection-dashboard__summary-card').forEach((card) => {
-    const variant = card.querySelector(`[data-summary-tab="${tab}"]`)
-    const count = card.querySelector('[data-summary-count]')
-    const link = card.querySelector('[data-summary-link]')
-    if (!variant || !count || !link) {
-      return
-    }
+  document
+    .querySelectorAll('.inspection-dashboard__summary-card')
+    .forEach((card) => {
+      const variant = card.querySelector(`[data-summary-tab="${tab}"]`)
+      const count = card.querySelector('[data-summary-count]')
+      const link = card.querySelector('[data-summary-link]')
+      if (!variant || !count || !link) {
+        return
+      }
 
-    count.textContent = variant.dataset.count
-    link.setAttribute('href', variant.dataset.href)
-  })
+      count.textContent = variant.dataset.count
+      link.setAttribute('href', variant.dataset.href)
+    })
 }
 
 document.querySelectorAll(TAB_SELECTOR).forEach((tabLink) => {
@@ -257,7 +285,10 @@ document.querySelectorAll(TAB_SELECTOR).forEach((tabLink) => {
     if (dashboardHref) {
       const currentUrl = new URL(window.location.href)
       const targetUrl = new URL(dashboardHref, currentUrl)
-      if (targetUrl.pathname !== currentUrl.pathname || targetUrl.search !== currentUrl.search) {
+      if (
+        targetUrl.pathname !== currentUrl.pathname ||
+        targetUrl.search !== currentUrl.search
+      ) {
         event.preventDefault()
         window.location.assign(dashboardHref)
         return

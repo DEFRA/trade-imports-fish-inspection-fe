@@ -135,7 +135,9 @@ const splitSpeciesName = (name) => {
   const scientificNameCandidate = hasScientificName
     ? trimmedName.slice(openingBracketIndex + 1, -1)
     : ''
-  const species = hasScientificName ? trimmedName.slice(0, openingBracketIndex).trim() : name
+  const species = hasScientificName
+    ? trimmedName.slice(0, openingBracketIndex).trim()
+    : name
   const scientificName =
     (scientificNameCandidate &&
       LATIN_BINOMIAL.test(scientificNameCandidate) &&
@@ -167,11 +169,19 @@ const buildSpecies = (consignment) => {
       ]
 }
 
-const GEAR_TYPES = ['Purse seine', 'Longline', 'Pole and line', 'Trawl', 'Gillnet']
+const GEAR_TYPES = [
+  'Purse seine',
+  'Longline',
+  'Pole and line',
+  'Trawl',
+  'Gillnet'
+]
 
-const parseKg = (display) => Number(String(display ?? '').replace(/[^\d.]/g, '')) || 0
+const parseKg = (display) =>
+  Number(String(display ?? '').replace(/[^\d.]/g, '')) || 0
 
-const formatKg = (kg) => `${new Intl.NumberFormat('en-GB').format(Math.round(kg))} kg`
+const formatKg = (kg) =>
+  `${new Intl.NumberFormat('en-GB').format(Math.round(kg))} kg`
 
 const shiftDate = (isoDate, days) => {
   const date = new Date(`${isoDate}T00:00:00Z`)
@@ -202,7 +212,9 @@ const buildCertificateContext = (consignment, certificateId, index) => {
   const country = originCountries[index % originCountries.length]
   const fishery = FISHERY_BY_COUNTRY[country] ?? DEFAULT_FISHERY
   const processingCount =
-    consignment.evidenceRows.find(({ type }) => type === 'Processing statements')?.count ?? 0
+    consignment.evidenceRows.find(
+      ({ type }) => type === 'Processing statements'
+    )?.count ?? 0
   const species = buildSpecies(consignment)
   const consignmentNumber = consignment.reference.split('-').at(-1)
   const imoNumber = consignment.imoNumber
@@ -239,7 +251,11 @@ const buildCertificateContext = (consignment, certificateId, index) => {
   }
 }
 
-const buildCatchCertificateNumberSection = ({ certificateId, country, exportPort }) => ({
+const buildCatchCertificateNumberSection = ({
+  certificateId,
+  country,
+  exportPort
+}) => ({
   title: 'Catch certificate number',
   fields: [
     { label: 'Document number', value: certificateId },
@@ -271,7 +287,12 @@ const buildFishingGearSection = ({ country, consignmentNumber, index }) => ({
   ]
 })
 
-const buildWeightQuantitySection = ({ totalKg, netKg, verifiedKg, species }) => ({
+const buildWeightQuantitySection = ({
+  totalKg,
+  netKg,
+  verifiedKg,
+  species
+}) => ({
   title: 'Weight/quantity',
   fields: [
     {
@@ -372,7 +393,11 @@ const buildImporterAgentSection = ({ imoNumber, port }) => ({
   ]
 })
 
-const buildImporterDeclarationSection = ({ consignment, netKg, verifiedKg }) => ({
+const buildImporterDeclarationSection = ({
+  consignment,
+  netKg,
+  verifiedKg
+}) => ({
   title: 'Importer declaration',
   fields: [
     {
@@ -436,9 +461,14 @@ const buildCertificateSections = (context) => [
   buildTransportDetailsSection(context)
 ]
 
-export const buildCatchCertificateMockDetails = (consignment, certificateId, index) => {
+export const buildCatchCertificateMockDetails = (
+  consignment,
+  certificateId,
+  index
+) => {
   const context = buildCertificateContext(consignment, certificateId, index)
-  const validationStatus = VALIDATION_STATUSES[index % VALIDATION_STATUSES.length]
+  const validationStatus =
+    VALIDATION_STATUSES[index % VALIDATION_STATUSES.length]
 
   return {
     certificateStatus: 'Received',

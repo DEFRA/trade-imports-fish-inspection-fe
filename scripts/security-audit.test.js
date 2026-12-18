@@ -93,6 +93,8 @@ describe('security audit gate', () => {
     })
 
     expect(process.exitCode).toBe(1)
-    expect(console.error).toHaveBeenCalledWith('npm audit failed: Audit registry unavailable')
+    expect(console.error).toHaveBeenCalledWith(
+      'npm audit failed: Audit registry unavailable'
+    )
   })
 })

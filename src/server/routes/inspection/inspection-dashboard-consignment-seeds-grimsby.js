@@ -1,11 +1,13 @@
 // Seed values use document references, species labels, product codes and origin examples
 // from the supplied "FES Data Dictionary 01-06 v1.xlsx" workbook.
-export const NEW_ENGLAND_SEAFOOD_INTERNATIONAL_LTD = 'New England Seafood International Ltd'
+export const NEW_ENGLAND_SEAFOOD_INTERNATIONAL_LTD =
+  'New England Seafood International Ltd'
 export const ATLANTIC_TUNA_IMPORTS = 'Atlantic Tuna Imports Ltd'
 export const HARBOUR_CATCH_IMPORTS = 'Harbour Catch Imports'
 export const OCEAN_HARVEST_IMPORTS = 'Ocean Harvest Imports'
 export const ATLANTIC_SEAFOODS = 'Atlantic Seafoods Ltd'
-export const NEW_ENGLAND_SEAFOOD_INTERNATIONAL = 'New England Seafood International'
+export const NEW_ENGLAND_SEAFOOD_INTERNATIONAL =
+  'New England Seafood International'
 
 const DETAILED_GRIMSBY_SEED_COUNT = 5
 
@@ -25,7 +27,11 @@ const grimsbyConsignmentSeeds = [
     nmdCount: 0,
     additionalDocumentCount: 0,
     status: 'REQUIRES_DOCUMENT_CHECK',
-    riskFlags: ['WEIGHT_MISMATCH', 'MISSING_EVIDENCE', 'IMPORTER_DECLARATION_MISSING'],
+    riskFlags: [
+      'WEIGHT_MISMATCH',
+      'MISSING_EVIDENCE',
+      'IMPORTER_DECLARATION_MISSING'
+    ],
     riskNotes:
       'Weight Reconciliation (Fail). Catch Certificate contains both Skipjack and Yellowfin tuna, and certified weight exceeds the declaration by 34,000 kg.'
   },
@@ -373,7 +379,13 @@ const grimsbyConsignmentSeeds = [
     originCountry: 'Iceland',
     arrivalOffsetDays: 2,
     arrivalTime: '6:00am',
-    commodityCodes: ['03024400', '03025419', '03025940', '03022300', '03028115'],
+    commodityCodes: [
+      '03024400',
+      '03025419',
+      '03025940',
+      '03022300',
+      '03028115'
+    ],
     commoditySpecies: [
       {
         commodityCode: '03024400',

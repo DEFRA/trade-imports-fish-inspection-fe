@@ -1,6 +1,10 @@
 import { describe, beforeEach, afterEach, test, expect, vi } from 'vitest'
 import { config } from '#/config/config.js'
-import { getCurrentPolicy, updatePolicy, removeAnalytics } from './cookie-policy-manager.js'
+import {
+  getCurrentPolicy,
+  updatePolicy,
+  removeAnalytics
+} from './cookie-policy-manager.js'
 
 describe('cookies', () => {
   const cookieNamePolicy = config.get('cookieConsent.name')

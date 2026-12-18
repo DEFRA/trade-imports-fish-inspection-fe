@@ -1,4 +1,7 @@
-import { DEFAULT_SORT_BY, STATUS_LABELS } from './inspection-dashboard-constants.js'
+import {
+  DEFAULT_SORT_BY,
+  STATUS_LABELS
+} from './inspection-dashboard-constants.js'
 import { formatArrivalDateHeading } from './inspection-dashboard-display.js'
 
 const ARRIVAL_TIME_PATTERN = /^(\d{1,2}):(\d{2})\s*([ap]m)$/i
@@ -29,7 +32,8 @@ const compareArrivalTimes = (first, second) => {
 
 const compareBySortField = (first, second, sortBy) => {
   if (sortBy === DEFAULT_SORT_BY) {
-    const dateResult = first.estimatedArrival.getTime() - second.estimatedArrival.getTime()
+    const dateResult =
+      first.estimatedArrival.getTime() - second.estimatedArrival.getTime()
     return dateResult !== 0
       ? dateResult
       : compareArrivalTimes(first.arrivalTime, second.arrivalTime)
@@ -40,7 +44,9 @@ const compareBySortField = (first, second, sortBy) => {
   }
 
   if (sortBy === 'status') {
-    return (first.statusLabelOverride || STATUS_LABELS[first.status]).localeCompare(
+    return (
+      first.statusLabelOverride || STATUS_LABELS[first.status]
+    ).localeCompare(
       second.statusLabelOverride || STATUS_LABELS[second.status],
       'en-GB'
     )

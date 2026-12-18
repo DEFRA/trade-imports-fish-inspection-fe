@@ -15,7 +15,11 @@ export async function validateSession(request, session) {
   }
 
   if (isTokenExpired(userSession.token)) {
-    const refreshed = await tryRefreshSession(request, session.sessionId, userSession)
+    const refreshed = await tryRefreshSession(
+      request,
+      session.sessionId,
+      userSession
+    )
 
     if (!refreshed) {
       return { isValid: false }
@@ -67,7 +71,10 @@ async function tryRefreshSession(request, sessionId, userSession) {
     await request.server.app.cache.set(sessionId, userSession)
     return true
   } catch (err) {
-    request.logger?.warn({ err }, 'Token refresh failed, session is no longer valid')
+    request.logger?.warn(
+      { err },
+      'Token refresh failed, session is no longer valid'
+    )
     return false
   }
 }

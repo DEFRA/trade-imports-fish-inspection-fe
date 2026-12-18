@@ -12,7 +12,9 @@ const createToken = (overrides = {}) =>
       firstName: 'Aren',
       lastName: 'Valtoris-Okafor',
       currentRelationshipId: RELATIONSHIP_ID,
-      relationships: [`${RELATIONSHIP_ID}:310100101:Port of Grimsby:1:External:0`],
+      relationships: [
+        `${RELATIONSHIP_ID}:310100101:Port of Grimsby:1:External:0`
+      ],
       roles: [`${RELATIONSHIP_ID}:CompetentAuthority:3`],
       ...overrides
     },
@@ -56,15 +58,26 @@ describe('#buildProfile', () => {
   })
 
   test('leaves the organisation name undefined when relationships are missing', () => {
-    expect(buildProfile(createToken({ relationships: undefined })).organisationName).toBeUndefined()
+    expect(
+      buildProfile(createToken({ relationships: undefined })).organisationName
+    ).toBeUndefined()
   })
 
   test('does not copy unlisted claims into the profile', () => {
-    const profile = buildProfile(createToken({ email: 'a@example.com', relationships: [] }))
+    const profile = buildProfile(
+      createToken({ email: 'a@example.com', relationships: [] })
+    )
 
     expect(profile).not.toHaveProperty('email')
     expect(Object.keys(profile).sort()).toEqual(
-      ['crn', 'name', 'organisationId', 'organisationName', 'roles', 'sessionId'].sort()
+      [
+        'crn',
+        'name',
+        'organisationId',
+        'organisationName',
+        'roles',
+        'sessionId'
+      ].sort()
     )
   })
 })

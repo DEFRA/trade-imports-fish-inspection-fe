@@ -85,12 +85,15 @@ const withTimeZone = (timeZone, callback) => {
 
 describe('inspection dashboard view model', () => {
   test('builds a grouped commodity and document summary for a multi-species consignment', () => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      query: {
-        search: 'GB-IUU-2026-11021'
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        query: {
+          search: 'GB-IUU-2026-11021'
+        }
       }
-    })
+    )
     const [row] = dashboard.active.rows
 
     expect(dashboard.active.filteredTotalCount).toBe(1)
@@ -117,25 +120,32 @@ describe('inspection dashboard view model', () => {
   })
 
   test('applies filters, sorts results, and creates reset links for active filters', () => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      basePath: '/trade',
-      query: {
-        tab: 'active',
-        search: 'GB-IUU-2026-11002',
-        'filter-status': 'REQUIRES_DOCUMENT_CHECK',
-        'filter-origin': 'France',
-        'filter-risk-indicator': 'WEIGHT_MISMATCH',
-        'filter-arrival-from': '2026-11-17',
-        'filter-arrival-to': '2026-11-17',
-        'sort-by': 'reference',
-        'sort-order': 'desc'
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        basePath: '/trade',
+        query: {
+          tab: 'active',
+          search: 'GB-IUU-2026-11002',
+          'filter-status': 'REQUIRES_DOCUMENT_CHECK',
+          'filter-origin': 'France',
+          'filter-risk-indicator': 'WEIGHT_MISMATCH',
+          'filter-arrival-from': '2026-11-17',
+          'filter-arrival-to': '2026-11-17',
+          'sort-by': 'reference',
+          'sort-order': 'desc'
+        }
       }
-    })
+    )
 
-    expect(dashboard.active.rows.map(({ reference }) => reference)).toEqual(['GB-IUU-2026-11002'])
+    expect(dashboard.active.rows.map(({ reference }) => reference)).toEqual([
+      'GB-IUU-2026-11002'
+    ])
     expect(dashboard.hasActiveDashboardFilters).toBe(true)
-    expect(dashboard.activeFilterChipsByTab.active.map(({ label }) => label)).toEqual([
+    expect(
+      dashboard.activeFilterChipsByTab.active.map(({ label }) => label)
+    ).toEqual([
       'Search: GB-IUU-2026-11002',
       'Status: Requires document check',
       'Exporting country: France',
@@ -150,18 +160,23 @@ describe('inspection dashboard view model', () => {
     expect(searchChip.href).toContain('#active-results')
     const searchChipUrl = new URL(searchChip.href, 'http://example.test')
     expect(searchChipUrl.searchParams.has('search')).toBe(false)
-    expect(searchChipUrl.searchParams.get('filter-status')).toBe('REQUIRES_DOCUMENT_CHECK')
+    expect(searchChipUrl.searchParams.get('filter-status')).toBe(
+      'REQUIRES_DOCUMENT_CHECK'
+    )
   })
 
   test('clears status from the completed queue while retaining its other filters', () => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      query: {
-        tab: 'active',
-        'filter-status': 'IN_PROGRESS',
-        'filter-origin': 'Ghana'
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        query: {
+          tab: 'active',
+          'filter-status': 'IN_PROGRESS',
+          'filter-origin': 'Ghana'
+        }
       }
-    })
+    )
 
     expect(dashboard.activeTab).toBe('active')
     expect(dashboard.active.rows.length).toBeGreaterThan(0)
@@ -178,7 +193,8 @@ describe('inspection dashboard view model', () => {
     expect(dashboard.completed.rows.length).toBeGreaterThan(0)
     expect(
       dashboard.completed.rows.every(
-        ({ statusLabel, originCountry }) => statusLabel === 'Completed' && originCountry === 'Ghana'
+        ({ statusLabel, originCountry }) =>
+          statusLabel === 'Completed' && originCountry === 'Ghana'
       )
     ).toBe(true)
   })
@@ -187,64 +203,87 @@ describe('inspection dashboard view model', () => {
     ['importer', 'importer'],
     ['status', 'statusLabel']
   ])('groups rows when sorting by %s', (sortBy, groupField) => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      query: { 'sort-by': sortBy }
-    })
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        query: { 'sort-by': sortBy }
+      }
+    )
     const rows = dashboard.active.rows
     let previousGroup
 
     for (const row of rows) {
       const currentGroup = row[groupField]
-      expect(row.groupHeading).toBe(currentGroup === previousGroup ? undefined : currentGroup)
+      expect(row.groupHeading).toBe(
+        currentGroup === previousGroup ? undefined : currentGroup
+      )
       previousGroup = currentGroup
     }
   })
 
   test('orders arrivals on the same day by time of day', () => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      query: { tab: 'active' }
-    })
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        query: { tab: 'active' }
+      }
+    )
     const toMinutes = (display) => {
       const match = /^(\d+):(\d+)(am|pm)$/.exec(display)
       if (!match) {
         return Number.POSITIVE_INFINITY
       }
       const [, hours, minutes, meridiem] = match
-      return (Number(hours) % 12) * 60 + Number(minutes) + (meridiem === 'pm' ? 720 : 0)
+      return (
+        (Number(hours) % 12) * 60 +
+        Number(minutes) +
+        (meridiem === 'pm' ? 720 : 0)
+      )
     }
     const sameDayPairs = dashboard.active.rows
       .slice(1)
       .map((row, index) => [dashboard.active.rows[index], row])
-      .filter(([previous, row]) => previous.estimatedArrivalIsoDate === row.estimatedArrivalIsoDate)
+      .filter(
+        ([previous, row]) =>
+          previous.estimatedArrivalIsoDate === row.estimatedArrivalIsoDate
+      )
 
     expect(sameDayPairs.length).toBeGreaterThan(0)
     for (const [previous, row] of sameDayPairs) {
-      expect(toMinutes(previous.estimatedArrivalTimeDisplay)).toBeLessThanOrEqual(
-        toMinutes(row.estimatedArrivalTimeDisplay)
-      )
+      expect(
+        toMinutes(previous.estimatedArrivalTimeDisplay)
+      ).toBeLessThanOrEqual(toMinutes(row.estimatedArrivalTimeDisplay))
     }
   })
 
   test('does not group rows when sorting by consignment reference', () => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      query: { 'sort-by': 'reference' }
-    })
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        query: { 'sort-by': 'reference' }
+      }
+    )
 
     expect(dashboard.active.rows.every((row) => !row.groupHeading)).toBe(true)
   })
 
   test('provides navigable tab variants and a removable chip for mismatches', () => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      basePath: '/trade',
-      query: {
-        'quick-filter': 'mismatches-flagged'
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        basePath: '/trade',
+        query: {
+          'quick-filter': 'mismatches-flagged'
+        }
       }
-    })
-    const mismatchCard = dashboard.summaryCards.find(({ key }) => key === 'mismatches-flagged')
+    )
+    const mismatchCard = dashboard.summaryCards.find(
+      ({ key }) => key === 'mismatches-flagged'
+    )
     const mismatchChip = dashboard.activeFilterChipsByTab.active.find(
       ({ label }) => label === 'View: Mismatches flagged'
     )
@@ -253,24 +292,34 @@ describe('inspection dashboard view model', () => {
       active: true,
       modifier: 'action'
     })
-    expect(mismatchCard.tabVariants.map(({ tab }) => tab)).toEqual(['active', 'completed'])
+    expect(mismatchCard.tabVariants.map(({ tab }) => tab)).toEqual([
+      'active',
+      'completed'
+    ])
     expect(mismatchCard.tabVariants[0].href).toMatch(/#active-results$/)
     expect(mismatchCard.tabVariants[1].href).toMatch(/#completed-results$/)
-    expect(new URL(mismatchChip.href, 'http://example.test').searchParams.has('quick-filter')).toBe(
-      false
-    )
+    expect(
+      new URL(mismatchChip.href, 'http://example.test').searchParams.has(
+        'quick-filter'
+      )
+    ).toBe(false)
   })
 
   test('provides tab-specific remove links for active summary filters', () => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      basePath: '/trade',
-      query: {
-        tab: 'active',
-        'quick-filter': 'awaiting-inspection'
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        basePath: '/trade',
+        query: {
+          tab: 'active',
+          'quick-filter': 'awaiting-inspection'
+        }
       }
-    })
-    const filterCard = dashboard.summaryCards.find(({ key }) => key === 'awaiting-inspection')
+    )
+    const filterCard = dashboard.summaryCards.find(
+      ({ key }) => key === 'awaiting-inspection'
+    )
 
     expect(filterCard.tabVariants.map(({ href }) => href)).toEqual([
       '/trade/inspections?tab=active#active-results',
@@ -279,7 +328,11 @@ describe('inspection dashboard view model', () => {
   })
 
   test.each([
-    ['in-progress', 'active', { 'filter-status': 'IN_PROGRESS', 'quick-filter': [] }],
+    [
+      'in-progress',
+      'active',
+      { 'filter-status': 'IN_PROGRESS', 'quick-filter': [] }
+    ],
     [
       'completed-today',
       'completed',
@@ -293,22 +346,27 @@ describe('inspection dashboard view model', () => {
   ])(
     'applying %s replaces the existing card and keeps the other filters and sort',
     (key, tab, expected) => {
-      const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-        today,
-        basePath: '/trade',
-        query: {
-          tab: 'active',
-          'quick-filter':
-            key === 'mismatches-flagged' ? 'awaiting-inspection' : 'mismatches-flagged',
-          search: 'old search',
-          'filter-status': 'REQUIRES_DOCUMENT_CHECK',
-          'filter-origin': 'France',
-          'filter-risk-indicator': 'MISSING_EVIDENCE',
-          'filter-arrival-to': '2026-11-17',
-          'sort-by': 'reference',
-          'sort-order': 'desc'
+      const dashboard = buildInspectionDashboardViewModel(
+        '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        {
+          today,
+          basePath: '/trade',
+          query: {
+            tab: 'active',
+            'quick-filter':
+              key === 'mismatches-flagged'
+                ? 'awaiting-inspection'
+                : 'mismatches-flagged',
+            search: 'old search',
+            'filter-status': 'REQUIRES_DOCUMENT_CHECK',
+            'filter-origin': 'France',
+            'filter-risk-indicator': 'MISSING_EVIDENCE',
+            'filter-arrival-to': '2026-11-17',
+            'sort-by': 'reference',
+            'sort-order': 'desc'
+          }
         }
-      })
+      )
       const card = dashboard.summaryCards.find((item) => item.key === key)
       const url = new URL(card.href, 'http://example.test')
       const params = url.searchParams
@@ -330,16 +388,21 @@ describe('inspection dashboard view model', () => {
   )
 
   test('treats a card matching the selected status as already applied', () => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      basePath: '/trade',
-      query: {
-        tab: 'active',
-        search: 'frinsa',
-        'filter-status': 'REQUIRES_DOCUMENT_CHECK'
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        basePath: '/trade',
+        query: {
+          tab: 'active',
+          search: 'frinsa',
+          'filter-status': 'REQUIRES_DOCUMENT_CHECK'
+        }
       }
-    })
-    const card = dashboard.summaryCards.find(({ key }) => key === 'awaiting-inspection')
+    )
+    const card = dashboard.summaryCards.find(
+      ({ key }) => key === 'awaiting-inspection'
+    )
     const params = new URL(card.href, 'http://example.test').searchParams
 
     expect(card.active).toBe(true)
@@ -349,23 +412,34 @@ describe('inspection dashboard view model', () => {
   })
 
   test('applying a card replaces a previously applied card', () => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      basePath: '/trade',
-      query: { tab: 'active', 'quick-filter': 'mismatches-flagged' }
-    })
-    const card = dashboard.summaryCards.find(({ key }) => key === 'awaiting-inspection')
-    const cardParams = new URL(card.href, 'http://example.test').searchParams
-    const applied = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      basePath: '/trade',
-      query: {
-        tab: 'active',
-        'quick-filter': cardParams.getAll('quick-filter')
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        basePath: '/trade',
+        query: { tab: 'active', 'quick-filter': 'mismatches-flagged' }
       }
-    })
-    const cards = Object.fromEntries(applied.summaryCards.map((item) => [item.key, item]))
-    const params = new URL(cards['in-progress'].href, 'http://example.test').searchParams
+    )
+    const card = dashboard.summaryCards.find(
+      ({ key }) => key === 'awaiting-inspection'
+    )
+    const cardParams = new URL(card.href, 'http://example.test').searchParams
+    const applied = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        basePath: '/trade',
+        query: {
+          tab: 'active',
+          'quick-filter': cardParams.getAll('quick-filter')
+        }
+      }
+    )
+    const cards = Object.fromEntries(
+      applied.summaryCards.map((item) => [item.key, item])
+    )
+    const params = new URL(cards['in-progress'].href, 'http://example.test')
+      .searchParams
 
     expect(cardParams.getAll('quick-filter')).toEqual(['awaiting-inspection'])
     expect(cards['awaiting-inspection'].active).toBe(true)
@@ -375,13 +449,17 @@ describe('inspection dashboard view model', () => {
   })
 
   test('applying a card replaces a card applied through the status filter', () => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      basePath: '/trade',
-      query: { tab: 'active', 'filter-status': 'IN_PROGRESS' }
-    })
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        basePath: '/trade',
+        query: { tab: 'active', 'filter-status': 'IN_PROGRESS' }
+      }
+    )
     const params = new URL(
-      dashboard.summaryCards.find(({ key }) => key === 'mismatches-flagged').href,
+      dashboard.summaryCards.find(({ key }) => key === 'mismatches-flagged')
+        .href,
       'http://example.test'
     ).searchParams
 
@@ -391,15 +469,30 @@ describe('inspection dashboard view model', () => {
 
   test.each([
     [{ 'quick-filter': 'in-progress' }, 'IN_PROGRESS'],
-    [{ 'quick-filter': 'in-progress', 'filter-status': 'IN_PROGRESS' }, 'IN_PROGRESS'],
-    [{ 'quick-filter': 'in-progress', 'filter-status': 'REJECTED' }, 'REJECTED'],
-    [{ 'quick-filter': 'awaiting-inspection', 'filter-status': 'REJECTED' }, 'REJECTED'],
-    [{ 'quick-filter': 'completed-today', 'filter-status': 'REJECTED' }, 'REJECTED']
+    [
+      { 'quick-filter': 'in-progress', 'filter-status': 'IN_PROGRESS' },
+      'IN_PROGRESS'
+    ],
+    [
+      { 'quick-filter': 'in-progress', 'filter-status': 'REJECTED' },
+      'REJECTED'
+    ],
+    [
+      { 'quick-filter': 'awaiting-inspection', 'filter-status': 'REJECTED' },
+      'REJECTED'
+    ],
+    [
+      { 'quick-filter': 'completed-today', 'filter-status': 'REJECTED' },
+      'REJECTED'
+    ]
   ])('resolves %o to one status filter', (query, status) => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      query
-    })
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        query
+      }
+    )
     expect(dashboard.dashboardFilters).toMatchObject({
       status,
       quickFilters: []
@@ -410,16 +503,24 @@ describe('inspection dashboard view model', () => {
   test.each(['2026-02-31', 'not-a-date'])(
     'does not apply an invalid arrival date filter (%s)',
     (arrivalFrom) => {
-      const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-        today,
-        query: { 'filter-arrival-from': arrivalFrom }
-      })
-      const unfiltered = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-        today
-      })
+      const dashboard = buildInspectionDashboardViewModel(
+        '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        {
+          today,
+          query: { 'filter-arrival-from': arrivalFrom }
+        }
+      )
+      const unfiltered = buildInspectionDashboardViewModel(
+        '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        {
+          today
+        }
+      )
 
       expect(dashboard.validationErrors).toHaveLength(1)
-      expect(dashboard.active.filteredTotalCount).toBe(unfiltered.active.filteredTotalCount)
+      expect(dashboard.active.filteredTotalCount).toBe(
+        unfiltered.active.filteredTotalCount
+      )
       expect(dashboard.activeFilterChipsByTab.active).toEqual([])
       expect(dashboard.hasActiveDashboardFilters).toBe(false)
     }
@@ -427,18 +528,24 @@ describe('inspection dashboard view model', () => {
 
   test('filters consignments by UTC arrival date in a negative-offset timezone', () => {
     withTimeZone('America/Los_Angeles', () => {
-      const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-        today,
-        query: {
-          'filter-arrival-from': '2026-11-17',
-          'filter-arrival-to': '2026-11-17'
+      const dashboard = buildInspectionDashboardViewModel(
+        '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        {
+          today,
+          query: {
+            'filter-arrival-from': '2026-11-17',
+            'filter-arrival-to': '2026-11-17'
+          }
         }
-      })
+      )
       const rows = [...dashboard.active.rows, ...dashboard.completed.rows]
 
       expect(rows.length).toBeGreaterThan(0)
       expect(
-        rows.every(({ estimatedArrivalIsoDate }) => estimatedArrivalIsoDate === '2026-11-17')
+        rows.every(
+          ({ estimatedArrivalIsoDate }) =>
+            estimatedArrivalIsoDate === '2026-11-17'
+        )
       ).toBe(true)
     })
   })
@@ -449,68 +556,84 @@ describe('inspection dashboard view model', () => {
         '7c9e6679-7425-40de-944b-e07fc1f90ae7',
         { today }
       )
-      const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-        today,
-        statusOverrides: {
-          'GB-IUU-2026-11002': {
-            statusCode: 'COMPLETED',
-            completedAt: '2026-11-18T00:00:00.000Z'
+      const dashboard = buildInspectionDashboardViewModel(
+        '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        {
+          today,
+          statusOverrides: {
+            'GB-IUU-2026-11002': {
+              statusCode: 'COMPLETED',
+              completedAt: '2026-11-18T00:00:00.000Z'
+            }
           }
         }
-      })
+      )
 
-      expect(dashboard.completedTodayCount).toBe(baselineDashboard.completedTodayCount + 1)
+      expect(dashboard.completedTodayCount).toBe(
+        baselineDashboard.completedTodayCount + 1
+      )
     })
   })
 
   test('applies status overrides to active and completed dashboard counts', () => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      query: {
-        tab: 'completed'
-      },
-      statusOverrides: {
-        'GB-IUU-2026-11002': {
-          statusCode: 'COMPLETED',
-          completedAt: '2026-11-18T23:00:00.000Z',
-          statusLabel: 'Manually completed',
-          statusTagClass: 'govuk-tag--purple'
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        query: {
+          tab: 'completed'
         },
-        'GB-IUU-2026-11003': {
-          statusCode: 'COMPLETED',
-          statusLabel: 'Completed without a completion date',
-          statusTagClass: 'govuk-tag--grey'
-        },
-        'GB-IUU-2026-11006': {
-          statusCode: 'IN_PROGRESS',
-          completedAt: '2026-11-18T00:00:00.000Z'
+        statusOverrides: {
+          'GB-IUU-2026-11002': {
+            statusCode: 'COMPLETED',
+            completedAt: '2026-11-18T23:00:00.000Z',
+            statusLabel: 'Manually completed',
+            statusTagClass: 'govuk-tag--purple'
+          },
+          'GB-IUU-2026-11003': {
+            statusCode: 'COMPLETED',
+            statusLabel: 'Completed without a completion date',
+            statusTagClass: 'govuk-tag--grey'
+          },
+          'GB-IUU-2026-11006': {
+            statusCode: 'IN_PROGRESS',
+            completedAt: '2026-11-18T00:00:00.000Z'
+          }
         }
       }
-    })
+    )
 
     expect(
-      dashboard.completed.rows.find(({ reference }) => reference === 'GB-IUU-2026-11002')
+      dashboard.completed.rows.find(
+        ({ reference }) => reference === 'GB-IUU-2026-11002'
+      )
     ).toMatchObject({
       statusLabel: 'Manually completed',
       statusTagClass: 'govuk-tag--purple'
     })
     expect(
-      dashboard.completed.rows.find(({ reference }) => reference === 'GB-IUU-2026-11003')
-        .statusLabel
+      dashboard.completed.rows.find(
+        ({ reference }) => reference === 'GB-IUU-2026-11003'
+      ).statusLabel
     ).toBe('Completed without a completion date')
     expect(
-      dashboard.active.rows.find(({ reference }) => reference === 'GB-IUU-2026-11006').statusLabel
+      dashboard.active.rows.find(
+        ({ reference }) => reference === 'GB-IUU-2026-11006'
+      ).statusLabel
     ).toBe('In progress')
     expect(dashboard.completedTodayCount).toBe(1)
   })
 
   test('returns empty pagination details when the selected filters match no consignments', () => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      query: {
-        search: 'no matching consignment'
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        query: {
+          search: 'no matching consignment'
+        }
       }
-    })
+    )
 
     expect(dashboard.active).toMatchObject({
       rows: [],
@@ -537,9 +660,10 @@ describe('inspection dashboard view model', () => {
       ).map(({ reference }) => reference)
     ).toEqual(['GB-IUU-2026-NEW-001'])
     expect(
-      filterConsignments([referenceConsignment], buildDashboardFilters({ search: 'new-001' })).map(
-        ({ reference }) => reference
-      )
+      filterConsignments(
+        [referenceConsignment],
+        buildDashboardFilters({ search: 'new-001' })
+      ).map(({ reference }) => reference)
     ).toEqual(['GB-IUU-2026-NEW-001'])
     expect(
       filterConsignments(
@@ -554,26 +678,33 @@ describe('inspection dashboard view model', () => {
       ).map(({ reference }) => reference)
     ).toEqual(['from', 'wrong-origin', 'wrong-risk', 'wrong-status'])
     expect(
-      filterConsignments(syntheticConsignments, buildDashboardFilters({ search: 'frinsa' })).map(
-        ({ reference }) => reference
-      )
+      filterConsignments(
+        syntheticConsignments,
+        buildDashboardFilters({ search: 'frinsa' })
+      ).map(({ reference }) => reference)
     ).toEqual(['to'])
   })
 
   test('reads legacy search parameters but generates links with only combined search', () => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      basePath: '/trade',
-      today,
-      query: {
-        'search-importer-name': 'frinsa',
-        'filter-status': 'IN_PROGRESS'
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        basePath: '/trade',
+        today,
+        query: {
+          'search-importer-name': 'frinsa',
+          'filter-status': 'IN_PROGRESS'
+        }
       }
-    })
+    )
 
     expect(dashboard.dashboardFilters.search).toBe('frinsa')
     expect(dashboard.active.filteredTotalCount).toBeGreaterThan(0)
-    const inProgressCard = dashboard.summaryCards.find(({ key }) => key === 'in-progress')
-    const searchParams = new URL(inProgressCard.href, 'http://example.test').searchParams
+    const inProgressCard = dashboard.summaryCards.find(
+      ({ key }) => key === 'in-progress'
+    )
+    const searchParams = new URL(inProgressCard.href, 'http://example.test')
+      .searchParams
     expect(searchParams.get('search')).toBe('frinsa')
     expect(searchParams.has('search-reference')).toBe(false)
     expect(searchParams.has('search-importer-name')).toBe(false)
@@ -584,16 +715,21 @@ describe('inspection dashboard view model', () => {
       'filter-importer': 'Frinsa Seafood'
     })
     expect(
-      filterConsignments(syntheticConsignments, filters).map(({ reference }) => reference)
+      filterConsignments(syntheticConsignments, filters).map(
+        ({ reference }) => reference
+      )
     ).toEqual(['to'])
 
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      basePath: '/trade',
-      today,
-      query: {
-        'filter-importer': 'Frinsa UK'
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        basePath: '/trade',
+        today,
+        query: {
+          'filter-importer': 'Frinsa UK'
+        }
       }
-    })
+    )
     const importerChip = dashboard.activeFilterChipsByTab.active.find(
       ({ label }) => label === 'Importer: Frinsa UK'
     )
@@ -603,33 +739,51 @@ describe('inspection dashboard view model', () => {
     )
     expect(importerChip).toBeDefined()
     expect(
-      new URL(importerChip.href, 'http://example.test').searchParams.has('filter-importer')
-    ).toBe(false)
-    expect(
-      new URL(dashboard.dashboardTabLinks.completed, 'http://example.test').searchParams.get(
+      new URL(importerChip.href, 'http://example.test').searchParams.has(
         'filter-importer'
       )
+    ).toBe(false)
+    expect(
+      new URL(
+        dashboard.dashboardTabLinks.completed,
+        'http://example.test'
+      ).searchParams.get('filter-importer')
     ).toBe('Frinsa UK')
   })
 
   test('limits suggestions to values from each tab current listing', () => {
     const query = { 'quick-filter': 'awaiting-inspection' }
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      query
-    })
-    const fullListing = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      query: { ...query, page: '999' }
-    })
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        query
+      }
+    )
+    const fullListing = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        query: { ...query, page: '999' }
+      }
+    )
     const listedValues = new Set(
-      fullListing.active.rows.flatMap(({ reference, importer }) => [reference, importer])
+      fullListing.active.rows.flatMap(({ reference, importer }) => [
+        reference,
+        importer
+      ])
     )
 
-    expect(fullListing.active.rows.length).toBeGreaterThan(dashboard.active.rows.length)
-    expect(dashboard.filterOptions.suggestionsByTab.active.length).toBeGreaterThan(0)
+    expect(fullListing.active.rows.length).toBeGreaterThan(
+      dashboard.active.rows.length
+    )
     expect(
-      dashboard.filterOptions.suggestionsByTab.active.every((value) => listedValues.has(value))
+      dashboard.filterOptions.suggestionsByTab.active.length
+    ).toBeGreaterThan(0)
+    expect(
+      dashboard.filterOptions.suggestionsByTab.active.every((value) =>
+        listedValues.has(value)
+      )
     ).toBe(true)
     expect(dashboard.completed.suggestionOptions).toBe(
       dashboard.filterOptions.suggestionsByTab.completed
@@ -649,7 +803,9 @@ describe('inspection dashboard view model', () => {
     })
 
     expect(
-      filterConsignments(syntheticConsignments, filters).map(({ reference }) => reference)
+      filterConsignments(syntheticConsignments, filters).map(
+        ({ reference }) => reference
+      )
     ).toEqual(['from'])
   })
 
@@ -667,15 +823,19 @@ describe('inspection dashboard view model', () => {
   })
 
   test('reports invalid calendar dates and a reversed arrival range', () => {
-    expect(buildDashboardFilters({ 'filter-arrival-from': '2026-02-31' }).validationErrors).toEqual(
-      [
-        {
-          field: 'filter-arrival-from',
-          text: 'Arrival date from must be a real date'
-        }
-      ]
-    )
-    expect(buildDashboardFilters({ 'filter-arrival-to': '2026-02-31' }).validationErrors).toEqual([
+    expect(
+      buildDashboardFilters({ 'filter-arrival-from': '2026-02-31' })
+        .validationErrors
+    ).toEqual([
+      {
+        field: 'filter-arrival-from',
+        text: 'Arrival date from must be a real date'
+      }
+    ])
+    expect(
+      buildDashboardFilters({ 'filter-arrival-to': '2026-02-31' })
+        .validationErrors
+    ).toEqual([
       {
         field: 'filter-arrival-to',
         text: 'Arrival date to must be a real date'
@@ -703,11 +863,14 @@ describe('inspection dashboard view model', () => {
       'filter-arrival-from': '2026-11-24',
       'filter-arrival-to': '2026-11-23'
     }
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      query,
-      appliedQuery
-    })
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        query,
+        appliedQuery
+      }
+    )
     const previousDashboard = buildInspectionDashboardViewModel(
       '7c9e6679-7425-40de-944b-e07fc1f90ae7',
       {
@@ -721,10 +884,12 @@ describe('inspection dashboard view model', () => {
     expect(dashboard.active).toEqual(previousDashboard.active)
     expect(dashboard.completed).toEqual(previousDashboard.completed)
     expect(dashboard.summaryCards).toEqual(previousDashboard.summaryCards)
-    expect(dashboard.dashboardTabLinks).toEqual(previousDashboard.dashboardTabLinks)
-    expect(dashboard.activeFilterChipsByTab.active.map(({ label }) => label)).toEqual([
-      'Exporting country: France'
-    ])
+    expect(dashboard.dashboardTabLinks).toEqual(
+      previousDashboard.dashboardTabLinks
+    )
+    expect(
+      dashboard.activeFilterChipsByTab.active.map(({ label }) => label)
+    ).toEqual(['Exporting country: France'])
     expect(dashboard.dashboardFilters).toMatchObject({
       search: 'GB-IUU-2026-11002',
       status: 'REQUIRES_DOCUMENT_CHECK',
@@ -738,28 +903,34 @@ describe('inspection dashboard view model', () => {
     const query = { tab: 'active', 'filter-origin': 'France' }
 
     expect(
-      buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-        today,
-        query,
-        appliedQuery: { search: 'stale' }
-      }).appliedDashboardQuery
+      buildInspectionDashboardViewModel(
+        '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        {
+          today,
+          query,
+          appliedQuery: { search: 'stale' }
+        }
+      ).appliedDashboardQuery
     ).toBe(query)
   })
 
   test('removing a workload card preserves other cards, filters, sorting, and unrelated query parameters', () => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      basePath: '/trade',
-      today,
-      query: {
-        tab: 'active',
-        'quick-filter': ['mismatches-flagged', 'awaiting-inspection'],
-        search: 'frinsa',
-        'filter-origin': 'France',
-        'sort-by': 'reference',
-        'sort-order': 'desc',
-        source: 'notification-link'
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        basePath: '/trade',
+        today,
+        query: {
+          tab: 'active',
+          'quick-filter': ['mismatches-flagged', 'awaiting-inspection'],
+          search: 'frinsa',
+          'filter-origin': 'France',
+          'sort-by': 'reference',
+          'sort-order': 'desc',
+          source: 'notification-link'
+        }
       }
-    })
+    )
     const chip = dashboard.activeFilterChipsByTab.active.find(
       ({ label }) => label === 'View: Mismatches flagged'
     )
@@ -798,14 +969,17 @@ describe('inspection dashboard view model', () => {
   })
 
   test('provides a removable search chip when no rows match', () => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      basePath: '/trade',
-      today,
-      query: {
-        search: 'no matching notification',
-        'filter-status': 'IN_PROGRESS'
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        basePath: '/trade',
+        today,
+        query: {
+          search: 'no matching notification',
+          'filter-status': 'IN_PROGRESS'
+        }
       }
-    })
+    )
 
     expect(dashboard.active.filteredTotalCount).toBe(0)
     expect(dashboard.activeFilterChipsByTab.active).toEqual(
@@ -817,22 +991,27 @@ describe('inspection dashboard view model', () => {
     const searchChip = dashboard.activeFilterChipsByTab.active.find(
       ({ label }) => label === 'Search: no matching notification'
     )
-    expect(new URL(searchChip.href, 'http://example.test').searchParams.has('search')).toBe(false)
+    expect(
+      new URL(searchChip.href, 'http://example.test').searchParams.has('search')
+    ).toBe(false)
   })
 
   test('builds one removable chip per selected workload card and ordinary filter', () => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      query: {
-        'quick-filter': ['mismatches-flagged', 'in-progress'],
-        search: 'frinsa',
-        'filter-status': 'IN_PROGRESS',
-        'filter-origin': 'France',
-        'filter-risk-indicator': 'WEIGHT_MISMATCH',
-        'filter-arrival-from': '2026-10-28',
-        'filter-arrival-to': '2026-10-31'
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        query: {
+          'quick-filter': ['mismatches-flagged', 'in-progress'],
+          search: 'frinsa',
+          'filter-status': 'IN_PROGRESS',
+          'filter-origin': 'France',
+          'filter-risk-indicator': 'WEIGHT_MISMATCH',
+          'filter-arrival-from': '2026-10-28',
+          'filter-arrival-to': '2026-10-31'
+        }
       }
-    })
+    )
     const chips = dashboard.activeFilterChipsByTab.active
 
     expect(chips.map(({ label }) => label)).toEqual([
@@ -853,21 +1032,24 @@ describe('inspection dashboard view model', () => {
   })
 
   test('removing each ordinary filter preserves repeated cards, search, and sorting', () => {
-    const dashboard = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      basePath: '/trade',
-      today,
-      query: {
-        'quick-filter': ['mismatches-flagged', 'in-progress'],
-        search: 'frinsa',
-        'filter-status': 'IN_PROGRESS',
-        'filter-origin': 'France',
-        'filter-risk-indicator': 'WEIGHT_MISMATCH',
-        'filter-arrival-from': '2026-10-28',
-        'filter-arrival-to': '2026-10-31',
-        'sort-by': 'reference',
-        'sort-order': 'desc'
+    const dashboard = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        basePath: '/trade',
+        today,
+        query: {
+          'quick-filter': ['mismatches-flagged', 'in-progress'],
+          search: 'frinsa',
+          'filter-status': 'IN_PROGRESS',
+          'filter-origin': 'France',
+          'filter-risk-indicator': 'WEIGHT_MISMATCH',
+          'filter-arrival-from': '2026-10-28',
+          'filter-arrival-to': '2026-10-31',
+          'sort-by': 'reference',
+          'sort-order': 'desc'
+        }
       }
-    })
+    )
     const expectedRemovedKeys = {
       'Search: frinsa': 'search',
       'Status: In progress': 'filter-status',
@@ -878,12 +1060,16 @@ describe('inspection dashboard view model', () => {
     }
 
     for (const [label, removedKey] of Object.entries(expectedRemovedKeys)) {
-      const chip = dashboard.activeFilterChipsByTab.active.find((item) => item.label === label)
+      const chip = dashboard.activeFilterChipsByTab.active.find(
+        (item) => item.label === label
+      )
       const query = new URL(chip.href, 'http://example.test').searchParams
 
       expect(query.has(removedKey)).toBe(false)
       expect(query.getAll('quick-filter')).toEqual(['mismatches-flagged'])
-      expect(query.get('search')).toBe(removedKey === 'search' ? null : 'frinsa')
+      expect(query.get('search')).toBe(
+        removedKey === 'search' ? null : 'frinsa'
+      )
       expect(query.get('sort-by')).toBe('reference')
       expect(query.get('sort-order')).toBe('desc')
       for (const key of Object.keys(expectedRemovedKeys).slice(1)) {
@@ -942,37 +1128,49 @@ describe('inspection dashboard view model', () => {
   })
 
   test('shows ten notifications initially and keeps the selected results when showing more', () => {
-    const firstPage = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      basePath: '/trade',
-      query: {
-        search: 'GB-IUU-2026-110',
-        'filter-arrival-from': '2026-01-01',
-        'sort-by': 'reference',
-        'sort-order': 'desc'
+    const firstPage = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        basePath: '/trade',
+        query: {
+          search: 'GB-IUU-2026-110',
+          'filter-arrival-from': '2026-01-01',
+          'sort-by': 'reference',
+          'sort-order': 'desc'
+        }
       }
-    })
-    const nextPage = buildInspectionDashboardViewModel('7c9e6679-7425-40de-944b-e07fc1f90ae7', {
-      today,
-      basePath: '/trade',
-      query: {
-        search: 'GB-IUU-2026-110',
-        'filter-arrival-from': '2026-01-01',
-        'sort-by': 'reference',
-        'sort-order': 'desc',
-        page: '2'
+    )
+    const nextPage = buildInspectionDashboardViewModel(
+      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      {
+        today,
+        basePath: '/trade',
+        query: {
+          search: 'GB-IUU-2026-110',
+          'filter-arrival-from': '2026-01-01',
+          'sort-by': 'reference',
+          'sort-order': 'desc',
+          page: '2'
+        }
       }
-    })
+    )
 
     expect(firstPage.active.rows).toHaveLength(10)
     expect(nextPage.active.rows).toHaveLength(20)
-    expect(nextPage.active.rows.slice(10).map(({ reference }) => reference)).not.toEqual(
-      firstPage.active.rows.map(({ reference }) => reference)
+    expect(
+      nextPage.active.rows.slice(10).map(({ reference }) => reference)
+    ).not.toEqual(firstPage.active.rows.map(({ reference }) => reference))
+    expect(nextPage.active.pagination.nextHref).toContain(
+      'search=GB-IUU-2026-110'
     )
-    expect(nextPage.active.pagination.nextHref).toContain('search=GB-IUU-2026-110')
-    expect(nextPage.active.pagination.nextHref).toContain('filter-arrival-from=2026-01-01')
+    expect(nextPage.active.pagination.nextHref).toContain(
+      'filter-arrival-from=2026-01-01'
+    )
     expect(nextPage.active.pagination.nextHref).toContain('sort-by=reference')
     expect(nextPage.active.pagination.nextHref).toContain('sort-order=desc')
-    expect(nextPage.active.pagination.nextHref).toContain('page=3#active-next-batch')
+    expect(nextPage.active.pagination.nextHref).toContain(
+      'page=3#active-next-batch'
+    )
   })
 })

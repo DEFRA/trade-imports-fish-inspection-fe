@@ -16,7 +16,8 @@ const FILTER_ARRIVAL_TO = 'filter-arrival-to'
 
 const normalizeString = (value) => String(value || '').trim()
 
-const normalizeSelectFilter = (value) => normalizeString(value) || ALL_FILTER_VALUE
+const normalizeSelectFilter = (value) =>
+  normalizeString(value) || ALL_FILTER_VALUE
 
 const getFilterValue = (query, fieldName) => normalizeString(query[fieldName])
 
@@ -39,7 +40,9 @@ const DASHBOARD_QUERY_KEYS = new Set([
 ])
 
 const getUnrelatedQueryParams = (query) =>
-  Object.fromEntries(Object.entries(query).filter(([key]) => !DASHBOARD_QUERY_KEYS.has(key)))
+  Object.fromEntries(
+    Object.entries(query).filter(([key]) => !DASHBOARD_QUERY_KEYS.has(key))
+  )
 
 const getClearFiltersQuery = (query = {}) => ({
   ...getUnrelatedQueryParams(query),
@@ -60,17 +63,25 @@ const getQuickFilterState = (query) => {
   const selectedGroups = getSelectedQuickFilterGroups(query)
   // Older card links used quick-filter=in-progress instead of the form status.
   const status = normalizeSelectFilter(
-    query['filter-status'] ?? selectedGroups.find((group) => group.useFormStatus)?.status
+    query['filter-status'] ??
+      selectedGroups.find((group) => group.useFormStatus)?.status
   )
   const quickFilters = selectedGroups
     .filter((group) => !group.useFormStatus)
-    .filter((group) => !group.status || matchesSelectedValue(status, group.status))
+    .filter(
+      (group) => !group.status || matchesSelectedValue(status, group.status)
+    )
     .map((group) => group.key)
 
   return { status, quickFilters }
 }
 
-const getArrivalDateValidationErrors = (arrivalFrom, arrivalTo, arrivalFromDate, arrivalToDate) => {
+const getArrivalDateValidationErrors = (
+  arrivalFrom,
+  arrivalTo,
+  arrivalFromDate,
+  arrivalToDate
+) => {
   const validationErrors = []
 
   if (arrivalFrom && !arrivalFromDate) {
@@ -135,7 +146,9 @@ const buildDashboardFilters = (query = {}) => {
     arrivalFromDate,
     arrivalToDate,
     riskIndicator: normalizeSelectFilter(query['filter-risk-indicator']),
-    sortBy: SORT_OPTIONS.some((option) => option.value === sortBy) ? sortBy : DEFAULT_SORT_BY,
+    sortBy: SORT_OPTIONS.some((option) => option.value === sortBy)
+      ? sortBy
+      : DEFAULT_SORT_BY,
     sortOrder: SORT_ORDER_OPTIONS.some((option) => option.value === sortOrder)
       ? sortOrder
       : DEFAULT_SORT_ORDER,

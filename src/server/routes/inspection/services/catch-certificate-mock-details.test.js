@@ -18,7 +18,8 @@ const createConsignment = (overrides = {}) => ({
   ...overrides
 })
 
-const getSection = (details, title) => details.sections.find((section) => section.title === title)
+const getSection = (details, title) =>
+  details.sections.find((section) => section.title === title)
 
 describe('buildCatchCertificateMockDetails', () => {
   test('builds certificate details from supplied species and processing data', () => {
@@ -46,7 +47,11 @@ describe('buildCatchCertificateMockDetails', () => {
       }
     })
 
-    const details = buildCatchCertificateMockDetails(consignment, 'CC-IS-21002-01', 0)
+    const details = buildCatchCertificateMockDetails(
+      consignment,
+      'CC-IS-21002-01',
+      0
+    )
 
     expect(details).toMatchObject({
       processingStatus: 'Referenced in processing statement',
@@ -87,17 +92,23 @@ describe('buildCatchCertificateMockDetails', () => {
       evidenceRows: []
     })
 
-    const details = buildCatchCertificateMockDetails(consignment, 'CC-FR-21002-01', 2)
+    const details = buildCatchCertificateMockDetails(
+      consignment,
+      'CC-FR-21002-01',
+      2
+    )
 
     expect(details).toMatchObject({
       processingStatus: 'No processing statement supplied',
       validationStatus: 'Pending validation',
       issuingAuthority: 'Competent authority, France'
     })
-    expect(getSection(details, 'Catch certificate number').fields[2].value).toBe(
-      'Concarneau, France'
+    expect(
+      getSection(details, 'Catch certificate number').fields[2].value
+    ).toBe('Concarneau, France')
+    expect(getSection(details, 'Fishing gear').fields[0].value).toBe(
+      'FR-LIC-21002-3'
     )
-    expect(getSection(details, 'Fishing gear').fields[0].value).toBe('FR-LIC-21002-3')
   })
 
   test('ignores empty origin country segments such as an Oxford comma', () => {
@@ -106,7 +117,11 @@ describe('buildCatchCertificateMockDetails', () => {
       evidenceRows: []
     })
 
-    const details = buildCatchCertificateMockDetails(consignment, 'CC-FR-21002-01', 2)
+    const details = buildCatchCertificateMockDetails(
+      consignment,
+      'CC-FR-21002-01',
+      2
+    )
 
     expect(details.issuingAuthority).toBe('Competent authority, France')
   })
@@ -121,7 +136,11 @@ describe('buildCatchCertificateMockDetails', () => {
       declaredWeight: undefined
     })
 
-    const details = buildCatchCertificateMockDetails(consignment, 'CC-XX-21002-01', 1)
+    const details = buildCatchCertificateMockDetails(
+      consignment,
+      'CC-XX-21002-01',
+      1
+    )
 
     expect(details).toMatchObject({
       processingStatus: 'No processing statement supplied',
@@ -141,7 +160,9 @@ describe('buildCatchCertificateMockDetails', () => {
       { label: 'Catch date from', value: 'Not available' },
       { label: 'Catch date to', value: 'Not available' }
     ])
-    expect(getSection(details, 'Transport details').fields[1].value).toBe('Not available')
+    expect(getSection(details, 'Transport details').fields[1].value).toBe(
+      'Not available'
+    )
     expect(getSection(details, 'Weight/quantity').fields[0].value).toBe('0 kg')
     expect(getSection(details, 'Importer declaration').fields[1].value).toBe('')
   })

@@ -2,7 +2,6 @@ import { validateState } from '#/server/auth/state.js'
 import { getSafeRedirect } from '#/server/auth/get-safe-redirect.js'
 import { getSignOutUrl } from '#/server/auth/get-sign-out-url.js'
 import { verifyToken } from '#/server/auth/verify-token.js'
-import { beginActionFlashScope, endActionFlashScope } from '#/server/routes/home/action-flash.js'
 
 const UNAUTHORISED_VIEW = 'auth/unauthorised'
 const DEFAULT_REDIRECT = '/'
@@ -27,7 +26,6 @@ async function clearSession(request) {
   }
 
   request.cookieAuth.clear()
-  endActionFlashScope(request)
 }
 
 export const authController = {
@@ -58,7 +56,12 @@ export const authController = {
     try {
       await verifyToken(token)
     } catch (err) {
-      return rejectSignIn(request, h, { err }, 'Token verification failed for /auth/sign-in-oidc')
+      return rejectSignIn(
+        request,
+        h,
+        { err },
+        'Token verification failed for /auth/sign-in-oidc'
+      )
     }
 
     await request.server.app.cache.set(profile.sessionId, {
@@ -72,7 +75,6 @@ export const authController = {
 
     // The cookie strategy authenticates all subsequent requests
     request.cookieAuth.set({ sessionId: profile.sessionId })
-    beginActionFlashScope(request)
 
     return redirectToSavedDestination(request, h)
   },

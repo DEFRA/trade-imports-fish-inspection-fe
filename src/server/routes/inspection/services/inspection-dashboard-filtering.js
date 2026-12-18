@@ -47,6 +47,8 @@ const consignmentMatchesFilters = (consignment, filters) =>
   ].every(Boolean)
 
 const filterConsignments = (consignments, filters) =>
-  consignments.filter((consignment) => consignmentMatchesFilters(consignment, filters))
+  consignments.filter((consignment) =>
+    consignmentMatchesFilters(consignment, filters)
+  )
 
 export { filterConsignments, matchesSelectedValue }

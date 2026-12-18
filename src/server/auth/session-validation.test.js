@@ -34,7 +34,9 @@ describe('#validateSession', () => {
   test('is invalid when there is no cached session', async () => {
     cache.get.mockResolvedValue(null)
 
-    await expect(validateSession(createRequest(), { sessionId: 's1' })).resolves.toEqual({
+    await expect(
+      validateSession(createRequest(), { sessionId: 's1' })
+    ).resolves.toEqual({
       isValid: false
     })
     expect(cache.get).toHaveBeenCalledWith('s1')
@@ -44,7 +46,9 @@ describe('#validateSession', () => {
     const userSession = { token: createToken(600), refreshToken: 'r' }
     cache.get.mockResolvedValue(userSession)
 
-    await expect(validateSession(createRequest(), { sessionId: 's1' })).resolves.toEqual({
+    await expect(
+      validateSession(createRequest(), { sessionId: 's1' })
+    ).resolves.toEqual({
       isValid: true,
       credentials: userSession
     })
@@ -112,7 +116,10 @@ describe('#validateSession', () => {
         access_token: 'new-token',
         refresh_token: 'new-refresh'
       })
-      vi.mocked(buildProfile).mockReturnValue({ ...refreshedProfile, roles: [] })
+      vi.mocked(buildProfile).mockReturnValue({
+        ...refreshedProfile,
+        roles: []
+      })
 
       const result = await validateSession(createRequest(), { sessionId: 's1' })
 
@@ -120,7 +127,10 @@ describe('#validateSession', () => {
     })
 
     test.each([
-      ['the refreshed token fails verification', () => verifyToken.mockRejectedValue(new Error())],
+      [
+        'the refreshed token fails verification',
+        () => verifyToken.mockRejectedValue(new Error())
+      ],
       [
         'the refreshed token has no organisation',
         () =>
@@ -138,7 +148,9 @@ describe('#validateSession', () => {
       arrange()
       const request = { ...createRequest(), logger: { warn: vi.fn() } }
 
-      await expect(validateSession(request, { sessionId: 's1' })).resolves.toEqual({
+      await expect(
+        validateSession(request, { sessionId: 's1' })
+      ).resolves.toEqual({
         isValid: false
       })
       expect(cache.set).not.toHaveBeenCalled()
@@ -146,9 +158,13 @@ describe('#validateSession', () => {
 
     test('is invalid when refreshing is disabled', async () => {
       cache.get.mockResolvedValue(expiredSession())
-      config.get.mockImplementation((key) => (key === 'defraId.refreshTokens' ? false : undefined))
+      config.get.mockImplementation((key) =>
+        key === 'defraId.refreshTokens' ? false : undefined
+      )
 
-      await expect(validateSession(createRequest(), { sessionId: 's1' })).resolves.toEqual({
+      await expect(
+        validateSession(createRequest(), { sessionId: 's1' })
+      ).resolves.toEqual({
         isValid: false
       })
       expect(refreshTokens).not.toHaveBeenCalled()
@@ -160,11 +176,16 @@ describe('#validateSession', () => {
       vi.mocked(refreshTokens).mockRejectedValue(err)
       const request = { ...createRequest(), logger: { warn: vi.fn() } }
 
-      await expect(validateSession(request, { sessionId: 's1' })).resolves.toEqual({
+      await expect(
+        validateSession(request, { sessionId: 's1' })
+      ).resolves.toEqual({
         isValid: false
       })
       expect(cache.set).not.toHaveBeenCalled()
-      expect(request.logger.warn).toHaveBeenCalledWith({ err }, expect.any(String))
+      expect(request.logger.warn).toHaveBeenCalledWith(
+        { err },
+        expect.any(String)
+      )
     })
   })
 
@@ -172,7 +193,9 @@ describe('#validateSession', () => {
     cache.get.mockResolvedValue({ token: 'not-a-jwt', refreshToken: 'r' })
     vi.mocked(refreshTokens).mockRejectedValue(new Error('nope'))
 
-    await expect(validateSession(createRequest(), { sessionId: 's1' })).resolves.toEqual({
+    await expect(
+      validateSession(createRequest(), { sessionId: 's1' })
+    ).resolves.toEqual({
       isValid: false
     })
     expect(refreshTokens).toHaveBeenCalled()

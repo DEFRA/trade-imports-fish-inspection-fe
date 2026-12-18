@@ -54,23 +54,34 @@ const buildEvidenceRows = (consignment) =>
   EVIDENCE_TYPES.map(({ type, countKey }, index) => {
     const count = consignment[countKey] ?? 0
     const references =
-      count > 0 ? getDocumentReferences(consignment, ['CC', 'PS', 'NMD', 'DOC'][index], count) : []
+      count > 0
+        ? getDocumentReferences(
+            consignment,
+            ['CC', 'PS', 'NMD', 'DOC'][index],
+            count
+          )
+        : []
     return {
       type,
       count,
       status: count > 0 ? 'Provided' : 'Not provided',
       statusClass: count > 0 ? 'govuk-tag--green' : 'govuk-tag--grey',
-      details: count > 0 ? references.map(({ id }) => id).join(', ') : 'None supplied',
+      details:
+        count > 0 ? references.map(({ id }) => id).join(', ') : 'None supplied',
       references
     }
   })
 
 const parseWeightKg = (weight) => Number(String(weight).replace(/[^0-9.]/g, ''))
 
-const formatWeightKg = (value) => `${new Intl.NumberFormat('en-GB').format(value)} kg`
+const formatWeightKg = (value) =>
+  `${new Intl.NumberFormat('en-GB').format(value)} kg`
 
 const buildWeightGroup = (group) => {
-  const subtotal = group.species.reduce((total, item) => total + parseWeightKg(item.weight), 0)
+  const subtotal = group.species.reduce(
+    (total, item) => total + parseWeightKg(item.weight),
+    0
+  )
 
   return {
     code: group.commodityCode,
@@ -99,7 +110,9 @@ const buildCommodityWeightComparison = (summary) => {
     commodityCount: summary.commodityCount,
     speciesCount: summary.speciesCount,
     totalWeight: summary.totalWeightDisplay,
-    groups: [summary.initialGroup, ...summary.remainingGroups].map(buildWeightGroup)
+    groups: [summary.initialGroup, ...summary.remainingGroups].map(
+      buildWeightGroup
+    )
   }
 }
 
@@ -133,9 +146,15 @@ const buildRecentChange = (consignment, view) => {
 }
 
 const buildProductDescription = (consignment) =>
-  [...new Set((consignment.commoditySpecies ?? []).map((item) => item.species))].join(', ')
+  [
+    ...new Set((consignment.commoditySpecies ?? []).map((item) => item.species))
+  ].join(', ')
 
-const buildInspectionConsignmentViewModel = (organisationId, reference, today = new Date()) => {
+const buildInspectionConsignmentViewModel = (
+  organisationId,
+  reference,
+  today = new Date()
+) => {
   const consignment = mockConsignmentSummariesApi
     .listConsignmentSummaries(getPortIdForOrganisation(organisationId), today)
     .find((item) => item.reference === reference)
@@ -152,7 +171,9 @@ const buildInspectionConsignmentViewModel = (organisationId, reference, today = 
     arrivalOffsetDays: view.daysUntilArrival,
     arrivalDateDisplay: view.estimatedArrivalDateDisplay,
     arrivalTime: view.estimatedArrivalTimeDisplay,
-    port: consignment.port || (consignment.portId === 'DOVER' ? 'Dover' : 'Grimsby'),
+    port:
+      consignment.port ||
+      (consignment.portId === 'DOVER' ? 'Dover' : 'Grimsby'),
     importerEori: consignment.importerEori,
     declaredWeight: view.declaredWeightDisplay,
     productDescription: buildProductDescription(consignment),
@@ -166,7 +187,9 @@ const buildInspectionConsignmentViewModel = (organisationId, reference, today = 
       consignment.riskNotes ||
       `${view.riskFlags.map((riskFlag) => riskFlag.text).join(', ')}.`,
     evidenceRows: buildEvidenceRows(consignment),
-    commodityWeightComparison: buildCommodityWeightComparison(view.commoditySpeciesSummary),
+    commodityWeightComparison: buildCommodityWeightComparison(
+      view.commoditySpeciesSummary
+    ),
     recentChange: buildRecentChange(consignment, view)
   }
 }

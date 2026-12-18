@@ -2,7 +2,9 @@ import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
 // Remove an entry once the affected package is updated (cross-spawn is planned for 5 Dec 2026).
-const ALLOWED_ADVISORIES = new Set(['https://github.com/advisories/GHSA-ghv9-86vm-4v8m'])
+const ALLOWED_ADVISORIES = new Set([
+  'https://github.com/advisories/GHSA-ghv9-86vm-4v8m'
+])
 
 const runNpmAudit = () => {
   try {
@@ -34,7 +36,9 @@ export const findBlockingCriticalAdvisories = (audit) =>
 export const main = () => {
   const audit = JSON.parse(runNpmAudit())
   if (audit.error) {
-    console.error(`npm audit failed: ${audit.error.summary ?? audit.error.code}`)
+    console.error(
+      `npm audit failed: ${audit.error.summary ?? audit.error.code}`
+    )
     process.exitCode = 1
     return
   }
@@ -50,6 +54,9 @@ export const main = () => {
   console.log('No unallowed critical vulnerabilities found.')
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
   main()
 }

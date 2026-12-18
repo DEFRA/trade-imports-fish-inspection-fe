@@ -17,7 +17,10 @@ import { getActionFlashStore } from './action-flash.js'
 const CATCH_CERTIFICATE_LABEL = 'Catch certificate'
 const CATCH_CERTIFICATES_EVIDENCE_TYPE = 'Catch certificates'
 const catchCertificatePdfPath = fileURLToPath(
-  new URL('../../data/sample-documents/catch-certificate-sample.pdf', import.meta.url)
+  new URL(
+    '../../data/sample-documents/catch-certificate-sample.pdf',
+    import.meta.url
+  )
 )
 const evidenceTypeLabels = {
   [CATCH_CERTIFICATES_EVIDENCE_TYPE]: CATCH_CERTIFICATE_LABEL,
@@ -38,7 +41,10 @@ const buildDocumentPagination = (consignment, reference) => {
   })
 
   return {
-    previous: currentIndex > 0 ? toPageLink(certificates[currentIndex - 1], 'Previous') : null,
+    previous:
+      currentIndex > 0
+        ? toPageLink(certificates[currentIndex - 1], 'Previous')
+        : null,
     next:
       currentIndex < certificates.length - 1
         ? toPageLink(certificates[currentIndex + 1], 'Next')
@@ -66,7 +72,10 @@ function serializeDashboardQuery(query) {
 }
 
 function getDashboardQueryState(query) {
-  const { [appliedDashboardQueryKey]: serializedAppliedQuery, ...dashboardQuery } = query
+  const {
+    [appliedDashboardQueryKey]: serializedAppliedQuery,
+    ...dashboardQuery
+  } = query
   const appliedQuery = Object.create(null)
 
   if (typeof serializedAppliedQuery === 'string') {
@@ -97,7 +106,10 @@ function getDashboardReturnUrl(returnUrl) {
     return inspectionsPath
   }
 
-  if (parsedUrl.origin !== localOrigin || parsedUrl.pathname !== inspectionsPath) {
+  if (
+    parsedUrl.origin !== localOrigin ||
+    parsedUrl.pathname !== inspectionsPath
+  ) {
     return inspectionsPath
   }
 
@@ -105,7 +117,10 @@ function getDashboardReturnUrl(returnUrl) {
 }
 
 function getCompletedTabRedirectUrl(query, dashboard) {
-  if (query.tab !== 'completed' || dashboard.dashboardFilters.status === ALL_FILTER_VALUE) {
+  if (
+    query.tab !== 'completed' ||
+    dashboard.dashboardFilters.status === ALL_FILTER_VALUE
+  ) {
     return null
   }
 
@@ -134,7 +149,9 @@ export const homeController = {
     const user = request.auth.credentials
 
     const dashboardUrl = `${request.url.pathname}${request.url.search}`
-    const { dashboardQuery, appliedQuery } = getDashboardQueryState(request.query)
+    const { dashboardQuery, appliedQuery } = getDashboardQueryState(
+      request.query
+    )
 
     const query = dashboardQuery['clear-filters']
       ? getClearFiltersQuery(dashboardQuery)
@@ -155,7 +172,9 @@ export const homeController = {
       pageTitle: 'Dashboard',
       basePath: '',
       user,
-      appliedQueryValue: serializeDashboardQuery(dashboard.appliedDashboardQuery),
+      appliedQueryValue: serializeDashboardQuery(
+        dashboard.appliedDashboardQuery
+      ),
       returnUrlQuery: new URLSearchParams({
         returnUrl: dashboardUrl
       }).toString(),
@@ -170,7 +189,9 @@ function renderConsignment(
   consignment,
   { errors = [], actionData = {}, dashboardUrl, actionSubmittedReference } = {}
 ) {
-  const errorMap = Object.fromEntries(errors.map(({ name, text }) => [name, text]))
+  const errorMap = Object.fromEntries(
+    errors.map(({ name, text }) => [name, text])
+  )
 
   return h.view('inspection/consignment', {
     pageTitle: `Consignment ${consignment.reference}`,
@@ -202,7 +223,11 @@ export const consignmentController = {
     // Entered notes may be sensitive, so they are removed as soon as they are read.
     const flash = getActionFlashStore(request)
     const savedRecord =
-      (await flash.takeErrors(request, consignment.reference, request.query.errorToken)) ?? {}
+      (await flash.takeErrors(
+        request,
+        consignment.reference,
+        request.query.errorToken
+      )) ?? {}
     const actionSubmittedReference = await flash.takeSuccess(
       request,
       consignment.reference,
@@ -247,10 +272,14 @@ export const consignmentActionController = {
     // (which cannot be re-sent on Back, causing ERR_CACHE_MISS). Each submission
     // gets its own token, so overlapping submissions cannot overwrite each other.
     if (errors.length) {
-      const errorToken = await flash.saveErrors(request, consignment.reference, {
-        actionData,
-        errors
-      })
+      const errorToken = await flash.saveErrors(
+        request,
+        consignment.reference,
+        {
+          actionData,
+          errors
+        }
+      )
       return h.redirect(
         getConsignmentRedirectUrl(consignment.reference, returnUrl, {
           errorToken
@@ -306,7 +335,9 @@ export const evidenceController = {
       throw Boom.notFound()
     }
 
-    const certificateIndex = evidence.references.findIndex(({ id }) => id === request.params.id)
+    const certificateIndex = evidence.references.findIndex(
+      ({ id }) => id === request.params.id
+    )
 
     return h.view('inspection/evidence', {
       pageTitle: request.params.id,
@@ -320,7 +351,10 @@ export const evidenceController = {
         request.params.id,
         certificateIndex
       ),
-      documentPagination: buildDocumentPagination(consignment, request.params.id)
+      documentPagination: buildDocumentPagination(
+        consignment,
+        request.params.id
+      )
     })
   }
 }

@@ -51,19 +51,25 @@ const getFilterQuery = (filters) => ({
   ...filters.unrelatedQueryParams,
   'quick-filter': filters.quickFilters,
   search: filters.search,
-  'filter-importer': filters.importer === ALL_FILTER_VALUE ? '' : filters.importer,
+  'filter-importer':
+    filters.importer === ALL_FILTER_VALUE ? '' : filters.importer,
   'filter-status': filters.status === ALL_FILTER_VALUE ? '' : filters.status,
   'filter-origin': filters.origin === ALL_FILTER_VALUE ? '' : filters.origin,
-  'filter-risk-indicator': filters.riskIndicator === ALL_FILTER_VALUE ? '' : filters.riskIndicator,
+  'filter-risk-indicator':
+    filters.riskIndicator === ALL_FILTER_VALUE ? '' : filters.riskIndicator,
   'filter-arrival-from': filters.arrivalFrom,
   'filter-arrival-to': filters.arrivalTo,
   'sort-by': filters.sortBy === DEFAULT_SORT_BY ? '' : filters.sortBy,
-  'sort-order': filters.sortOrder === DEFAULT_SORT_ORDER ? '' : filters.sortOrder
+  'sort-order':
+    filters.sortOrder === DEFAULT_SORT_ORDER ? '' : filters.sortOrder
 })
 
 const getSummaryCount = (consignments, group, tab) =>
   consignments
-    .filter((consignment) => (consignment.status === 'COMPLETED') === (tab === COMPLETED_TAB))
+    .filter(
+      (consignment) =>
+        (consignment.status === 'COMPLETED') === (tab === COMPLETED_TAB)
+    )
     .filter((consignment) => matchesQuickFilterGroup(group, consignment)).length
 
 const buildTabVariants = (consignments, group, hrefForTab) =>
@@ -85,7 +91,10 @@ const hasConflictingStatus = (group, status) =>
 
 const isStatusFromOtherStatusOnlyCard = (status, currentGroupKey) =>
   QUICK_FILTER_GROUPS.some(
-    (group) => group.key !== currentGroupKey && isStatusOnlyGroup(group) && group.status === status
+    (group) =>
+      group.key !== currentGroupKey &&
+      isStatusOnlyGroup(group) &&
+      group.status === status
   )
 
 // Only one card can be applied at a time, so applying a card replaces any
@@ -114,12 +123,16 @@ const getRemovedCardQuery = (filters, group) => {
   if (isStatusOnlyGroup(group) && filters.status === group.status) {
     delete query['filter-status']
   }
-  query['quick-filter'] = filters.quickFilters.filter((key) => key !== group.key)
+  query['quick-filter'] = filters.quickFilters.filter(
+    (key) => key !== group.key
+  )
   return query
 }
 
 const getCardQuery = (filters, group, active) =>
-  active ? getRemovedCardQuery(filters, group) : getAppliedCardQuery(filters, group)
+  active
+    ? getRemovedCardQuery(filters, group)
+    : getAppliedCardQuery(filters, group)
 
 const buildSummaryCard = (consignments, filters, basePath, group) => {
   const active = isSummaryCardActive(filters, group)
@@ -132,7 +145,9 @@ const buildSummaryCard = (consignments, filters, basePath, group) => {
     key: group.key,
     label: group.label,
     count: getSummaryCount(consignments, group, group.tab || filters.tab),
-    modifier: ['awaiting-inspection', MISMATCHES_FLAGGED_FILTER].includes(group.key)
+    modifier: ['awaiting-inspection', MISMATCHES_FLAGGED_FILTER].includes(
+      group.key
+    )
       ? 'action'
       : '',
     active,
@@ -145,7 +160,9 @@ const buildSummaryCard = (consignments, filters, basePath, group) => {
 }
 
 const getSummaryCards = (consignments, filters, basePath) =>
-  QUICK_FILTER_GROUPS.map((group) => buildSummaryCard(consignments, filters, basePath, group))
+  QUICK_FILTER_GROUPS.map((group) =>
+    buildSummaryCard(consignments, filters, basePath, group)
+  )
 
 const getActiveFilterChips = (filters, basePath, tab) => {
   const chips = []
@@ -153,7 +170,12 @@ const getActiveFilterChips = (filters, basePath, tab) => {
   const addChip = (key, label, resetValue = '') => {
     chips.push({
       label,
-      href: buildDashboardHref(basePath, tab, { ...query, [key]: resetValue }, `${tab}-results`)
+      href: buildDashboardHref(
+        basePath,
+        tab,
+        { ...query, [key]: resetValue },
+        `${tab}-results`
+      )
     })
   }
 
@@ -206,9 +228,16 @@ const getActiveFilterChips = (filters, basePath, tab) => {
     }
   ]
 
-  filterChips.filter((chip) => chip.active).forEach((chip) => addChip(chip.key, chip.label))
+  filterChips
+    .filter((chip) => chip.active)
+    .forEach((chip) => addChip(chip.key, chip.label))
 
   return chips
 }
 
-export { buildDashboardHref, getActiveFilterChips, getFilterQuery, getSummaryCards }
+export {
+  buildDashboardHref,
+  getActiveFilterChips,
+  getFilterQuery,
+  getSummaryCards
+}

@@ -281,8 +281,12 @@ describe('Cookies route', () => {
     const $ = cheerio.load(response.payload)
 
     expect($('.govuk-cookie-banner').length).toBe(1)
-    expect($('.js-cookies-button-accept').text()).toContain('Accept analytics cookies')
-    expect($('.js-cookies-button-reject').text()).toContain('Reject analytics cookies')
+    expect($('.js-cookies-button-accept').text()).toContain(
+      'Accept analytics cookies'
+    )
+    expect($('.js-cookies-button-reject').text()).toContain(
+      'Reject analytics cookies'
+    )
   })
 
   test('POST /cookies without analytics field returns 400', async () => {
@@ -358,13 +362,18 @@ describe('Cookies route', () => {
       method: 'GET',
       url: '/cookies',
       headers: {
-        cookie: '_ga=GA1.1.123456789.1234567890; _gid=GA1.1.987654321.1234567890'
+        cookie:
+          '_ga=GA1.1.123456789.1234567890; _gid=GA1.1.987654321.1234567890'
       }
     })
 
-    const setCookieHeaders = [firstVisit.headers['set-cookie']].flat().filter(Boolean)
+    const setCookieHeaders = [firstVisit.headers['set-cookie']]
+      .flat()
+      .filter(Boolean)
     const expiresGa = setCookieHeaders.some(
-      (h) => (h.startsWith('_ga') || h.startsWith('_gid')) && h.includes('expires=Thu, 01 Jan 1970')
+      (h) =>
+        (h.startsWith('_ga') || h.startsWith('_gid')) &&
+        h.includes('expires=Thu, 01 Jan 1970')
     )
 
     expect(expiresGa).toBe(false)

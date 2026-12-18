@@ -25,7 +25,9 @@ describe('#state', () => {
     })
 
     test('creates a different state each time', () => {
-      expect(createState(createRequest())).not.toBe(createState(createRequest()))
+      expect(createState(createRequest())).not.toBe(
+        createState(createRequest())
+      )
     })
   })
 
@@ -47,7 +49,9 @@ describe('#state', () => {
     })
 
     test('rejects a missing state when nothing is stored', () => {
-      expect(() => validateState(createRequest(), 'abc')).toThrow('Invalid state')
+      expect(() => validateState(createRequest(), 'abc')).toThrow(
+        'Invalid state'
+      )
     })
 
     test('can only be used once', () => {

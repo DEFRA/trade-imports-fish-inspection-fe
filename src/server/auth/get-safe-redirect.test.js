@@ -1,12 +1,13 @@
 import { getSafeRedirect } from './get-safe-redirect.js'
 
 describe('#getSafeRedirect', () => {
-  test.each(['/', '/inspections', '/inspection/GB-IUU-2026-11002?returnUrl=%2Finspections#active'])(
-    'allows the local path %s',
-    (redirect) => {
-      expect(getSafeRedirect(redirect)).toBe(redirect)
-    }
-  )
+  test.each([
+    '/',
+    '/inspections',
+    '/inspection/GB-IUU-2026-11002?returnUrl=%2Finspections#active'
+  ])('allows the local path %s', (redirect) => {
+    expect(getSafeRedirect(redirect)).toBe(redirect)
+  })
 
   test.each([
     ['a non-string', undefined],

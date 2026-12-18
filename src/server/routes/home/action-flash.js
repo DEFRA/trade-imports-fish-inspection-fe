@@ -15,7 +15,8 @@ const FLASH_SCOPE_SESSION_KEY = 'inspection-action-flash-scope'
 export const beginActionFlashScope = (request) =>
   request.yar.set(FLASH_SCOPE_SESSION_KEY, randomUUID())
 
-export const endActionFlashScope = (request) => request.yar.clear(FLASH_SCOPE_SESSION_KEY)
+export const endActionFlashScope = (request) =>
+  request.yar.clear(FLASH_SCOPE_SESSION_KEY)
 
 // Flash records live in the server-side cache, one entry per submission, rather
 // than in the Yar session. Overlapping POSTs would otherwise each rewrite their
@@ -33,7 +34,13 @@ export function createActionFlashStore(server) {
   const consuming = new Set()
 
   const buildKey = (kind, request, reference, token) =>
-    [kind, request.yar.id, request.yar.get(FLASH_SCOPE_SESSION_KEY), reference, token]
+    [
+      kind,
+      request.yar.id,
+      request.yar.get(FLASH_SCOPE_SESSION_KEY),
+      reference,
+      token
+    ]
       .map((part) => encodeURIComponent(part))
       .join(':')
 
@@ -67,9 +74,12 @@ export function createActionFlashStore(server) {
   }
 
   return {
-    saveErrors: (request, reference, record) => put(ERRORS_KIND, request, reference, record),
-    takeErrors: (request, reference, token) => take(ERRORS_KIND, request, reference, token),
-    saveSuccess: (request, reference) => put(SUCCESS_KIND, request, reference, { reference }),
+    saveErrors: (request, reference, record) =>
+      put(ERRORS_KIND, request, reference, record),
+    takeErrors: (request, reference, token) =>
+      take(ERRORS_KIND, request, reference, token),
+    saveSuccess: (request, reference) =>
+      put(SUCCESS_KIND, request, reference, { reference }),
     // Returns the reference only when the token was issued for this consignment.
     takeSuccess: async (request, reference, token) =>
       (await take(SUCCESS_KIND, request, reference, token))?.reference

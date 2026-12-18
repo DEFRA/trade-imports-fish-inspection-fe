@@ -4,10 +4,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const script = fileURLToPath(new URL('./configure-publish-settings.js', import.meta.url))
+const script = fileURLToPath(
+  new URL('./configure-publish-settings.js', import.meta.url)
+)
 const GIT_EXECUTABLE =
   process.platform === 'win32'
-    ? execFileSync('where.exe', ['git'], { encoding: 'utf8' }).trim().split(/\r?\n/)[0]
+    ? execFileSync('where.exe', ['git'], { encoding: 'utf8' })
+        .trim()
+        .split(/\r?\n/)[0]
     : '/usr/bin/git'
 const RUN_ID = '1658821493'
 const RUN_ATTEMPT = '1'
@@ -102,18 +106,21 @@ test.each([
   ['ci/FISB-1234-build-image', 'v1.6.0', true],
   ['chore/FISB-1234-update-dependencies', '1.6.0', false],
   ['chore/FISB-1234-update-dependencies', 'v1.6.0', true]
-])('rejects released HEAD on %s with stable tag %s (annotated: %s)', (branch, tag, annotated) => {
-  git('tag', ...(annotated ? ['-a', '-m', 'Stable release'] : []), tag)
-  git('checkout', '--quiet', '-b', branch)
+])(
+  'rejects released HEAD on %s with stable tag %s (annotated: %s)',
+  (branch, tag, annotated) => {
+    git('tag', ...(annotated ? ['-a', '-m', 'Stable release'] : []), tag)
+    git('checkout', '--quiet', '-b', branch)
 
-  const result = runScript(branch)
+    const result = runScript(branch)
 
-  expect(result.status).toBe(1)
-  expect(result.stderr).toContain('already-released commit')
-  expect(result.stderr).toContain(tag)
-  expect(result.stderr).toContain('Add a new commit after the stable release')
-  expect(readFileSync(outputFile, 'utf8')).toBe('')
-})
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('already-released commit')
+    expect(result.stderr).toContain(tag)
+    expect(result.stderr).toContain('Add a new commit after the stable release')
+    expect(readFileSync(outputFile, 'utf8')).toBe('')
+  }
+)
 
 test('rejects a stable tag even when HEAD also has a prerelease tag', () => {
   git('tag', '1.6.0')
@@ -186,25 +193,30 @@ test.each([
   ['feature/FISB-139-upload', '1.6.0', false],
   ['bugfix/FISB-139-upload', 'v1.6.0', true],
   ['ci/FISB-139-build', '1.6.0', true]
-])('rejects #none history for %s after %s (annotated: %s)', (branch, tag, annotated) => {
-  git('tag', ...(annotated ? ['-a', '-m', 'Stable release'] : []), tag)
-  for (const message of [
-    'First change',
-    'Second change',
-    'Third change',
-    'Documentation update\n\n#none',
-    'Fifth change'
-  ]) {
-    git('commit', '--allow-empty', '--quiet', '-m', message)
+])(
+  'rejects #none history for %s after %s (annotated: %s)',
+  (branch, tag, annotated) => {
+    git('tag', ...(annotated ? ['-a', '-m', 'Stable release'] : []), tag)
+    for (const message of [
+      'First change',
+      'Second change',
+      'Third change',
+      'Documentation update\n\n#none',
+      'Fifth change'
+    ]) {
+      git('commit', '--allow-empty', '--quiet', '-m', message)
+    }
+
+    const result = runScript(branch)
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain(
+      `commit history since ${tag} contains #none`
+    )
+    expect(result.stderr).toContain('CDP would reuse the stable ECR image tag')
+    expect(readFileSync(outputFile, 'utf8')).toBe('')
   }
-
-  const result = runScript(branch)
-
-  expect(result.status).toBe(1)
-  expect(result.stderr).toContain(`commit history since ${tag} contains #none`)
-  expect(result.stderr).toContain('CDP would reuse the stable ECR image tag')
-  expect(readFileSync(outputFile, 'utf8')).toBe('')
-})
+)
 
 test('a prior prerelease tag does not reset the #none comparison history', () => {
   git('tag', '1.6.0')
@@ -230,7 +242,13 @@ test.each(['#major', '#minor', '#patch'])(
   (token) => {
     git('tag', '1.6.0')
     git('commit', '--allow-empty', '--quiet', '-m', `Explicit bump ${token}`)
-    git('commit', '--allow-empty', '--quiet', '-m', 'Documentation update #none')
+    git(
+      'commit',
+      '--allow-empty',
+      '--quiet',
+      '-m',
+      'Documentation update #none'
+    )
     git('commit', '--allow-empty', '--quiet', '-m', 'Further changes')
 
     const result = runScript('feature/FISB-139-upload')
@@ -322,7 +340,10 @@ test.each([
   ['feature/FISB-1234-upload-documents', 'feature-fisb-1234-upload-documents'],
   ['bugfix/FISB-1234-fix-upload', 'bugfix-fisb-1234-fix-upload'],
   ['ci/FISB-1234-build-image', 'ci-fisb-1234-build-image'],
-  ['chore/FISB-1234-update-dependencies', 'chore-fisb-1234-update-dependencies'],
+  [
+    'chore/FISB-1234-update-dependencies',
+    'chore-fisb-1234-update-dependencies'
+  ],
   [
     'feature/fisb-155-something-something-stuff-something',
     'feature-fisb-155-something-something-stuff-something'
@@ -355,7 +376,9 @@ test('keeps suffixes distinct for branches sharing the same Jira ticket', () => 
       .split('\n')
       .find((line) => line.startsWith('prerelease-suffix='))
       .slice('prerelease-suffix='.length)
-    expect(suffix).toBe(`${branch.toLowerCase().replace('/', '-')}${RUN_SUFFIX}`)
+    expect(suffix).toBe(
+      `${branch.toLowerCase().replace('/', '-')}${RUN_SUFFIX}`
+    )
     expect(suffix).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
     return suffix
   })
@@ -376,13 +399,17 @@ test('preserves a 120-character suffix without truncation', () => {
 })
 
 test('rejects a suffix that cannot fit even the shortest Docker version tag', () => {
-  const result = runScript('feature/FISB-139-'.padEnd(121 - RUN_SUFFIX.length, 'a'))
+  const result = runScript(
+    'feature/FISB-139-'.padEnd(121 - RUN_SUFFIX.length, 'a')
+  )
 
   expect(result.status).toBe(1)
   expect(result.stderr).toContain(
     'prerelease suffix, including the run ID and attempt, must not exceed 120 characters'
   )
-  expect(result.stderr).toContain('actual version may require a shorter branch name')
+  expect(result.stderr).toContain(
+    'actual version may require a shorter branch name'
+  )
   expect(readFileSync(outputFile, 'utf8')).toBe('')
 })
 
@@ -489,7 +516,9 @@ test('fails explicitly when the branch environment variable is missing', () => {
   const result = runScript(undefined)
 
   expect(result.status).toBe(1)
-  expect(result.stderr).toContain('GITHUB_REF_NAME and GITHUB_OUTPUT are required')
+  expect(result.stderr).toContain(
+    'GITHUB_REF_NAME and GITHUB_OUTPUT are required'
+  )
   expect(readFileSync(outputFile, 'utf8')).toBe('')
 })
 
@@ -497,7 +526,9 @@ test('fails explicitly when the output environment variable is missing', () => {
   const result = runScript('main', '')
 
   expect(result.status).toBe(1)
-  expect(result.stderr).toContain('GITHUB_REF_NAME and GITHUB_OUTPUT are required')
+  expect(result.stderr).toContain(
+    'GITHUB_REF_NAME and GITHUB_OUTPUT are required'
+  )
   expect(readFileSync(outputFile, 'utf8')).toBe('')
 })
 
@@ -572,12 +603,18 @@ describe('script entry-point boundaries', () => {
   })
 
   test.each([
-    [{ GITHUB_REF_NAME: '', GITHUB_OUTPUT: '' }, 'GITHUB_REF_NAME and GITHUB_OUTPUT are required'],
+    [
+      { GITHUB_REF_NAME: '', GITHUB_OUTPUT: '' },
+      'GITHUB_REF_NAME and GITHUB_OUTPUT are required'
+    ],
     [
       { GITHUB_REF_NAME: 'invalid', GITHUB_OUTPUT: '' },
       'GITHUB_REF_NAME and GITHUB_OUTPUT are required'
     ],
-    [{ GITHUB_REF_NAME: 'invalid', GITHUB_RUN_ID: '0' }, 'Invalid publish branch.'],
+    [
+      { GITHUB_REF_NAME: 'invalid', GITHUB_RUN_ID: '0' },
+      'Invalid publish branch.'
+    ],
     [
       {
         GITHUB_REF_NAME: 'feature/FISB-139-'.padEnd(121, 'a'),
@@ -585,17 +622,25 @@ describe('script entry-point boundaries', () => {
       },
       'GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT must be positive integers for prerelease publishing'
     ],
-    [{ GITHUB_REF_NAME: 'feature/FISB-139-'.padEnd(121, 'a') }, 'Publish branch is too long:']
-  ])('validates %j before inspecting Git or writing outputs', async (env, error) => {
-    for (const [key, value] of Object.entries(env)) {
-      vi.stubEnv(key, value)
+    [
+      { GITHUB_REF_NAME: 'feature/FISB-139-'.padEnd(121, 'a') },
+      'Publish branch is too long:'
+    ]
+  ])(
+    'validates %j before inspecting Git or writing outputs',
+    async (env, error) => {
+      for (const [key, value] of Object.entries(env)) {
+        vi.stubEnv(key, value)
+      }
+
+      await expect(import('./configure-publish-settings.js')).rejects.toThrow(
+        error
+      )
+
+      expect(executeGit).not.toHaveBeenCalled()
+      expect(appendOutput).not.toHaveBeenCalled()
     }
-
-    await expect(import('./configure-publish-settings.js')).rejects.toThrow(error)
-
-    expect(executeGit).not.toHaveBeenCalled()
-    expect(appendOutput).not.toHaveBeenCalled()
-  })
+  )
 
   test('preserves stable tag matching and HEAD tag ordering before reading history', async () => {
     executeGit.mockReturnValue('v2.0.0\n2.0.0-beta.0\n1.0.0\nV3.0.0\n')
@@ -629,13 +674,19 @@ describe('script entry-point boundaries', () => {
         ['tag', '--list', '--merged', 'HEAD', '--sort=-committerdate'],
         { encoding: 'utf8' }
       ],
-      [GIT_EXECUTABLE, ['log', 'v1.0.0..HEAD', '--format=%B'], { encoding: 'utf8' }]
+      [
+        GIT_EXECUTABLE,
+        ['log', 'v1.0.0..HEAD', '--format=%B'],
+        { encoding: 'utf8' }
+      ]
     ])
     expect(appendOutput).not.toHaveBeenCalled()
   })
 
   test('does not read history without a reachable stable tag', async () => {
-    executeGit.mockReturnValueOnce('').mockReturnValueOnce('deployment-marker\nv1.0.0-beta.0\n')
+    executeGit
+      .mockReturnValueOnce('')
+      .mockReturnValueOnce('deployment-marker\nv1.0.0-beta.0\n')
 
     await import('./configure-publish-settings.js')
 
@@ -657,7 +708,9 @@ describe('script entry-point boundaries', () => {
         throw error
       })
 
-      await expect(import('./configure-publish-settings.js')).rejects.toBe(error)
+      await expect(import('./configure-publish-settings.js')).rejects.toBe(
+        error
+      )
 
       expect(executeGit).toHaveBeenCalledTimes(failedCall)
       expect(appendOutput).not.toHaveBeenCalled()

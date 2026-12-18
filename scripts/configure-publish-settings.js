@@ -7,7 +7,8 @@ const PRERELEASE_BRANCH_PATTERN =
   /^(feature|bugfix|ci|chore)\/([Ff][Ii][Ss][Bb]-\d+)-[a-z0-9]+(-[a-z0-9]+)*$/
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/
 const GIT_EXECUTABLE =
-  process.env.GIT_EXECUTABLE || (process.platform === 'win32' ? 'git.exe' : '/usr/bin/git')
+  process.env.GIT_EXECUTABLE ||
+  (process.platform === 'win32' ? 'git.exe' : '/usr/bin/git')
 
 const currentBranch = process.env.GITHUB_REF_NAME
 const publishingOutputFile = process.env.GITHUB_OUTPUT
@@ -113,9 +114,13 @@ function readStableTagsAtHead() {
 
 function findLatestReachableStableTag() {
   // Match CDP's pinned tag action: reachable stable tags ordered by committer date.
-  return readGitTags(['tag', '--list', '--merged', 'HEAD', '--sort=-committerdate']).find((tag) =>
-    STABLE_RELEASE_TAG_PATTERN.test(tag)
-  )
+  return readGitTags([
+    'tag',
+    '--list',
+    '--merged',
+    'HEAD',
+    '--sort=-committerdate'
+  ]).find((tag) => STABLE_RELEASE_TAG_PATTERN.test(tag))
 }
 
 function readGitTags(args) {
@@ -123,13 +128,19 @@ function readGitTags(args) {
 }
 
 function readHistorySince(stableTag) {
-  return execFileSync(GIT_EXECUTABLE, ['log', `${stableTag}..HEAD`, '--format=%B'], {
-    encoding: 'utf8'
-  })
+  return execFileSync(
+    GIT_EXECUTABLE,
+    ['log', `${stableTag}..HEAD`, '--format=%B'],
+    {
+      encoding: 'utf8'
+    }
+  )
 }
 
 function validateVersionBumpHistory(history, latestStableTag) {
-  const hasExplicitBump = ['#major', '#minor', '#patch'].some((token) => history.includes(token))
+  const hasExplicitBump = ['#major', '#minor', '#patch'].some((token) =>
+    history.includes(token)
+  )
 
   if (history.includes('#none') && !hasExplicitBump) {
     throw new Error(

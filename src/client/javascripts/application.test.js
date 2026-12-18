@@ -43,7 +43,9 @@ const createElement = (tagName) => {
     replaceChildren: vi.fn(function (...children) {
       this.children = [...children]
     }),
-    addEventListener: vi.fn((event, listener) => listeners.set(event, listener)),
+    addEventListener: vi.fn((event, listener) =>
+      listeners.set(event, listener)
+    ),
     getAttribute: vi.fn((name) => attributes.get(name)),
     setAttribute: vi.fn((name, value) => attributes.set(name, value)),
     focus: vi.fn(),
@@ -53,7 +55,9 @@ const createElement = (tagName) => {
     listeners
   }
   Object.defineProperty(element, 'textContent', {
-    get: () => element._textContent ?? element.children.map((child) => child.textContent).join(''),
+    get: () =>
+      element._textContent ??
+      element.children.map((child) => child.textContent).join(''),
     set: (value) => {
       element._textContent = value
     }
@@ -143,7 +147,9 @@ const initializeApplication = async (browserElements = {}) => {
   const mediaQueryListeners = new Map()
   const location = { hash, search, href, pathname, assign: locationAssign }
   const tabsMediaQuery = {
-    addEventListener: vi.fn((event, listener) => mediaQueryListeners.set(event, listener))
+    addEventListener: vi.fn((event, listener) =>
+      mediaQueryListeners.set(event, listener)
+    )
   }
   const replaceState = vi.fn((_state, _title, url) => {
     const updatedUrl = new URL(url, location.href)
@@ -152,7 +158,9 @@ const initializeApplication = async (browserElements = {}) => {
   })
 
   vi.stubGlobal('window', {
-    addEventListener: vi.fn((event, listener) => windowListeners.set(event, listener)),
+    addEventListener: vi.fn((event, listener) =>
+      windowListeners.set(event, listener)
+    ),
     getComputedStyle: vi.fn(() => ({
       getPropertyValue: vi.fn(() => '40.0625em')
     })),
@@ -166,7 +174,9 @@ const initializeApplication = async (browserElements = {}) => {
   })
   vi.stubGlobal('document', {
     documentElement: {},
-    addEventListener: vi.fn((event, listener) => documentListeners.set(event, listener)),
+    addEventListener: vi.fn((event, listener) =>
+      documentListeners.set(event, listener)
+    ),
     createElement: vi.fn(createElement),
     getElementById: vi.fn((id) => goodsRows[id] ?? resultsCounts[id]),
     querySelector: vi.fn((selector) => {
@@ -258,27 +268,34 @@ describe('application browser initialization', () => {
     ])
   })
 
-  test.each(['active', 'completed'])('focuses the %s results count after Apply', async (tab) => {
-    const count = {
-      dataset: { resultsTab: tab },
-      focus: vi.fn(),
-      scrollIntoView: vi.fn()
-    }
-    const id = `${tab}-results`
-    const { windowListeners } = await initializeApplication({
-      hash: `#${id}`,
-      resultsCounts: { [id]: count }
-    })
+  test.each(['active', 'completed'])(
+    'focuses the %s results count after Apply',
+    async (tab) => {
+      const count = {
+        dataset: { resultsTab: tab },
+        focus: vi.fn(),
+        scrollIntoView: vi.fn()
+      }
+      const id = `${tab}-results`
+      const { windowListeners } = await initializeApplication({
+        hash: `#${id}`,
+        resultsCounts: { [id]: count }
+      })
 
-    expect(window.history.replaceState).toHaveBeenCalledWith(null, '', `#${tab}`)
-    vi.useFakeTimers()
-    windowListeners.get('pageshow')()
-    expect(count.focus).not.toHaveBeenCalled()
-    vi.runAllTimers()
-    vi.useRealTimers()
-    expect(count.focus).toHaveBeenCalledOnce()
-    expect(count.scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
-  })
+      expect(window.history.replaceState).toHaveBeenCalledWith(
+        null,
+        '',
+        `#${tab}`
+      )
+      vi.useFakeTimers()
+      windowListeners.get('pageshow')()
+      expect(count.focus).not.toHaveBeenCalled()
+      vi.runAllTimers()
+      vi.useRealTimers()
+      expect(count.focus).toHaveBeenCalledOnce()
+      expect(count.scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+    }
+  )
 
   test.each(['active', 'completed'])(
     'removes the hash after initialising %s tabs and lands at the top',
@@ -345,7 +362,11 @@ describe('application browser initialization', () => {
         resultsCounts: { [`${tab}-next-batch`]: row }
       })
 
-      expect(window.history.replaceState).toHaveBeenCalledWith(null, '', `#${tab}`)
+      expect(window.history.replaceState).toHaveBeenCalledWith(
+        null,
+        '',
+        `#${tab}`
+      )
       vi.useFakeTimers()
       windowListeners.get('pageshow')()
       vi.runAllTimers()
@@ -362,7 +383,11 @@ describe('application browser initialization', () => {
     }
     await initializeApplication({ hash: '', selectedTab })
 
-    expect(window.history.replaceState).toHaveBeenCalledWith(null, '', '#completed')
+    expect(window.history.replaceState).toHaveBeenCalledWith(
+      null,
+      '',
+      '#completed'
+    )
   })
 
   test('keeps the server-selected tab when validation suppresses its results heading', async () => {
@@ -376,7 +401,11 @@ describe('application browser initialization', () => {
       errorSummary: { focus: vi.fn() }
     })
 
-    expect(window.history.replaceState).toHaveBeenCalledWith(null, '', '#completed')
+    expect(window.history.replaceState).toHaveBeenCalledWith(
+      null,
+      '',
+      '#completed'
+    )
     expect(window.tabsInitializationHash).toBe('#completed')
   })
 
@@ -477,7 +506,8 @@ describe('application browser initialization', () => {
     })
 
     window.location.hash = '#completed'
-    window.location.href = 'http://example.test/inspections?tab=active#completed'
+    window.location.href =
+      'http://example.test/inspections?tab=active#completed'
     mediaQueryListeners.get('change')({ matches: true })
 
     tabs.forEach((tabLink) => expect(tabLink.click).not.toHaveBeenCalled())
@@ -498,7 +528,10 @@ describe('application browser initialization', () => {
       tabs: createDashboardTabs()
     })
 
-    const consignmentUrl = new URL(consignmentLink.getAttribute('href'), 'http://example.test')
+    const consignmentUrl = new URL(
+      consignmentLink.getAttribute('href'),
+      'http://example.test'
+    )
     expect(consignmentUrl.pathname).toBe('/inspection/GB-IUU-2026-11002')
     expect(consignmentUrl.searchParams.get('returnUrl')).toBe(
       '/inspections?tab=completed&filter-origin=France'
@@ -507,7 +540,10 @@ describe('application browser initialization', () => {
 
   test('keeps the active status filter in return links after the address bar is rewritten for the completed tab', async () => {
     const consignmentLink = createElement('a')
-    consignmentLink.setAttribute('href', '/inspection/GB-IUU-2026-11002?returnUrl=%2Finspections')
+    consignmentLink.setAttribute(
+      'href',
+      '/inspection/GB-IUU-2026-11002?returnUrl=%2Finspections'
+    )
     const { windowListeners } = await initializeApplication({
       hash: '#completed',
       href: 'http://example.test/inspections?tab=active&filter-status=IN_PROGRESS&page=2#completed',
@@ -517,16 +553,19 @@ describe('application browser initialization', () => {
       tabs: createDashboardTabs()
     })
     const getReturnUrl = () =>
-      new URL(consignmentLink.getAttribute('href'), 'http://example.test').searchParams.get(
-        'returnUrl'
-      )
+      new URL(
+        consignmentLink.getAttribute('href'),
+        'http://example.test'
+      ).searchParams.get('returnUrl')
 
     expect(getReturnUrl()).toBe('/inspections?tab=completed&page=2')
 
     window.location.hash = '#active'
     windowListeners.get('hashchange')()
 
-    expect(getReturnUrl()).toBe('/inspections?tab=active&filter-status=IN_PROGRESS&page=2')
+    expect(getReturnUrl()).toBe(
+      '/inspections?tab=active&filter-status=IN_PROGRESS&page=2'
+    )
   })
 
   test('updates notification return links after an in-page tab switch', async () => {
@@ -547,7 +586,10 @@ describe('application browser initialization', () => {
       'http://example.test/inspections?tab=active&filter-origin=France#completed'
     windowListeners.get('hashchange')()
 
-    const consignmentUrl = new URL(consignmentLink.getAttribute('href'), 'http://example.test')
+    const consignmentUrl = new URL(
+      consignmentLink.getAttribute('href'),
+      'http://example.test'
+    )
     expect(consignmentUrl.searchParams.get('returnUrl')).toBe(
       '/inspections?tab=completed&filter-origin=France'
     )
@@ -624,7 +666,9 @@ describe('application browser initialization', () => {
     await initializeApplication({ actionDeclarations: [confirmation, content] })
 
     expect(form.classList.add).toHaveBeenCalledTimes(1)
-    expect(form.classList.add).toHaveBeenCalledWith('inspection-action-form--enhanced')
+    expect(form.classList.add).toHaveBeenCalledWith(
+      'inspection-action-form--enhanced'
+    )
     expect(isDeclarationShown(confirmation)).toBe(false)
     expect(isDeclarationShown(content)).toBe(false)
     decisionRadio.checked = true
@@ -651,9 +695,9 @@ describe('application browser initialization', () => {
       closest: vi.fn(() => form)
     })
 
-    await expect(initializeApplication({ actionDeclarations: [confirmation] })).rejects.toThrow(
-      'initialization failed'
-    )
+    await expect(
+      initializeApplication({ actionDeclarations: [confirmation] })
+    ).rejects.toThrow('initialization failed')
 
     expect(form.classList.add).not.toHaveBeenCalled()
   })
@@ -675,7 +719,9 @@ describe('application browser initialization', () => {
     const form = {
       classList: { add: vi.fn() },
       querySelectorAll: vi.fn((selector) =>
-        selector === 'input[name="inspection-action"]' ? [decisionRadio] : [outcomeRadio]
+        selector === 'input[name="inspection-action"]'
+          ? [decisionRadio]
+          : [outcomeRadio]
       )
     }
     const confirmation = createDeclaration({
@@ -755,7 +801,9 @@ describe('application browser initialization', () => {
     const actionForm = {
       dataset: { notesMaxLength: '1500', draftOwner: 'grimsby-test' },
       listeners: new Map(),
-      addEventListener: vi.fn((event, listener) => actionForm.listeners.set(event, listener)),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
       querySelectorAll: vi.fn(() => [extraInput])
     }
     const sessionStorage = createSessionStorage({
@@ -799,7 +847,9 @@ describe('application browser initialization', () => {
     const actionForm = {
       dataset: { notesMaxLength: '1500', draftOwner: 'grimsby-test' },
       listeners: new Map(),
-      addEventListener: vi.fn((event, listener) => actionForm.listeners.set(event, listener)),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
       querySelectorAll: vi.fn(() => [addNote, decision])
     }
     const sessionStorage = createSessionStorage({
@@ -838,7 +888,9 @@ describe('application browser initialization', () => {
     const actionForm = {
       dataset: { notesMaxLength: '1500', draftOwner: 'grimsby-test' },
       listeners: new Map(),
-      addEventListener: vi.fn((event, listener) => actionForm.listeners.set(event, listener)),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
       querySelectorAll: vi.fn(() => [addNote])
     }
     const sessionStorage = createSessionStorage({
@@ -869,7 +921,9 @@ describe('application browser initialization', () => {
     const actionForm = {
       dataset: { notesMaxLength: '1500', draftOwner: 'grimsby-test' },
       listeners: new Map(),
-      addEventListener: vi.fn((event, listener) => actionForm.listeners.set(event, listener)),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
       querySelectorAll: vi.fn(() => [notes])
     }
     const channel = { addEventListener: vi.fn(), postMessage: vi.fn() }
@@ -904,7 +958,9 @@ describe('application browser initialization', () => {
     const actionForm = {
       dataset: { notesMaxLength: '1500', draftOwner: 'grimsby-test' },
       listeners: new Map(),
-      addEventListener: vi.fn((event, listener) => actionForm.listeners.set(event, listener)),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
       querySelectorAll: vi.fn(() => [notes])
     }
     const channel = { addEventListener: vi.fn(), postMessage: vi.fn() }
@@ -954,7 +1010,9 @@ describe('application browser initialization', () => {
       target: { matches: vi.fn((selector) => selector === SIGN_OUT_SELECTOR) }
     })
 
-    expect(Array.from(sessionStorage.items.keys())).toEqual(['cookies-accepted'])
+    expect(Array.from(sessionStorage.items.keys())).toEqual([
+      'cookies-accepted'
+    ])
   })
 
   test('does not clear drafts when a different form is submitted', async () => {
@@ -995,7 +1053,9 @@ describe('application browser initialization', () => {
     const actionForm = {
       dataset: { notesMaxLength: '1500', draftOwner: 'grimsby-test' },
       listeners: new Map(),
-      addEventListener: vi.fn((event, listener) => actionForm.listeners.set(event, listener)),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
       querySelectorAll: vi.fn(() => [addNote, decision, notes])
     }
     const sessionStorage = createSessionStorage({
@@ -1037,7 +1097,9 @@ describe('application browser initialization', () => {
     const actionForm = {
       dataset: { notesMaxLength: '1500', draftOwner: 'grimsby-test' },
       listeners: new Map(),
-      addEventListener: vi.fn((event, listener) => actionForm.listeners.set(event, listener)),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
       querySelectorAll: vi.fn(() => [addNote, notes])
     }
     const sessionStorage = createSessionStorage()
@@ -1102,7 +1164,9 @@ describe('application browser initialization', () => {
     const actionForm = {
       dataset: { notesMaxLength: '1500', draftOwner: 'grimsby-test' },
       listeners: new Map(),
-      addEventListener: vi.fn((event, listener) => actionForm.listeners.set(event, listener)),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
       querySelectorAll: vi.fn(() => [notes])
     }
     const sessionStorage = createSessionStorage()
@@ -1146,7 +1210,9 @@ describe('application browser initialization', () => {
     const actionForm = {
       dataset: { notesMaxLength: '1500', draftOwner: 'grimsby-test' },
       listeners: new Map(),
-      addEventListener: vi.fn((event, listener) => actionForm.listeners.set(event, listener)),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
       querySelectorAll: vi.fn(() => [notes])
     }
     const sessionStorage = createSessionStorage()
@@ -1177,7 +1243,9 @@ describe('application browser initialization', () => {
     const actionForm = {
       dataset: { notesMaxLength: '1500' },
       listeners: new Map(),
-      addEventListener: vi.fn((event, listener) => actionForm.listeners.set(event, listener)),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
       querySelectorAll: vi.fn(() => [notes])
     }
     const sessionStorage = createSessionStorage()
@@ -1209,7 +1277,9 @@ describe('application browser initialization', () => {
     const actionForm = {
       listeners: new Map(),
       dataset: { notesMaxLength: '1500', draftOwner: 'grimsby-test' },
-      addEventListener: vi.fn((event, listener) => actionForm.listeners.set(event, listener)),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
       querySelectorAll: vi.fn(() => [notes])
     }
     const mainElement = { prepend: vi.fn() }
@@ -1235,7 +1305,9 @@ describe('application browser initialization', () => {
     const summary = row.children[0].children[0]
     expect(event.preventDefault).toHaveBeenCalled()
     expect(mainElement.prepend).toHaveBeenCalledTimes(1)
-    expect(summary.textContent).toContain('Notes must be 1500 characters or fewer')
+    expect(summary.textContent).toContain(
+      'Notes must be 1500 characters or fewer'
+    )
     expect(summary.focus).toHaveBeenCalled()
     expect(summary.dataset.module).toBe('govuk-error-summary')
     expect(sessionStorage.items.has(draftKey)).toBe(true)
@@ -1271,7 +1343,9 @@ describe('application browser initialization', () => {
     const actionForm = {
       listeners: new Map(),
       dataset: { notesMaxLength: '1500' },
-      addEventListener: vi.fn((event, listener) => actionForm.listeners.set(event, listener)),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
       querySelectorAll: vi.fn(() => controls)
     }
     const mainElement = { prepend: vi.fn() }
@@ -1288,8 +1362,12 @@ describe('application browser initialization', () => {
     const summary = row.children[0].children[0]
     expect(event.preventDefault).toHaveBeenCalled()
     expect(mainElement.prepend).toHaveBeenCalledTimes(1)
-    expect(summary.textContent).toContain('Notes must be 1500 characters or fewer')
-    expect(summary.textContent).toContain('Confirm that you are recording the outcome')
+    expect(summary.textContent).toContain(
+      'Notes must be 1500 characters or fewer'
+    )
+    expect(summary.textContent).toContain(
+      'Confirm that you are recording the outcome'
+    )
   })
 
   test('omits the decision confirmation error when no outcome is selected', async () => {
@@ -1321,7 +1399,9 @@ describe('application browser initialization', () => {
     const actionForm = {
       listeners: new Map(),
       dataset: { notesMaxLength: '1500' },
-      addEventListener: vi.fn((event, listener) => actionForm.listeners.set(event, listener)),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
       querySelectorAll: vi.fn(() => controls)
     }
     const mainElement = { prepend: vi.fn() }
@@ -1335,7 +1415,9 @@ describe('application browser initialization', () => {
 
     const [row] = mainElement.prepend.mock.calls[0]
     const summary = row.children[0].children[0]
-    expect(summary.textContent).toContain('Select the documentary check outcome')
+    expect(summary.textContent).toContain(
+      'Select the documentary check outcome'
+    )
     expect(summary.textContent).not.toContain('Confirm that you are recording')
   })
 
@@ -1357,7 +1439,9 @@ describe('application browser initialization', () => {
     const actionForm = {
       listeners: new Map(),
       dataset: { notesMaxLength: '1500' },
-      addEventListener: vi.fn((event, listener) => actionForm.listeners.set(event, listener)),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
       querySelectorAll: vi.fn(() => controls)
     }
     const mainElement = { prepend: vi.fn() }
@@ -1373,7 +1457,9 @@ describe('application browser initialization', () => {
     const [row] = mainElement.prepend.mock.calls[0]
     const summary = row.children[0].children[0]
     expect(event.preventDefault).toHaveBeenCalled()
-    expect(summary.textContent).toContain('Notes must be 1500 characters or fewer')
+    expect(summary.textContent).toContain(
+      'Notes must be 1500 characters or fewer'
+    )
   })
 
   test('allows submitting notes at exactly the limit', async () => {
@@ -1386,7 +1472,9 @@ describe('application browser initialization', () => {
     const actionForm = {
       listeners: new Map(),
       dataset: { notesMaxLength: '1500' },
-      addEventListener: vi.fn((event, listener) => actionForm.listeners.set(event, listener)),
+      addEventListener: vi.fn((event, listener) =>
+        actionForm.listeners.set(event, listener)
+      ),
       querySelectorAll: vi.fn(() => [notes])
     }
     const mainElement = { prepend: vi.fn() }
@@ -1452,7 +1540,9 @@ describe('application browser initialization', () => {
         classList: {
           contains: (className) => className === 'govuk-radios__item'
         },
-        querySelector: vi.fn((selector) => (selector === 'input' ? input : null))
+        querySelector: vi.fn((selector) =>
+          selector === 'input' ? input : null
+        )
       }
     })
     const actionGroup = {
@@ -1473,7 +1563,9 @@ describe('application browser initialization', () => {
 
     expect(extra.hidden).toBe(true)
     expect(extra.children[0].tagName).toBe('hr')
-    expect(extra.children[0].className).toContain('govuk-section-break--visible')
+    expect(extra.children[0].className).toContain(
+      'govuk-section-break--visible'
+    )
     expect(extra.children).toContain(options[3])
     expect(more.textContent).toBe('Show more options')
     expect(more.className).toContain('inspection-action-options__toggle')
@@ -1526,7 +1618,11 @@ describe('application browser initialization', () => {
     })
     const variants = {
       active: makeVariant('active', 3, '/inspections?tab=active#active'),
-      completed: makeVariant('completed', 7, '/inspections?tab=completed#completed')
+      completed: makeVariant(
+        'completed',
+        7,
+        '/inspections?tab=completed#completed'
+      )
     }
     const count = { textContent: '3' }
     const link = { setAttribute: vi.fn() }
@@ -1571,7 +1667,10 @@ describe('application browser initialization', () => {
     window.location.hash = '#active'
     windowListeners.get('hashchange')()
     expect(count.textContent).toBe('3')
-    expect(link.setAttribute).toHaveBeenLastCalledWith('href', '/inspections?tab=active#active')
+    expect(link.setAttribute).toHaveBeenLastCalledWith(
+      'href',
+      '/inspections?tab=active#active'
+    )
   })
 
   test('reloads to the completed tab without status when a status filter is active', async () => {
@@ -1579,7 +1678,8 @@ describe('application browser initialization', () => {
     activeTab.setAttribute('href', '#active')
     const completedTab = createElement('a')
     completedTab.setAttribute('href', '#completed')
-    completedTab.dataset.dashboardHref = '/inspections?tab=completed&filter-origin=France#completed'
+    completedTab.dataset.dashboardHref =
+      '/inspections?tab=completed&filter-origin=France#completed'
     const { locationAssign } = await initializeApplication({
       tabs: [activeTab, completedTab],
       selectedTab: activeTab,
@@ -1600,7 +1700,8 @@ describe('application browser initialization', () => {
     activeTab.setAttribute('href', '#active')
     const completedTab = createElement('a')
     completedTab.setAttribute('href', '#completed')
-    completedTab.dataset.dashboardHref = '/inspections?tab=completed&filter-origin=Canada#completed'
+    completedTab.dataset.dashboardHref =
+      '/inspections?tab=completed&filter-origin=Canada#completed'
     const { locationAssign } = await initializeApplication({
       tabs: [activeTab, completedTab],
       selectedTab: activeTab,
@@ -1641,7 +1742,10 @@ describe('application browser initialization', () => {
     }
     // Server renders Active as selected; Tabs then applies #completed from the hash.
     const selectedTab = {
-      getAttribute: vi.fn().mockReturnValueOnce('#active').mockReturnValue('#completed')
+      getAttribute: vi
+        .fn()
+        .mockReturnValueOnce('#active')
+        .mockReturnValue('#completed')
     }
 
     await initializeApplication({
@@ -1670,7 +1774,9 @@ describe('application browser initialization', () => {
       })
     }
     const input = {
-      addEventListener: vi.fn((event, listener) => listeners.set(event, listener)),
+      addEventListener: vi.fn((event, listener) =>
+        listeners.set(event, listener)
+      ),
       form: { requestSubmit: vi.fn() },
       focus: vi.fn(),
       id: 'active-search',
@@ -1680,7 +1786,9 @@ describe('application browser initialization', () => {
     }
     const clearButtonListeners = new Map()
     const clearButton = {
-      addEventListener: vi.fn((event, listener) => clearButtonListeners.set(event, listener)),
+      addEventListener: vi.fn((event, listener) =>
+        clearButtonListeners.set(event, listener)
+      ),
       hidden: true
     }
     const status = { textContent: '' }
@@ -1714,12 +1822,16 @@ describe('application browser initialization', () => {
 
     input.value = 'frin'
     listeners.get('input')()
-    expect(optionElements.map(({ textContent }) => textContent)).toEqual(['Frinsa Seafood'])
+    expect(optionElements.map(({ textContent }) => textContent)).toEqual([
+      'Frinsa Seafood'
+    ])
     expect(
-      optionElements[0].children[0].children.map(({ className, textContent }) => ({
-        className,
-        textContent
-      }))
+      optionElements[0].children[0].children.map(
+        ({ className, textContent }) => ({
+          className,
+          textContent
+        })
+      )
     ).toEqual([
       {
         className: 'inspection-search__suggestion-match',
@@ -1826,7 +1938,10 @@ describe('application browser initialization', () => {
 
   test('initializes the tab from a selected link with a full URL', async () => {
     const selectedTab = createElement('a')
-    selectedTab.setAttribute('href', '/inspections?tab=completed&filter-origin=Canada#completed')
+    selectedTab.setAttribute(
+      'href',
+      '/inspections?tab=completed&filter-origin=Canada#completed'
+    )
     const { replaceState } = await initializeApplication({
       hash: '',
       selectedTab
@@ -1876,13 +1991,19 @@ describe('application browser initialization', () => {
         if (index !== 3) {
           return null
         }
-        return selector === 'input:checked' ? (extraIsSelected ? extraInput : null) : extraInput
+        return selector === 'input:checked'
+          ? extraIsSelected
+            ? extraInput
+            : null
+          : extraInput
       })
     }))
     const radios = {
       children: options,
       closest: vi.fn(() => ({ id: 'inspection-action-options' })),
-      addEventListener: vi.fn((event, listener) => changeListeners.push(listener)),
+      addEventListener: vi.fn((event, listener) =>
+        changeListeners.push(listener)
+      ),
       append: vi.fn((...elements) => radios.children.push(...elements))
     }
 

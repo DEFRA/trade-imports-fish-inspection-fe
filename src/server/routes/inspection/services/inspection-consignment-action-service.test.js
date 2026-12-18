@@ -83,7 +83,9 @@ describe('validateConsignmentAction', () => {
   })
 
   test('requires notes for actions that need them', () => {
-    expect(validateConsignmentAction({ action: 'add-note', notes: '' })).toEqual([
+    expect(
+      validateConsignmentAction({ action: 'add-note', notes: '' })
+    ).toEqual([
       {
         name: 'inspection-action-notes',
         text: 'Enter notes about this action'
@@ -147,7 +149,9 @@ describe('validateConsignmentAction', () => {
       outcome: ''
     })
 
-    expect(errors.map(({ name }) => name)).toEqual(['documentary-check-outcome'])
+    expect(errors.map(({ name }) => name)).toEqual([
+      'documentary-check-outcome'
+    ])
   })
 
   test('lists errors in the order their fields appear on the form', () => {
@@ -172,7 +176,9 @@ describe('validateConsignmentAction', () => {
       outcome: 'satisfactory'
     })
 
-    expect(errors.map(({ name }) => name)).toEqual(['inspection-decision-declaration'])
+    expect(errors.map(({ name }) => name)).toEqual([
+      'inspection-decision-declaration'
+    ])
   })
 
   test.each(['   ', 'invalid-outcome', 'Satisfactory'])(

@@ -1,4 +1,7 @@
-import { mapConsignmentForView, toUtcDate } from './inspection-dashboard-display.js'
+import {
+  mapConsignmentForView,
+  toUtcDate
+} from './inspection-dashboard-display.js'
 
 const withTimeZone = (timeZone, callback) => {
   const originalTimeZone = process.env.TZ
@@ -28,7 +31,9 @@ describe('inspection dashboard display date handling', () => {
         arrivalTime: '9:00am',
         daysUntilArrival: 0,
         commodityCodes: ['030343'],
-        commoditySpecies: [{ commodityCode: '030343', species: 'Tuna', weight: '100 kg' }],
+        commoditySpecies: [
+          { commodityCode: '030343', species: 'Tuna', weight: '100 kg' }
+        ],
         species: 'Tuna',
         declaredWeightKg: 100,
         catchCertificateCount: 1,

@@ -68,24 +68,30 @@ describe('#verifyToken', () => {
   })
 
   test('rejects a token for another audience', async () => {
-    await expect(verifyToken(sign(keys.privatePem, { aud: 'someone-else' }))).rejects.toThrow()
+    await expect(
+      verifyToken(sign(keys.privatePem, { aud: 'someone-else' }))
+    ).rejects.toThrow()
   })
 
   test('rejects a token from another issuer', async () => {
-    await expect(verifyToken(sign(keys.privatePem, { iss: 'http://evil' }))).rejects.toThrow()
+    await expect(
+      verifyToken(sign(keys.privatePem, { iss: 'http://evil' }))
+    ).rejects.toThrow()
   })
 
   test('verifies against the key matching the token kid, not the first key', async () => {
     const other = createKeys()
-    Wreck.get.mockResolvedValue({ payload: { keys: [{ ...other.jwk, kid: 'other' }, keys.jwk] } })
+    Wreck.get.mockResolvedValue({
+      payload: { keys: [{ ...other.jwk, kid: 'other' }, keys.jwk] }
+    })
 
     await expect(verifyToken(sign(keys.privatePem))).resolves.toBeUndefined()
   })
 
   test('rejects a token whose kid is not published', async () => {
-    await expect(verifyToken(sign(keys.privatePem, {}, 'unknown'))).rejects.toThrow(
-      'No signing key found for token'
-    )
+    await expect(
+      verifyToken(sign(keys.privatePem, {}, 'unknown'))
+    ).rejects.toThrow('No signing key found for token')
   })
 
   test('rejects a malformed token', async () => {
@@ -95,6 +101,8 @@ describe('#verifyToken', () => {
   test('propagates failures fetching the signing keys', async () => {
     Wreck.get.mockRejectedValue(new Error('jwks unavailable'))
 
-    await expect(verifyToken(sign(keys.privatePem))).rejects.toThrow('jwks unavailable')
+    await expect(verifyToken(sign(keys.privatePem))).rejects.toThrow(
+      'jwks unavailable'
+    )
   })
 })

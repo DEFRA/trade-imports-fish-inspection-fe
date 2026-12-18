@@ -42,7 +42,8 @@ const loadApiWithSeeds = async (seeds) => {
     default: seeds
   }))
 
-  const { mockConsignmentSummariesApi } = await import('./consignment-summaries-api.js')
+  const { mockConsignmentSummariesApi } =
+    await import('./consignment-summaries-api.js')
 
   vi.doUnmock('../inspection-dashboard-consignment-seeds.js')
   return {
@@ -68,7 +69,9 @@ describe('#mockConsignmentSummariesApi', () => {
 
     const [summary] = api.listConsignmentSummaries(PORT_ID, today)
 
-    expect(summary.estimatedArrival.toISOString()).toBe('2026-11-20T00:00:00.000Z')
+    expect(summary.estimatedArrival.toISOString()).toBe(
+      '2026-11-20T00:00:00.000Z'
+    )
     expect(summary.completedAt.toISOString()).toBe('2026-11-18T00:00:00.000Z')
     expect(summary.isCompletedToday).toBe(true)
     expect(summary.commoditySpecies).toEqual([
@@ -85,7 +88,10 @@ describe('#mockConsignmentSummariesApi', () => {
     await withTimeZone('America/Los_Angeles', async () => {
       const seed = { ...createSeed(), completedOffsetDays: 0 }
       const api = await loadApiWithSeeds([seed])
-      const [summary] = api.listConsignmentSummaries(PORT_ID, new Date('2026-11-18T12:00:00.000Z'))
+      const [summary] = api.listConsignmentSummaries(
+        PORT_ID,
+        new Date('2026-11-18T12:00:00.000Z')
+      )
 
       expect(summary.completedAt.toISOString()).toBe('2026-11-18T00:00:00.000Z')
       expect(summary.isCompletedToday).toBe(true)
@@ -100,7 +106,10 @@ describe('#mockConsignmentSummariesApi', () => {
     }
     const api = await loadApiWithSeeds([seed])
 
-    const [summary] = api.listConsignmentSummaries(PORT_ID, new Date('2026-11-18T12:00:00.000Z'))
+    const [summary] = api.listConsignmentSummaries(
+      PORT_ID,
+      new Date('2026-11-18T12:00:00.000Z')
+    )
 
     expect(summary.completedAt.toISOString()).toBe('2026-11-17T10:00:00.000Z')
     expect(summary.isCompletedToday).toBe(false)
@@ -109,7 +118,10 @@ describe('#mockConsignmentSummariesApi', () => {
   test('leaves completion unset when the seed has no completion date', async () => {
     const api = await loadApiWithSeeds([createSeed()])
 
-    const [summary] = api.listConsignmentSummaries(PORT_ID, new Date('2026-11-18T12:00:00.000Z'))
+    const [summary] = api.listConsignmentSummaries(
+      PORT_ID,
+      new Date('2026-11-18T12:00:00.000Z')
+    )
 
     expect(summary.completedAt).toBeNull()
     expect(summary.isCompletedToday).toBe(false)
@@ -145,7 +157,11 @@ describe('#mockConsignmentSummariesApi', () => {
       id: 'consignment-default-status',
       reference: 'GB-IUU-2026-default-status'
     }
-    const api = await loadApiWithSeeds([submittedSeed, draftSeed, defaultStatusSeed])
+    const api = await loadApiWithSeeds([
+      submittedSeed,
+      draftSeed,
+      defaultStatusSeed
+    ])
 
     expect(api.listConsignmentSummaries(PORT_ID).map(({ id }) => id)).toEqual([
       'consignment-submitted',
@@ -168,15 +184,18 @@ describe('#mockConsignmentSummariesApi', () => {
     ['importer', '', 'GB-IUU-2026-1'],
     ['originCountry', '', 'GB-IUU-2026-1'],
     ['species', '', 'GB-IUU-2026-1']
-  ])('rejects a missing required field: %s', async (field, value, reference) => {
-    const seed = createSeed()
-    seed[field] = value
-    const api = await loadApiWithSeeds([seed])
+  ])(
+    'rejects a missing required field: %s',
+    async (field, value, reference) => {
+      const seed = createSeed()
+      seed[field] = value
+      const api = await loadApiWithSeeds([seed])
 
-    expect(() => api.listConsignmentSummaries()).toThrow(
-      `Missing required consignment data for ${reference}`
-    )
-  })
+      expect(() => api.listConsignmentSummaries()).toThrow(
+        `Missing required consignment data for ${reference}`
+      )
+    }
+  )
 
   test('uses the unknown-reference fallback when required identity fields are absent', async () => {
     const seed = createSeed()
@@ -203,23 +222,30 @@ describe('#mockConsignmentSummariesApi', () => {
     const seed = { ...createSeed(), arrivalDate: 'not-a-date' }
     const api = await loadApiWithSeeds([seed])
 
-    expect(() => api.listConsignmentSummaries()).toThrow('Invalid arrivalDate for GB-IUU-2026-1')
-  })
-
-  test.each([undefined, []])('rejects invalid commodity codes: %s', async (commodityCodes) => {
-    const seed = { ...createSeed(), commodityCodes }
-    const api = await loadApiWithSeeds([seed])
-
     expect(() => api.listConsignmentSummaries()).toThrow(
-      'commodityCodes must be a non-empty array for GB-IUU-2026-1'
+      'Invalid arrivalDate for GB-IUU-2026-1'
     )
   })
+
+  test.each([undefined, []])(
+    'rejects invalid commodity codes: %s',
+    async (commodityCodes) => {
+      const seed = { ...createSeed(), commodityCodes }
+      const api = await loadApiWithSeeds([seed])
+
+      expect(() => api.listConsignmentSummaries()).toThrow(
+        'commodityCodes must be a non-empty array for GB-IUU-2026-1'
+      )
+    }
+  )
 
   test('rejects a status that is not recognised', async () => {
     const seed = { ...createSeed(), status: 'UNKNOWN' }
     const api = await loadApiWithSeeds([seed])
 
-    expect(() => api.listConsignmentSummaries()).toThrow('Invalid status UNKNOWN for GB-IUU-2026-1')
+    expect(() => api.listConsignmentSummaries()).toThrow(
+      'Invalid status UNKNOWN for GB-IUU-2026-1'
+    )
   })
 
   test('throws a TypeError when risk flags are not an array', async () => {

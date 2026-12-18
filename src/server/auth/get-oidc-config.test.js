@@ -3,7 +3,9 @@ import Wreck from '@hapi/wreck'
 import { config } from '#/config/config.js'
 
 // The global test setup mocks this module, so load the real implementation
-const { getOidcConfig, OIDC_DOCUMENT_TIMEOUT_MS } = await vi.importActual('./get-oidc-config.js')
+const { getOidcConfig, OIDC_DOCUMENT_TIMEOUT_MS } = await vi.importActual(
+  './get-oidc-config.js'
+)
 
 describe('#getOidcConfig', () => {
   afterEach(() => {

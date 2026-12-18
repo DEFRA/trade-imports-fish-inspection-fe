@@ -19,7 +19,10 @@
 // exists (for view responses), so we can safely inject template variables.
 
 import { config } from '#/config/config.js'
-import { getCurrentPolicy, removeAnalytics } from '#/server/common/helpers/cookie-policy-manager.js'
+import {
+  getCurrentPolicy,
+  removeAnalytics
+} from '#/server/common/helpers/cookie-policy-manager.js'
 
 const cookieNamePolicy = config.get('cookieConsent.name')
 const cookiePolicy = config.get('cookieConsent.policy')
@@ -33,7 +36,10 @@ export const cookieConsent = {
       server.state(cookieNamePolicy, cookiePolicy)
 
       server.ext('onPreResponse', (request, h) => {
-        if (request.response.variety === 'view' && request.response.source.context) {
+        if (
+          request.response.variety === 'view' &&
+          request.response.source.context
+        ) {
           // Prevent the browser from caching view responses or storing them
           // in the back/forward cache (bfcache). Pages contain personalised
           // content (consent state, CSRF tokens, CSP nonces) that must be

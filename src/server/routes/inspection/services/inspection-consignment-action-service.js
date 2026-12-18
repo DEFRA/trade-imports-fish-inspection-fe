@@ -43,10 +43,19 @@ export function readConsignmentActionPayload(payload = {}) {
   return {
     action,
     notes: asString(payload['inspection-action-notes']).trim(),
-    outcome: action === ISSUE_DECISION ? asString(payload['documentary-check-outcome']) : '',
-    decisionConfirmed: isDeclarationConfirmed(payload['inspection-decision-declaration']),
-    informationConfirmed: isDeclarationConfirmed(payload['inspection-information-declaration']),
-    enforcementConfirmed: isDeclarationConfirmed(payload['inspection-enforcement-declaration'])
+    outcome:
+      action === ISSUE_DECISION
+        ? asString(payload['documentary-check-outcome'])
+        : '',
+    decisionConfirmed: isDeclarationConfirmed(
+      payload['inspection-decision-declaration']
+    ),
+    informationConfirmed: isDeclarationConfirmed(
+      payload['inspection-information-declaration']
+    ),
+    enforcementConfirmed: isDeclarationConfirmed(
+      payload['inspection-enforcement-declaration']
+    )
   }
 }
 
@@ -60,7 +69,8 @@ const validationRules = [
     }
   },
   {
-    isInvalid: ({ action, notes }) => actionsRequiringNotes.has(action) && !notes,
+    isInvalid: ({ action, notes }) =>
+      actionsRequiringNotes.has(action) && !notes,
     error: {
       name: 'inspection-action-notes',
       text: 'Enter notes about this action'
@@ -76,7 +86,9 @@ const validationRules = [
   },
   {
     isInvalid: ({ action, outcome, decisionConfirmed }) =>
-      action === ISSUE_DECISION && documentaryCheckOutcomes.has(outcome) && !decisionConfirmed,
+      action === ISSUE_DECISION &&
+      documentaryCheckOutcomes.has(outcome) &&
+      !decisionConfirmed,
     error: {
       name: 'inspection-decision-declaration',
       text: 'Confirm that you are recording the outcome and sharing the decision with the importer'
@@ -98,8 +110,12 @@ const validationRules = [
  */
 export function validateConsignmentAction(actionData) {
   if (!actionData.action) {
-    return [{ name: 'inspection-action', text: 'Select what you would like to do' }]
+    return [
+      { name: 'inspection-action', text: 'Select what you would like to do' }
+    ]
   }
 
-  return validationRules.filter(({ isInvalid }) => isInvalid(actionData)).map(({ error }) => error)
+  return validationRules
+    .filter(({ isInvalid }) => isInvalid(actionData))
+    .map(({ error }) => error)
 }
