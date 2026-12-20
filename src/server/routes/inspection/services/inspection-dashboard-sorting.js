@@ -32,6 +32,12 @@ const compareArrivalTimes = (first, second) => {
 
 const compareBySortField = (first, second, sortBy) => {
   if (sortBy === DEFAULT_SORT_BY) {
+    if (!first.estimatedArrival || !second.estimatedArrival) {
+      return (
+        Number(Boolean(second.estimatedArrival)) -
+        Number(Boolean(first.estimatedArrival))
+      )
+    }
     const dateResult =
       first.estimatedArrival.getTime() - second.estimatedArrival.getTime()
     return dateResult !== 0
@@ -80,7 +86,9 @@ const getGroupDetails = (row, sortBy) => {
   if (sortBy === DEFAULT_SORT_BY) {
     return {
       key: row.estimatedArrivalIsoDate,
-      heading: formatArrivalDateHeading(row.estimatedArrivalIsoDate)
+      heading: row.estimatedArrivalIsoDate
+        ? formatArrivalDateHeading(row.estimatedArrivalIsoDate)
+        : 'Arrival unknown'
     }
   }
 

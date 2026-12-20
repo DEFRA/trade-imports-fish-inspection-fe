@@ -156,6 +156,12 @@ export const config = convict({
       }
     }
   },
+  fishApiUrl: {
+    doc: 'Base URL of the fish backend',
+    format: String,
+    default: 'http://localhost:8085',
+    env: 'FISH_API_URL'
+  },
   defraId: {
     wellKnownUrl: {
       doc: 'The Defra Identity well known URL.',

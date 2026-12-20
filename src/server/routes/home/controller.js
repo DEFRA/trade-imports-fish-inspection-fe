@@ -7,6 +7,10 @@ import {
 } from '../inspection/services/inspection-dashboard-service.js'
 import { buildInspectionConsignmentViewModel } from '../inspection/services/inspection-consignment-service.js'
 import {
+  getConsignment,
+  listConsignments
+} from '../inspection/services/consignments-api.js'
+import {
   readConsignmentActionPayload,
   validateConsignmentAction
 } from '../inspection/services/inspection-consignment-action-service.js'
@@ -145,7 +149,7 @@ function getCompletedTabRedirectUrl(query, dashboard) {
 }
 
 export const homeController = {
-  handler(request, h) {
+  async handler(request, h) {
     const user = request.auth.credentials
 
     const dashboardUrl = `${request.url.pathname}${request.url.search}`
@@ -156,7 +160,8 @@ export const homeController = {
     const query = dashboardQuery['clear-filters']
       ? getClearFiltersQuery(dashboardQuery)
       : dashboardQuery
-    const dashboard = buildInspectionDashboardViewModel(user.organisationId, {
+    const consignments = await listConsignments(user.organisationId)
+    const dashboard = buildInspectionDashboardViewModel(consignments, {
       query,
       appliedQuery
     })
@@ -207,17 +212,19 @@ function renderConsignment(
   })
 }
 
+async function loadConsignment(request) {
+  const consignment = await getConsignment(
+    request.auth.credentials.organisationId,
+    request.params.reference
+  )
+  return buildInspectionConsignmentViewModel(consignment)
+}
+
 export const consignmentController = {
   async handler(request, h) {
     const user = request.auth.credentials
 
-    const consignment = buildInspectionConsignmentViewModel(
-      user.organisationId,
-      request.params.reference
-    )
-    if (!consignment) {
-      throw Boom.notFound()
-    }
+    const consignment = await loadConsignment(request)
 
     // Each is a one-time flash for the submission this page was redirected from.
     // Entered notes may be sensitive, so they are removed as soon as they are read.
@@ -254,15 +261,7 @@ function getConsignmentRedirectUrl(reference, returnUrl, flashParams = {}) {
 
 export const consignmentActionController = {
   async handler(request, h) {
-    const user = request.auth.credentials
-
-    const consignment = buildInspectionConsignmentViewModel(
-      user.organisationId,
-      request.params.reference
-    )
-    if (!consignment) {
-      throw Boom.notFound()
-    }
+    const consignment = await loadConsignment(request)
 
     const actionData = readConsignmentActionPayload(request.payload)
     const errors = validateConsignmentAction(actionData)
@@ -297,16 +296,10 @@ export const consignmentActionController = {
 }
 
 export const notificationHistoryController = {
-  handler(request, h) {
+  async handler(request, h) {
     const user = request.auth.credentials
 
-    const consignment = buildInspectionConsignmentViewModel(
-      user.organisationId,
-      request.params.reference
-    )
-    if (!consignment) {
-      throw Boom.notFound()
-    }
+    const consignment = await loadConsignment(request)
 
     return h.view('inspection/notification-history', {
       pageTitle: 'Notification history',
@@ -318,14 +311,11 @@ export const notificationHistoryController = {
 }
 
 export const evidenceController = {
-  handler(request, h) {
+  async handler(request, h) {
     const user = request.auth.credentials
 
-    const consignment = buildInspectionConsignmentViewModel(
-      user.organisationId,
-      request.params.reference
-    )
-    const evidence = consignment?.evidenceRows.find(
+    const consignment = await loadConsignment(request)
+    const evidence = consignment.evidenceRows.find(
       ({ type, references }) =>
         type === CATCH_CERTIFICATES_EVIDENCE_TYPE &&
         references.some(({ id }) => id === request.params.id)
@@ -360,12 +350,9 @@ export const evidenceController = {
 }
 
 export const catchCertificatePdfController = {
-  handler(request, h) {
-    const consignment = buildInspectionConsignmentViewModel(
-      request.auth.credentials.organisationId,
-      request.params.reference
-    )
-    const evidence = consignment?.evidenceRows.find(
+  async handler(request, h) {
+    const consignment = await loadConsignment(request)
+    const evidence = consignment.evidenceRows.find(
       ({ type, references }) =>
         type === CATCH_CERTIFICATES_EVIDENCE_TYPE &&
         references.some(({ id }) => id === request.params.id)

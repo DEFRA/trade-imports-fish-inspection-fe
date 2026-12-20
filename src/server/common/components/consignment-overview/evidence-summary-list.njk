@@ -7,10 +7,10 @@
           {% if row.references.length %}
             {% for reference in row.references %}
               {% if reference.href %}
-                <a class="govuk-link" href="{{ reference.href }}">{{ reference.id }}</a>
+                <a class="govuk-link" href="{{ reference.href }}">{{ reference.text }}</a>
               {% else %}
-                {{ reference.id }}
-              {% endif %}{% if not loop.last %}, {% endif %}
+                {{ reference.text }}
+              {% endif %}{% if reference.reviewStatus %} (Review: {{ reference.reviewStatus }}){% endif %}{% if not loop.last %}, {% endif %}
             {% endfor %}
           {% else %}
             {{ row.details }}

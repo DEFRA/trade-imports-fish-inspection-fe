@@ -32,7 +32,11 @@ The server listens on `PORT` (default `3000`). Configuration is described in [co
 
 Sign-in uses Defra ID. The configuration defaults point at a local [Defra ID stub](https://github.com/DEFRA/trade-imports-defra-id-stub) on `http://localhost:3007`, so start it before the frontend. To use a hosted stub instead, set `DEFRA_ID_WELL_KNOWN_URL` to its discovery URL. The frontend fetches the discovery document at startup and fails to start if it cannot reach it. See [configuration](configuration.md#authentication) for the settings and [routes](routes.md#authentication) for the flow.
 
-The stub's users sign in with a CRN and a shared password, then choose an organisation. A user only sees consignments for their organisation's port (see [inspection dashboard](inspection-dashboard.md)). Tests do not need the stub: `.vite/setup-files.js` mocks the discovery document.
+The stub's users sign in with a CRN and a shared password, then choose an organisation. The frontend sends the chosen organisation's ID to the backend, which decides which consignments are returned (see [inspection dashboard](inspection-dashboard.md#data-and-tabs)). Tests do not need the stub: `.vite/setup-files.js` mocks the discovery document.
+
+## Loading consignments locally
+
+Run the fish backend separately on port 8085 to load the dashboard and consignment pages. The frontend uses `http://localhost:8085` when run directly and `http://host.docker.internal:8085` in Docker Compose. Set `FISH_API_URL` to override the [backend URL](configuration.md#fish-backend). The frontend has no built-in seed data, so without a reachable backend the dashboard and consignment pages return an error.
 
 ## Local stack with Docker Compose
 

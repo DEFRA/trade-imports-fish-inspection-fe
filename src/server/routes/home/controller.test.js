@@ -4,6 +4,64 @@ import { ROLES } from '#/server/common/constants/roles.js'
 import { beginActionFlashScope } from './action-flash.js'
 import * as cheerio from 'cheerio'
 
+vi.mock('../inspection/services/consignments-api.js', async () => {
+  const { grimsbyConsignmentSummaries, doverConsignmentSummaries } =
+    await import('#/test-helpers/consignments.js')
+  const { default: Boom } = await import('@hapi/boom')
+  const listConsignments = (organisationId) => {
+    if (organisationId === testUsers['grimsby-test'].organisationId) {
+      return grimsbyConsignmentSummaries
+    }
+    if (organisationId === testUsers['dover-test'].organisationId) {
+      return doverConsignmentSummaries
+    }
+    throw Boom.forbidden()
+  }
+  return {
+    listConsignments,
+    getConsignment(organisationId, reference) {
+      const item = listConsignments(organisationId).find(
+        (entry) => entry.reference === reference
+      )
+      if (!item) {
+        throw Boom.notFound()
+      }
+      return {
+        ...item,
+        importerEori: 'GB123456789012',
+        transportMode: 'VESSEL',
+        commodities: [
+          {
+            commodityCode: '0302',
+            description: 'Fresh tuna',
+            totalNetWeightKg: 100,
+            species: [
+              {
+                commonName: 'Skipjack tuna',
+                scientificName: 'Katsuwonus pelamis',
+                speciesCode: 'SKJ',
+                netWeightKg: 100
+              }
+            ]
+          }
+        ],
+        vesselName: 'PENDRUC',
+        imoNumber: '9741102',
+        containerNumber: 'MSCU2205101',
+        documents: {
+          CATCH_CERTIFICATE: Array.from(
+            { length: item.catchCertificateCount },
+            (_, index) => ({
+              documentId: `CC-${reference}-${index + 1}`,
+              reviewStatus: 'COMPLETE'
+            })
+          )
+        }
+      }
+    }
+  }
+})
+
 vi.hoisted(() => {
   vi.stubEnv('NODE_ENV', 'production')
   vi.stubEnv('ENVIRONMENT', 'test')
@@ -18,14 +76,12 @@ const testUsers = {
   'grimsby-test': {
     name: 'Aren Valtoris-Okafor',
     organisationId: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
-    organisationName: 'Port of Grimsby Port Health Authority',
-    portId: 'GRIMSBY'
+    organisationName: 'Port of Grimsby Port Health Authority'
   },
   'dover-test': {
     name: 'Sefa Quillan-Mirabeau',
     organisationId: 'b3f1a2d4-5e68-4c1b-9a37-2d8e4f6a1c05',
-    organisationName: 'Port of Dover Port Health Authority',
-    portId: 'DOVER'
+    organisationName: 'Port of Dover Port Health Authority'
   }
 }
 
@@ -546,8 +602,20 @@ describe('#homeController', () => {
 
     expect(response.statusCode).toBe(200)
     expect($('h1').text()).toContain('Consignment GB-IUU-2026-11002')
+    expect(
+      $('.inspection-overview__summary-card')
+        .first()
+        .find('.govuk-heading-m + p')
+        .text()
+        .trim()
+    ).toBe('Not available')
     expect(response.payload).toContain('New England Seafood International Ltd')
     expect(response.payload).toContain('Skipjack tuna')
+    expect(response.payload).toContain('Transport: Vessel')
+    expect(response.payload).toContain('Review: Complete')
+    const weights = $('.inspection-overview__comparison-table').text()
+    expect(weights).toContain('Fresh tuna')
+    expect(weights).toContain('Skipjack tuna (Katsuwonus pelamis) SKJ')
     expect(
       $('.inspection-overview__summary-card').eq(3).text().replace(/\s+/g, ' ')
     ).toContain('PENDRUC - IMO 9741102')
@@ -557,9 +625,6 @@ describe('#homeController', () => {
     expect($('.inspection-overview__summary-card').eq(3).text()).toContain(
       'MSCU2205101'
     )
-    expect($('.inspection-overview__summary-card').eq(0).text()).toContain(
-      'Grimsby'
-    )
     expect($('.inspection-overview__summary-card').eq(1).text()).toContain(
       'EORI: GB123456789012'
     )
@@ -567,11 +632,11 @@ describe('#homeController', () => {
     expect($('.inspection-overview__summary-card')).toHaveLength(5)
     expect($('#recent-change-heading').text()).toContain('Recent changes')
     expect($('.inspection-overview__recent-change-timeline')).toHaveLength(1)
-    expect($('.inspection-overview__recent-change-timeline').text()).toContain(
-      'Port Health Authority'
+    expect($('.inspection-overview__recent-change-timeline time')).toHaveLength(
+      0
     )
     expect($('.inspection-overview__recent-change-timeline').text()).toContain(
-      'Inspector status changed to Requires document check'
+      'Requires document check'
     )
     expect($('#evidence-heading').text()).toContain('Evidence')
     expect($('#weight-heading').text()).toContain('Commodity weight comparison')
@@ -596,6 +661,17 @@ describe('#homeController', () => {
         'form[action="/inspection/GB-IUU-2026-11002/action"] input[type="file"]'
       )
     ).toHaveLength(0)
+  })
+
+  test('shows a readable submission time below the most recent change', async () => {
+    const response = await getDashboardAs(
+      'dover-test',
+      '/inspection/GB-IUU-2026-21001'
+    )
+    const $ = cheerio.load(response.payload)
+    const time = $('.inspection-overview__recent-change-timeline time')
+    expect(time.text().trim()).toBe('20 December 2026 at 5:27pm')
+    expect(time.attr('datetime')).toBe('2026-12-20T17:27:54.000Z')
   })
 
   test('opens the notification history placeholder with only its heading and reference', async () => {
@@ -1603,7 +1679,7 @@ describe('#homeController', () => {
     )
 
     expect(flagged('.inspection-overview__warning-text').text()).toContain(
-      'Catch certificate SYC/SFA/10/2026-SW0454 (64,000 kg) is not represented in the processing evidence.'
+      'Missing processing evidence'
     )
     expect(unflagged('.inspection-overview__warning')).toHaveLength(0)
   })
@@ -1687,19 +1763,6 @@ describe('#homeController', () => {
       expect($('a.govuk-back-link').attr('href')).toBe('/inspections')
     }
   )
-
-  test('shows a generated vessel for consignment GB-IUU-2026-11006', async () => {
-    const response = await getDashboardAs(
-      'grimsby-test',
-      '/inspection/GB-IUU-2026-11006'
-    )
-    const $ = cheerio.load(response.payload)
-
-    expect(response.statusCode).toBe(200)
-    expect($('.inspection-overview__summary-card').eq(3).text()).toMatch(
-      /Vessel\s+\S+.*IMO\s+\d{7}/
-    )
-  })
 
   test('does not expose a consignment outside the signed-in PHA port', async () => {
     const response = await getDashboardAs(
@@ -1914,16 +1977,16 @@ describe('#homeController', () => {
     expect(response.payload).toContain('GB-IUU-2026-21002')
     expect(response.payload).not.toContain('GB-IUU-2026-11002')
     expect(response.payload).not.toContain('GB-IUU-2026-21003')
-    expect($('#active .inspection-dashboard__reference')).toHaveLength(10)
+    expect($('#active .inspection-dashboard__reference')).toHaveLength(2)
     expect(
       $('#active a.inspection-dashboard__reference').first().attr('href')
     ).toMatch(/^\/inspection\/GB-IUU-2026-2\d{4}\?returnUrl=%2Finspections$/)
-    expect($('.govuk-tabs__list').text()).toContain('Active (38)')
-    expect($('.govuk-tabs__list').text()).toContain('Completed (4)')
+    expect($('.govuk-tabs__list').text()).toContain('Active (2)')
+    expect($('.govuk-tabs__list').text()).toContain('Completed (0)')
     expect(
       $('.inspection-dashboard__summary-value')
         .map((_, value) => $(value).text())
         .get()
-    ).toEqual(['17', '11', '0', '0'])
+    ).toEqual(['1', '1', '0', '0'])
   })
 })

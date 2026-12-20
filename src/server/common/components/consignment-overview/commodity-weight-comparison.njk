@@ -21,7 +21,7 @@
             <tbody class="govuk-table__body">
               {% for species in group.species %}
                 <tr class="govuk-table__row">
-                  {% if loop.first %}<th class="govuk-table__header" scope="rowgroup" rowspan="{{ group.species.length + 1 }}">{{ group.code }}</th>{% endif %}
+                  {% if loop.first %}<th class="govuk-table__header" scope="rowgroup" rowspan="{{ group.species.length + 1 }}">{{ group.code }}{% if group.description %}<br>{{ group.description }}{% endif %}</th>{% endif %}
                   <th class="govuk-table__header inspection-overview__comparison-species" scope="row">{{ species.name }}</th>
                   <td class="govuk-table__cell govuk-table__cell--numeric">{{ species.notificationWeight }}</td>
                   <td class="govuk-table__cell govuk-table__cell--numeric">{{ species.catchCertificateWeight }}</td>
@@ -30,7 +30,8 @@
                 </tr>
               {% endfor %}
               <tr class="govuk-table__row">
-                <th class="govuk-table__header" scope="row"><span class="govuk-visually-hidden">Total for {{ group.code }}</span></th>
+                {% if not group.species.length %}<th class="govuk-table__header" scope="row">{{ group.code }} {{ group.description }}</th>{% endif %}
+                <th class="govuk-table__header" scope="row">Total<span class="govuk-visually-hidden"> for {{ group.code }}</span></th>
                 <td class="govuk-table__cell govuk-table__cell--numeric govuk-body-s"><em>{{ group.subtotals.notificationWeight }}</em></td>
                 <td class="govuk-table__cell govuk-table__cell--numeric govuk-body-s"><em>{{ group.subtotals.catchCertificateWeight }}</em></td>
                 <td class="govuk-table__cell govuk-table__cell--numeric govuk-body-s"><em>{{ group.subtotals.processingStatementWeight }}</em></td>

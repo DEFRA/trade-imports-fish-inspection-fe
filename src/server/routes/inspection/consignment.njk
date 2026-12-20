@@ -43,7 +43,7 @@
       <div class="inspection-overview__summary-card">
         <p class="govuk-body govuk-!-margin-bottom-1 inspection-overview__summary-label">Estimated arrival</p>
         <p class="govuk-heading-m govuk-!-margin-bottom-1">{{ consignment.arrivalDateDisplay }}{% if consignment.arrivalTime %}, {{ consignment.arrivalTime }}{% endif %}</p>
-        <p class="govuk-body govuk-!-margin-bottom-0">{{ consignment.port }}</p>
+        <p class="govuk-body govuk-!-margin-bottom-0">{{ consignment.portOfArrival }}</p>
       </div>
       <div class="inspection-overview__summary-card">
         <p class="govuk-body govuk-!-margin-bottom-1 inspection-overview__summary-label">Importer</p>
@@ -56,8 +56,10 @@
         <p class="govuk-body govuk-!-margin-bottom-0">{{ consignment.productDescription }}</p>
       </div>
       <div class="inspection-overview__summary-card">
-        <p class="govuk-body govuk-!-margin-bottom-1 inspection-overview__summary-label">Vessel</p>
-        <p class="govuk-heading-m govuk-!-margin-bottom-1">{{ consignment.vesselName }} - {% if consignment.imoNumber %} IMO {{ consignment.imoNumber }}{% endif %}</p>
+        <p class="govuk-body govuk-!-margin-bottom-1 inspection-overview__summary-label">Transport: {{ consignment.transportMode }}</p>
+        {% if consignment.vessel %}
+          <p class="govuk-heading-m govuk-!-margin-bottom-1">{{ consignment.vessel }}</p>
+        {% endif %}
         <p class="govuk-body govuk-!-margin-bottom-1">Container: {{ consignment.containerNumber }}</p>
       </div>
       <div class="inspection-overview__summary-card">
@@ -75,7 +77,17 @@
 
     <section class="inspection-overview__recent-change govuk-!-margin-bottom-8" aria-labelledby="recent-change-heading">
       <h2 class="govuk-heading-m" id="recent-change-heading">Recent changes</h2>
-      {{ mojTimeline({ headingLevel: 3, classes: "inspection-overview__recent-change-timeline", items: [consignment.recentChange] }) }}
+      {% if consignment.recentChange.datetime %}
+        {{ mojTimeline({ headingLevel: 3, classes: "inspection-overview__recent-change-timeline", items: [consignment.recentChange] }) }}
+      {% else %}
+        <div class="moj-timeline inspection-overview__recent-change-timeline">
+          <div class="moj-timeline__item">
+            <h3 class="moj-timeline__title">{{ consignment.recentChange.label.text }}</h3>
+            {% if consignment.recentChange.byline %}<p class="moj-timeline__byline">by {{ consignment.recentChange.byline.text }}</p>{% endif %}
+            {% if consignment.recentChange.text %}<p class="moj-timeline__description">{{ consignment.recentChange.text }}</p>{% endif %}
+          </div>
+        </div>
+      {% endif %}
       {% if consignment.recentChange.completionCertificate %}
         <hr class="govuk-section-break govuk-section-break--s govuk-section-break--visible govuk-!-margin-top-1 govuk-!-margin-bottom-2">
       {% endif %}

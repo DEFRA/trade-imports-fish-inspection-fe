@@ -38,6 +38,7 @@ services:
       PORT: 3000
       NODE_ENV: production
       REDIS_HOST: redis
+      FISH_API_URL: ${FISH_API_URL:-http://host.docker.internal:8085}
       LOG_FORMAT: pino-pretty
       SESSION_COOKIE_SECURE: false
       USE_SINGLE_INSTANCE_CACHE: true

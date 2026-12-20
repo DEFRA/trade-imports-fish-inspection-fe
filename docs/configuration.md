@@ -19,6 +19,10 @@ Defaults marked "production" depend on `NODE_ENV === 'production'`.
 
 `isProduction`, `isDevelopment`, and `isTest` are derived from `NODE_ENV`.
 
+## Fish backend
+
+`fishApiUrl` (`FISH_API_URL`) defaults to `http://localhost:8085`. Set it to the backend base URL without a trailing slash. The [inspection dashboard](inspection-dashboard.md#data-and-tabs) appends the consignment paths.
+
 ## Authentication
 
 Defra ID (OpenID Connect) settings. See [routes](routes.md#authentication) for how they are used.
