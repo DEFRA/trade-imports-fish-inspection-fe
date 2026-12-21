@@ -42,6 +42,7 @@ function mapConsignment(item, today) {
           line.scientificName ||
           line.speciesCode ||
           NOT_AVAILABLE,
+        scientificName: line.scientificName,
         weight: formatWeightKg(line.netWeightKg)
       }))
   )
@@ -127,7 +128,7 @@ async function getConsignment(organisationId, reference) {
   return {
     ...mapConsignment(item, new Date()),
     updatedAt: item.updatedAt,
-    submittedAt: item.submittedAt,
+    submittedAt: item.subbmitedAtDate ?? item.submittedAt,
     recentChanges: item.recentChanges,
     portOfEntry: item.arrival?.portOfEntry,
     commodities: item.commodities ?? [],

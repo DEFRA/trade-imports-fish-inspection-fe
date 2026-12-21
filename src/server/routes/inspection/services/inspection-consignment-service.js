@@ -58,7 +58,11 @@ const buildWeightGroup = (group) => {
         ]
           .filter(Boolean)
           .join(' ') || NOT_AVAILABLE,
-      notificationWeight: formatWeightKg(item.netWeightKg),
+      notificationWeight: formatWeightKg(
+        group.species.length === 1
+          ? (group.totalNetWeightKg ?? item.netWeightKg)
+          : item.netWeightKg
+      ),
       catchCertificateWeight: NOT_AVAILABLE,
       processingStatementWeight: NOT_AVAILABLE,
       nonManipulationDeclarationWeight: NOT_AVAILABLE
@@ -88,22 +92,31 @@ const buildCommodityWeightComparison = (commodities, totalWeight) => {
   }
 }
 
+const findLatestChange = (changes) =>
+  changes.reduce((latest, change) => {
+    if (!latest || (!latest.occurredAt && change.occurredAt)) {
+      return change
+    }
+    return Date.parse(change.occurredAt) > Date.parse(latest.occurredAt)
+      ? change
+      : latest
+  }, null)
+
 const buildRecentChange = (consignment, view) => {
-  const recentChange = consignment.recentChanges?.[0]
-  const changedAt = recentChange
-    ? recentChange.occurredAt
-    : (consignment.completedAt ??
-      consignment.updatedAt ??
-      (consignment.status === 'SUBMITTED' ? consignment.submittedAt : null))
+  const recentChange = findLatestChange(consignment.recentChanges ?? []) ?? {
+    label: 'Notification submitted',
+    actor: 'Importer',
+    occurredAt: consignment.submittedAt
+  }
 
   return {
-    label: { text: recentChange?.label ?? view.statusLabel },
-    text: recentChange?.description,
-    ...(recentChange?.actor && { byline: { text: recentChange.actor } }),
-    completionCertificate: recentChange?.completionCertificate,
-    ...(changedAt && {
+    label: { text: recentChange.label ?? view.statusLabel },
+    text: recentChange.description,
+    ...(recentChange.actor && { byline: { text: recentChange.actor } }),
+    completionCertificate: recentChange.completionCertificate,
+    ...(recentChange.occurredAt && {
       datetime: {
-        timestamp: new Date(changedAt).toISOString(),
+        timestamp: new Date(recentChange.occurredAt).toISOString(),
         format: 'D MMMM YYYY [at] h:mma'
       }
     })
@@ -127,7 +140,7 @@ const buildInspectionConsignmentViewModel = (consignment) => {
     arrivalTime: view.estimatedArrivalTimeDisplay,
     transportMode: formatLabel(consignment.transportMode) || NOT_AVAILABLE,
     vessel: [
-      consignment.vesselName,
+      consignment.vesselName || NOT_AVAILABLE,
       consignment.imoNumber && `IMO ${consignment.imoNumber}`
     ]
       .filter(Boolean)

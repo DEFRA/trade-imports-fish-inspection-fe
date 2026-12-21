@@ -22,7 +22,8 @@ const item = {
     {
       documentType: 'CATCH_CERTIFICATE',
       documentId: 'doc-1',
-      documentReference: 'CC-ES-21002-01'
+      documentReference: 'CC-ES-21002-01',
+      reviewStatus: 'COMPLETE'
     },
     { documentType: 'PROCESSING_STATEMENT', documentId: 'doc-2' }
   ]
@@ -80,6 +81,33 @@ test('loads every page for the signed-in organisation before filtering', async (
   )
 })
 
+test('shows scientific names in brackets on dashboard cards without repeating a fallback name', async () => {
+  const commodities = [
+    {
+      commodityCode: '03025110',
+      species: [{ commonName: 'Atlantic cod', scientificName: 'Gadus morhua' }]
+    },
+    {
+      commodityCode: '03025200',
+      species: [{ scientificName: 'Melanogrammus aeglefinus' }]
+    }
+  ]
+  Wreck.get.mockResolvedValueOnce({
+    payload: { items: [{ ...item, commodities }], total: 1, offset: 0 }
+  })
+  const dashboard = buildInspectionDashboardViewModel(
+    await listConsignments('org-1'),
+    { query: {} }
+  )
+  const summary = dashboard.active.rows[0].commoditySpeciesSummary
+  expect(summary.initialGroup.species[0].species).toBe(
+    'Atlantic cod (Gadus morhua)'
+  )
+  expect(summary.remainingGroups[0].species[0].species).toBe(
+    'Melanogrammus aeglefinus'
+  )
+})
+
 test('rejects a stalled page instead of returning partial results', async () => {
   Wreck.get.mockResolvedValueOnce({
     payload: { items: [], total: 2, offset: 0 }
@@ -97,6 +125,77 @@ test('does not request unscoped data', async () => {
 })
 
 describe('inspection consignment view model', () => {
+  test('uses the submission timestamp from the consignment detail response', async () => {
+    Wreck.get.mockResolvedValueOnce({
+      payload: { ...item, subbmitedAtDate: '2026-10-26T15:52:00Z' }
+    })
+    const detail = await getConsignment('org-1', item.reference)
+    const view = buildInspectionConsignmentViewModel(detail)
+    expect(view.recentChange.datetime.timestamp).toBe(
+      '2026-10-26T15:52:00.000Z'
+    )
+  })
+
+  test('uses the declared total for a sole species without overwriting multi-species weights', async () => {
+    Wreck.get.mockResolvedValueOnce({
+      payload: {
+        ...item,
+        commodities: [
+          {
+            commodityCode: '0302',
+            totalNetWeightKg: 2740,
+            species: [{ netWeightKg: 234.87 }]
+          },
+          {
+            commodityCode: '0303',
+            totalNetWeightKg: 350,
+            species: [{ netWeightKg: 100 }, { netWeightKg: 250 }]
+          }
+        ]
+      }
+    })
+    const view = buildInspectionConsignmentViewModel(
+      await getConsignment('org-1', item.reference)
+    )
+    expect(view.commodityWeightComparison.groups).toMatchObject([
+      {
+        species: [{ notificationWeight: '2,740 kg' }],
+        subtotals: { notificationWeight: '2,740 kg' }
+      },
+      {
+        species: [
+          { notificationWeight: '100 kg' },
+          { notificationWeight: '250 kg' }
+        ]
+      }
+    ])
+  })
+
+  test('replaces the submission with the latest change regardless of API order', async () => {
+    Wreck.get.mockResolvedValueOnce({
+      payload: {
+        ...item,
+        recentChanges: [
+          { label: 'Document added', occurredAt: '2026-11-10T10:00:00Z' },
+          {
+            label: 'Arrival updated',
+            actor: 'Agent',
+            occurredAt: '2026-11-12T09:30:00Z'
+          },
+          { label: 'Review started', occurredAt: '2026-11-11T14:00:00Z' }
+        ]
+      }
+    })
+    const view = buildInspectionConsignmentViewModel(
+      await getConsignment('org-1', item.reference)
+    )
+    expect(view.recentChange).toMatchObject({
+      label: { text: 'Arrival updated' },
+      byline: { text: 'Agent' },
+      datetime: { timestamp: '2026-11-12T09:30:00.000Z' }
+    })
+  })
+
   test('renders the raw arrival port code from the detail response', async () => {
     Wreck.get.mockResolvedValueOnce({
       payload: { ...item, arrival: { ...item.arrival, portOfEntry: 'GBDVR' } }
@@ -125,7 +224,7 @@ describe('inspection consignment view model', () => {
       await getConsignment('org-2', item.reference)
     )
     expect(view.transportMode).toBe('Road vehicle')
-    expect(view.vessel).toBe('')
+    expect(view.vessel).toBe('Not available')
     expect(view.commodityWeightComparison.groups).toMatchObject([
       {
         description: 'Fresh fish',
@@ -140,7 +239,12 @@ describe('inspection consignment view model', () => {
       payload: {
         ...item,
         countryOfExport: 'IS',
-        transport: { containerNumbers: ['ABC', 'DEF'] }
+        transport: {
+          mode: 'VESSEL',
+          vesselName: 'PENDRUC',
+          imoNumber: '9741102',
+          containerNumbers: ['ABC', 'DEF']
+        }
       }
     })
     const consignment = buildInspectionConsignmentViewModel(
@@ -152,6 +256,8 @@ describe('inspection consignment view model', () => {
     )
     expect(consignment).toMatchObject({
       importerEori: 'GB123',
+      transportMode: 'Vessel',
+      vessel: 'PENDRUC - IMO 9741102',
       exportingCountry: 'IS',
       containerNumber: 'ABC, DEF',
       productDescription: 'Cod'
@@ -165,6 +271,7 @@ describe('inspection consignment view model', () => {
       references: [
         {
           id: 'doc-1',
+          reviewStatus: 'Complete',
           href: '/inspection/GB-IUU-2026-21002/evidence/catch-certificate/doc-1'
         }
       ]

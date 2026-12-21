@@ -3,7 +3,7 @@
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
 {% from "inspection-action-form/macro.njk" import renderInspectionActionForm %}
-{% from "consignment-overview/evidence-summary-list.njk" import renderEvidenceSummaryList %}
+{% from "consignment-overview/evidence-summary-list.njk" import renderEvidenceSummaryList, renderEvidenceReferences %}
 {% from "consignment-overview/commodity-weight-comparison.njk" import renderCommodityWeightComparison %}
 {% from "moj/components/timeline/macro.njk" import mojTimeline %}
 
@@ -48,20 +48,20 @@
       <div class="inspection-overview__summary-card">
         <p class="govuk-body govuk-!-margin-bottom-1 inspection-overview__summary-label">Importer</p>
         <p class="govuk-heading-m govuk-!-margin-bottom-1">{{ consignment.importer }}</p>
-        <p class="govuk-body govuk-!-margin-bottom-0">EORI: {{ consignment.importerEori }}</p>
+        <!-- <p class="govuk-body govuk-!-margin-bottom-0">EORI: {{ consignment.importerEori }}</p> -->
       </div>
       <div class="inspection-overview__summary-card">
         <p class="govuk-body govuk-!-margin-bottom-1 inspection-overview__summary-label">Declared weight</p>
         <p class="govuk-heading-m govuk-!-margin-bottom-1">{{ consignment.declaredWeight }}</p>
         <p class="govuk-body govuk-!-margin-bottom-0">{{ consignment.productDescription }}</p>
       </div>
+      <!--
       <div class="inspection-overview__summary-card">
-        <p class="govuk-body govuk-!-margin-bottom-1 inspection-overview__summary-label">Transport: {{ consignment.transportMode }}</p>
-        {% if consignment.vessel %}
-          <p class="govuk-heading-m govuk-!-margin-bottom-1">{{ consignment.vessel }}</p>
-        {% endif %}
+        <p class="govuk-body govuk-!-margin-bottom-1 inspection-overview__summary-label">{{ consignment.transportMode }}</p>
+        <p class="govuk-heading-m govuk-!-margin-bottom-1">{{ consignment.vessel }}</p>
         <p class="govuk-body govuk-!-margin-bottom-1">Container: {{ consignment.containerNumber }}</p>
       </div>
+      -->
       <div class="inspection-overview__summary-card">
         <p class="govuk-body govuk-!-margin-bottom-1 inspection-overview__summary-label">Exporting country</p>
         <p class="govuk-heading-m govuk-!-margin-bottom-0">{{ consignment.exportingCountry }}</p>
@@ -82,8 +82,11 @@
       {% else %}
         <div class="moj-timeline inspection-overview__recent-change-timeline">
           <div class="moj-timeline__item">
-            <h3 class="moj-timeline__title">{{ consignment.recentChange.label.text }}</h3>
-            {% if consignment.recentChange.byline %}<p class="moj-timeline__byline">by {{ consignment.recentChange.byline.text }}</p>{% endif %}
+            <div class="moj-timeline__header">
+              <h3 class="moj-timeline__title">{{ consignment.recentChange.label.text }}</h3>
+              {% if consignment.recentChange.byline %}<p class="moj-timeline__byline">by {{ consignment.recentChange.byline.text }}</p>{% endif %}
+            </div>
+            <p class="moj-timeline__date">Date and time not available</p>
             {% if consignment.recentChange.text %}<p class="moj-timeline__description">{{ consignment.recentChange.text }}</p>{% endif %}
           </div>
         </div>
@@ -109,7 +112,7 @@
             <tr class="govuk-table__row">
               <th scope="row" class="govuk-table__header">{{ evidence.type }}</th>
               <td class="govuk-table__cell"><strong class="govuk-tag {{ evidence.statusClass }}">{{ evidence.status }}</strong></td>
-              <td class="govuk-table__cell">{{ evidence.details }}</td>
+              <td class="govuk-table__cell">{{ renderEvidenceReferences(evidence) }}</td>
             </tr>
           {% endfor %}
         </tbody>
@@ -128,11 +131,13 @@
 
     {{ renderCommodityWeightComparison(consignment.commodityWeightComparison, consignment.reference) }}
 
+    <!--
     <section class="govuk-!-margin-bottom-8" aria-labelledby="evidence-heading">
       <h2 class="govuk-heading-m" id="evidence-heading">Evidence</h2>
       {{ renderEvidenceSummaryList(consignment.evidenceRows) }}
     </section>
-
+    -->
+    
     {{ renderInspectionActionForm({ basePath: '', reference: consignment.reference, crumb: crumb, actionData: actionData, errorMap: errorMap, returnUrl: dashboardUrl, draftOwner: user.crn }) }}
   </div>
 </div>

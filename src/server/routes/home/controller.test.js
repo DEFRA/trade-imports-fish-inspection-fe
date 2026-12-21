@@ -28,6 +28,7 @@ vi.mock('../inspection/services/consignments-api.js', async () => {
       }
       return {
         ...item,
+        submittedAt: '2026-10-26T15:52:00Z',
         importerEori: 'GB123456789012',
         transportMode: 'VESSEL',
         commodities: [
@@ -154,6 +155,24 @@ describe('#homeController', () => {
       url,
       headers: { cookie }
     })
+  }
+
+  const getCertificateLinks = async (reference) => {
+    const response = await getDashboardAs(
+      'grimsby-test',
+      `/inspection/${reference}`
+    )
+    expect(response.statusCode).toBe(200)
+    const $ = cheerio.load(response.payload)
+    const links = $('.inspection-case__evidence-table tbody tr')
+      .filter(
+        (_, row) => $(row).find('th').text().trim() === 'Catch certificates'
+      )
+      .find('a[href]')
+      .map((_, link) => $(link).attr('href'))
+      .get()
+    expect(links.length).toBeGreaterThan(0)
+    return links
   }
 
   beforeAll(async () => {
@@ -609,36 +628,31 @@ describe('#homeController', () => {
         .text()
         .trim()
     ).toBe('Not available')
-    expect(response.payload).toContain('New England Seafood International Ltd')
-    expect(response.payload).toContain('Skipjack tuna')
-    expect(response.payload).toContain('Transport: Vessel')
-    expect(response.payload).toContain('Review: Complete')
-    const weights = $('.inspection-overview__comparison-table').text()
-    expect(weights).toContain('Fresh tuna')
-    expect(weights).toContain('Skipjack tuna (Katsuwonus pelamis) SKJ')
+    const cards = $('.inspection-overview__summary-card')
     expect(
-      $('.inspection-overview__summary-card').eq(3).text().replace(/\s+/g, ' ')
-    ).toContain('PENDRUC - IMO 9741102')
-    expect($('.inspection-overview__summary-card').eq(3).text()).toContain(
-      'Container:'
+      cards
+        .find('.inspection-overview__summary-label')
+        .map((_, label) => $(label).text().trim())
+        .get()
+    ).toEqual([
+      'Estimated arrival',
+      'Importer',
+      'Declared weight',
+      'Exporting country'
+    ])
+    expect(cards.eq(1).text()).toContain(
+      'New England Seafood International Ltd'
     )
-    expect($('.inspection-overview__summary-card').eq(3).text()).toContain(
-      'MSCU2205101'
-    )
-    expect($('.inspection-overview__summary-card').eq(1).text()).toContain(
-      'EORI: GB123456789012'
-    )
-    expect(response.payload).toContain('Catch certificates')
-    expect($('.inspection-overview__summary-card')).toHaveLength(5)
+    expect(response.payload).toContain('Skipjack tuna')
+    const weights = $('.inspection-overview__comparison-table')
+    expect(weights.find('th[scope="rowgroup"]').text()).toBe('0302')
+    expect(weights.text()).toContain('Skipjack tuna (Katsuwonus pelamis) SKJ')
+    const certificates = $('.inspection-case__evidence-table tbody tr').first()
+    expect(certificates.find('th').text()).toBe('Catch certificates')
+    expect(certificates.find('.govuk-tag').text()).toBe('Provided')
     expect($('#recent-change-heading').text()).toContain('Recent changes')
     expect($('.inspection-overview__recent-change-timeline')).toHaveLength(1)
-    expect($('.inspection-overview__recent-change-timeline time')).toHaveLength(
-      0
-    )
-    expect($('.inspection-overview__recent-change-timeline').text()).toContain(
-      'Requires document check'
-    )
-    expect($('#evidence-heading').text()).toContain('Evidence')
+    expect($('#documents-insights-heading').text()).toBe('Documents insights')
     expect($('#weight-heading').text()).toContain('Commodity weight comparison')
     expect($('.inspection-overview__comparison-table')).toHaveLength(1)
     expect(
@@ -663,15 +677,20 @@ describe('#homeController', () => {
     ).toHaveLength(0)
   })
 
-  test('shows a readable submission time below the most recent change', async () => {
+  test('shows the submission date and time when change history is unavailable', async () => {
     const response = await getDashboardAs(
-      'dover-test',
-      '/inspection/GB-IUU-2026-21001'
+      'grimsby-test',
+      '/inspection/GB-IUU-2026-11002'
     )
     const $ = cheerio.load(response.payload)
-    const time = $('.inspection-overview__recent-change-timeline time')
-    expect(time.text().trim()).toBe('20 December 2026 at 5:27pm')
-    expect(time.attr('datetime')).toBe('2026-12-20T17:27:54.000Z')
+    const timeline = $('.inspection-overview__recent-change-timeline')
+    expect(timeline.find('.moj-timeline__title').text()).toBe(
+      'Notification submitted'
+    )
+    expect(timeline.find('.moj-timeline__byline').text()).toBe('by Importer')
+    expect(timeline.find('time').text().trim()).toBe(
+      '26 October 2026 at 3:52pm'
+    )
   })
 
   test('opens the notification history placeholder with only its heading and reference', async () => {
@@ -702,15 +721,11 @@ describe('#homeController', () => {
       '/inspection/GB-IUU-2026-11002'
     )
     const $overview = cheerio.load(overviewResponse.payload)
-    const certificateLink = $overview('.govuk-summary-list__row')
-      .filter((_, row) =>
-        $overview(row)
-          .find('.govuk-summary-list__key')
-          .text()
-          .includes('Catch certificates')
-      )
-      .find('a')
-      .first()
+    const rows = $overview('.inspection-case__evidence-table tbody tr')
+    const certificateLink = rows.first().find('td:last-child a').first()
+    expect(rows.last().find('td:last-child').text().trim()).toBe(
+      'None supplied'
+    )
     const certificateReference = certificateLink.text()
 
     expect(certificateLink.attr('href')).toBe(
@@ -881,21 +896,8 @@ describe('#homeController', () => {
   })
 
   test('provides previous and next links between catch certificates', async () => {
-    const overviewResponse = await getDashboardAs(
-      'grimsby-test',
-      '/inspection/GB-IUU-2026-11003'
-    )
-    const $overview = cheerio.load(overviewResponse.payload)
-    const certificateLinks = $overview('.govuk-summary-list__row')
-      .filter((_, row) =>
-        $overview(row)
-          .find('.govuk-summary-list__key')
-          .text()
-          .includes('Catch certificates')
-      )
-      .find('a')
-      .map((_, link) => $overview(link).attr('href'))
-      .get()
+    const certificateLinks = await getCertificateLinks('GB-IUU-2026-11003')
+    expect(certificateLinks.length).toBeGreaterThanOrEqual(3)
     const response = await getDashboardAs('grimsby-test', certificateLinks[1])
     const $ = cheerio.load(response.payload)
 
@@ -917,21 +919,7 @@ describe('#homeController', () => {
   })
 
   test('shows mock species rows for catch certificates', async () => {
-    const overviewResponse = await getDashboardAs(
-      'grimsby-test',
-      '/inspection/GB-IUU-2026-11004'
-    )
-    const $overview = cheerio.load(overviewResponse.payload)
-    const certificateHref = $overview('.govuk-summary-list__row')
-      .filter((_, row) =>
-        $overview(row)
-          .find('.govuk-summary-list__key')
-          .text()
-          .includes('Catch certificates')
-      )
-      .find('a')
-      .first()
-      .attr('href')
+    const [certificateHref] = await getCertificateLinks('GB-IUU-2026-11004')
     const response = await getDashboardAs('grimsby-test', certificateHref)
     const $ = cheerio.load(response.payload)
     const rows = $('.govuk-table__body tr')
@@ -943,21 +931,7 @@ describe('#homeController', () => {
   })
 
   test('gives each catch certificate in a consignment its own mock validation status', async () => {
-    const overviewResponse = await getDashboardAs(
-      'grimsby-test',
-      '/inspection/GB-IUU-2026-11003'
-    )
-    const $overview = cheerio.load(overviewResponse.payload)
-    const certificateLinks = $overview('.govuk-summary-list__row')
-      .filter((_, row) =>
-        $overview(row)
-          .find('.govuk-summary-list__key')
-          .text()
-          .includes('Catch certificates')
-      )
-      .find('a')
-      .map((_, link) => $overview(link).attr('href'))
-      .get()
+    const certificateLinks = await getCertificateLinks('GB-IUU-2026-11003')
     const validationStatuses = []
     for (const href of certificateLinks.slice(0, 2)) {
       const $ = cheerio.load(
@@ -974,25 +948,13 @@ describe('#homeController', () => {
       )
     }
 
+    expect(validationStatuses).toHaveLength(2)
+    expect(validationStatuses).not.toContain('')
     expect(validationStatuses[0]).not.toBe(validationStatuses[1])
   })
 
   test('shows mock vessel details for catch certificates', async () => {
-    const overviewResponse = await getDashboardAs(
-      'grimsby-test',
-      '/inspection/GB-IUU-2026-11005'
-    )
-    const $overview = cheerio.load(overviewResponse.payload)
-    const certificateHref = $overview('.govuk-summary-list__row')
-      .filter((_, row) =>
-        $overview(row)
-          .find('.govuk-summary-list__key')
-          .text()
-          .includes('Catch certificates')
-      )
-      .find('a')
-      .first()
-      .attr('href')
+    const [certificateHref] = await getCertificateLinks('GB-IUU-2026-11005')
     const response = await getDashboardAs('grimsby-test', certificateHref)
     const $ = cheerio.load(response.payload)
     const vesselDetails = $('.govuk-summary-card')

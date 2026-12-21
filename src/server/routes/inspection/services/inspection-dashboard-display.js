@@ -145,7 +145,14 @@ const buildCommoditySpeciesSummary = (consignment) => {
         species: []
       })
     }
-    groupsByCode.get(item.commodityCode).species.push(item)
+    const { species, scientificName } = item
+    groupsByCode.get(item.commodityCode).species.push({
+      ...item,
+      species:
+        scientificName && scientificName !== species
+          ? `${species} (${scientificName})`
+          : species
+    })
   }
   const groups = Array.from(groupsByCode.values())
 
