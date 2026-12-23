@@ -157,7 +157,9 @@ const buildCommoditySpeciesSummary = (consignment) => {
   const groups = Array.from(groupsByCode.values())
 
   return {
-    speciesCount: commoditySpecies.length,
+    speciesCount: commoditySpecies.filter(
+      ({ isSpeciesUnavailable }) => !isSpeciesUnavailable
+    ).length,
     commodityCount: groups.length,
     totalWeightDisplay: formatWeightKg(consignment.declaredWeightKg),
     initialGroup: groups[0],

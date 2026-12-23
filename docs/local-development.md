@@ -36,17 +36,18 @@ The stub's users sign in with a CRN and a shared password, then choose an organi
 
 ## Running without Docker
 
-Start the fish backend on `http://localhost:8085` and the [Defra ID stub](#signing-in-locally) on `http://localhost:3007`, then run:
+Start the fish backend on `http://localhost:8085` and the [Defra ID stub](#signing-in-locally) on `http://localhost:3007`. Set `FISH_API_URL` to the fish backend URL, then run the development server:
 
 ```bash
-npm run local
+export FISH_API_URL=http://localhost:8085
+npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). `npm run local` runs `npm run dev` with `FISH_API_URL` set to `http://localhost:8085`, overriding any value in the shell or `.env` for this run only. Use `npm run dev` directly to connect to a different backend.
+Open [http://localhost:3000](http://localhost:3000). The frontend uses `FISH_API_URL` as the fish backend's base URL; the setting above points it at the backend running locally. To connect to a different backend, set `FISH_API_URL` to that backend's URL before running `npm run dev`.
 
 ## Loading consignments locally
 
-Run the fish backend separately on port 8085 to load the dashboard and consignment pages. The frontend uses `http://localhost:8085` when run directly and `http://host.docker.internal:8085` in Docker Compose. Set `FISH_API_URL` to override the [backend URL](configuration.md#fish-backend). The frontend has no built-in seed data, so without a reachable backend the dashboard and consignment pages return an error.
+Run the fish backend separately on port 8085 to load the dashboard and consignment pages. When run directly, the fish backend URL defaults to `http://localhost:8085`; Docker Compose defaults to `http://host.docker.internal:8085`. Set `FISH_API_URL` to configure the [backend URL](configuration.md#fish-backend). The frontend has no built-in seed data, so without a reachable backend the dashboard and consignment pages return an error.
 
 ## Local stack with Docker Compose
 

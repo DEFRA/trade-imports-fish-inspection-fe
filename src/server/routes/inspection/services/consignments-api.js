@@ -5,6 +5,9 @@ import { formatWeightKg, toUtcDate } from './inspection-dashboard-display.js'
 
 const NOT_AVAILABLE = 'Not available'
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000
+const HTTP_STATUS_OK = 200
+const HTTP_ERROR_STATUS_MIN = 400
+const HTTP_ERROR_STATUS_MAX = 599
 const arrivalTime = new Intl.DateTimeFormat('en-GB', {
   hour: 'numeric',
   minute: '2-digit',
@@ -50,29 +53,25 @@ async function getConsignmentDocument(organisationId, reference, documentId) {
   return payload
 }
 
-async function getConsignmentDocumentContent(
-  organisationId,
-  reference,
-  documentId
-) {
-  const path = `/consignments/${encodePathSegment(reference)}/documents/${encodePathSegment(documentId)}/content`
-  const response = await Wreck.request(
-    'GET',
-    `${config.get('fishApiUrl')}${path}`,
-    getRequestOptions(organisationId)
-  )
-
-  if (response.statusCode !== 200) {
-    response.resume()
-    if (response.statusCode >= 400 && response.statusCode <= 599) {
-      throw Boom.boomify(new Error('Document content request failed'), {
-        statusCode: response.statusCode,
-        data: { isResponseError: true, headers: response.headers }
-      })
-    }
-    throw Boom.badGateway('Unexpected document content response')
+function validateDocumentContentResponse(response) {
+  if (response.statusCode === HTTP_STATUS_OK) {
+    return
   }
 
+  response.resume()
+  if (
+    response.statusCode >= HTTP_ERROR_STATUS_MIN &&
+    response.statusCode <= HTTP_ERROR_STATUS_MAX
+  ) {
+    throw Boom.boomify(new Error('Document content request failed'), {
+      statusCode: response.statusCode,
+      data: { isResponseError: true, headers: response.headers }
+    })
+  }
+  throw Boom.badGateway('Unexpected document content response')
+}
+
+function getDocumentContentHeaders(response) {
   const contentType = response.headers?.['content-type']
   const mimeType =
     typeof contentType === 'string'
@@ -101,20 +100,32 @@ async function getConsignmentDocumentContent(
     headers['content-length'] = contentLength
   }
 
-  return { stream: response, headers }
+  return headers
 }
 
-function mapConsignment(item, today) {
-  if (!item?.reference || !item.status) {
-    throw Boom.badGateway('Invalid consignment response')
-  }
-  const { commodities = [], documents = [], transport } = item
-  const arrival = item.arrival?.expectedArrivalAt
-    ? new Date(item.arrival.expectedArrivalAt)
-    : null
-  const commoditySpecies = commodities.flatMap(
-    ({ commodityCode, species = [] }) =>
-      species.map((line) => ({
+async function getConsignmentDocumentContent(
+  organisationId,
+  reference,
+  documentId
+) {
+  const path = `/consignments/${encodePathSegment(reference)}/documents/${encodePathSegment(documentId)}/content`
+  const response = await Wreck.request(
+    'GET',
+    `${config.get('fishApiUrl')}${path}`,
+    getRequestOptions(organisationId)
+  )
+
+  validateDocumentContentResponse(response)
+  return { stream: response, headers: getDocumentContentHeaders(response) }
+}
+
+const mapCommoditySpecies = ({
+  commodityCode,
+  totalNetWeightKg,
+  species = []
+}) =>
+  species.length
+    ? species.map((line) => ({
         commodityCode,
         species:
           line.commonName ||
@@ -124,24 +135,74 @@ function mapConsignment(item, today) {
         scientificName: line.scientificName,
         weight: formatWeightKg(line.netWeightKg)
       }))
-  )
-  const byType = Object.groupBy(documents, ({ documentType }) =>
+    : [
+        {
+          commodityCode,
+          species: NOT_AVAILABLE,
+          weight: formatWeightKg(totalNetWeightKg),
+          isSpeciesUnavailable: true
+        }
+      ]
+
+const mapDocumentGroups = (documents) =>
+  Object.groupBy(documents, ({ documentType }) =>
     documentType.endsWith('CATCH_CERTIFICATE')
       ? 'CATCH_CERTIFICATE'
       : documentType
   )
-  const catchCertificateCount = byType.CATCH_CERTIFICATE?.length ?? 0
-  const processingStatementCount = byType.PROCESSING_STATEMENT?.length ?? 0
-  const nmdCount = byType.NON_MANIPULATION_DECLARATION?.length ?? 0
+
+const getDeclaredWeight = (commodities) => {
+  if (
+    !commodities.length ||
+    !commodities.every((line) => line.totalNetWeightKg != null)
+  ) {
+    return null
+  }
+
+  return commodities.reduce((sum, line) => sum + line.totalNetWeightKg, 0)
+}
+
+const isCompletedToday = (status, completedAt, today) =>
+  status === 'COMPLETED' &&
+  completedAt !== null &&
+  toUtcDate(completedAt).getTime() === toUtcDate(today).getTime()
+
+const mapConsignmentDetails = (item, transport) => ({
+  importer: item.importer?.name ?? NOT_AVAILABLE,
+  importerEori: item.importer?.eori ?? NOT_AVAILABLE,
+  originCountry: item.countryOfExport || NOT_AVAILABLE,
+  vesselName: transport?.vesselName,
+  imoNumber: transport?.imoNumber,
+  containerNumber: transport?.containerNumbers?.join(', ') || NOT_AVAILABLE
+})
+
+const mapDocumentCounts = (byType) => ({
+  catchCertificateCount: byType.CATCH_CERTIFICATE?.length ?? 0,
+  processingStatementCount: byType.PROCESSING_STATEMENT?.length ?? 0,
+  nmdCount: byType.NON_MANIPULATION_DECLARATION?.length ?? 0,
+  additionalDocumentCount: byType.ADDITIONAL?.length ?? 0
+})
+
+function mapConsignment(item, today) {
+  if (!item?.reference || !item.status) {
+    throw Boom.badGateway('Invalid consignment response')
+  }
+  const { commodities = [], documents = [], transport } = item
+  const arrival = item.arrival?.expectedArrivalAt
+    ? new Date(item.arrival.expectedArrivalAt)
+    : null
+  const completedAt = item.completedAt ? new Date(item.completedAt) : null
+  const commoditySpecies = commodities.flatMap(mapCommoditySpecies)
+  const byType = mapDocumentGroups(documents)
 
   return {
     id: item.reference,
     reference: item.reference,
     status: item.status,
+    completedAt,
+    isCompletedToday: isCompletedToday(item.status, completedAt, today),
     riskFlags: [],
-    importer: item.importer?.name ?? NOT_AVAILABLE,
-    importerEori: item.importer?.eori ?? NOT_AVAILABLE,
-    originCountry: item.countryOfExport || NOT_AVAILABLE,
+    ...mapConsignmentDetails(item, transport),
     estimatedArrival: arrival,
     arrivalTime: arrival ? arrivalTime.format(arrival) : '',
     daysUntilArrival: arrival
@@ -152,19 +213,9 @@ function mapConsignment(item, today) {
     species: [...new Set(commoditySpecies.map((line) => line.species))].join(
       ', '
     ),
-    declaredWeightKg:
-      commodities.length &&
-      commodities.every((line) => line.totalNetWeightKg != null)
-        ? commodities.reduce((sum, line) => sum + line.totalNetWeightKg, 0)
-        : null,
-    vesselName: transport?.vesselName,
-    imoNumber: transport?.imoNumber,
-    containerNumber: transport?.containerNumbers?.join(', ') || NOT_AVAILABLE,
+    declaredWeightKg: getDeclaredWeight(commodities),
     documents: byType,
-    catchCertificateCount,
-    processingStatementCount,
-    nmdCount,
-    additionalDocumentCount: byType.ADDITIONAL?.length ?? 0
+    ...mapDocumentCounts(byType)
   }
 }
 

@@ -108,9 +108,7 @@ const weightLabelSuffix = (commodity, fallback) => {
   return name ? ` (${name})` : fallback
 }
 
-const buildSections = (document, commodities) => {
-  const arrival = document.arrival ?? {}
-  const transport = document.transport ?? {}
+const buildDocumentSection = (document, commodities) => {
   const productCodes = commodities
     .map((commodity) => commodity.commodityCode)
     .filter(hasText)
@@ -124,6 +122,10 @@ const buildSections = (document, commodities) => {
     ],
     ['Product code', productCodes]
   ])
+  return createSection('Document details', documentFields)
+}
+
+const buildWeightSection = (commodities) => {
   const weightFields = []
   const cardCommodities = commodities.filter(
     (commodity) =>
@@ -158,8 +160,17 @@ const buildSections = (document, commodities) => {
         )
       : undefined
 
+  return weightFields.length
+    ? [{ title: 'Weight data', weightRows: weightFields, totalNetWeight }]
+    : []
+}
+
+const buildSections = (document, commodities) => {
+  const arrival = document.arrival ?? {}
+  const transport = document.transport ?? {}
+
   return [
-    ...createSection('Document details', documentFields),
+    ...buildDocumentSection(document, commodities),
     ...createSection(
       'Vessel details',
       createFields([
@@ -178,9 +189,7 @@ const buildSections = (document, commodities) => {
       'Importer agent details',
       buildAgentFields(document.agent)
     ),
-    ...(weightFields.length
-      ? [{ title: 'Weight data', weightRows: weightFields, totalNetWeight }]
-      : []),
+    ...buildWeightSection(commodities),
     ...createSection(
       'Arrival',
       createFields([

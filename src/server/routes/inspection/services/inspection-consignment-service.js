@@ -22,14 +22,18 @@ const buildEvidenceRows = (consignment) =>
   EVIDENCE_TYPES.map(({ type, key }) => {
     const documents = consignment.documents[key] ?? []
     const references = documents.map(
-      ({ documentId: id, documentReference, reviewStatus }) => ({
-        id,
-        text: documentReference || id,
-        ...(reviewStatus && { reviewStatus: formatLabel(reviewStatus) }),
-        ...(key === 'CATCH_CERTIFICATE' && {
-          href: `/inspection/${encodeURIComponent(consignment.reference)}/evidence/catch-certificate/${encodeURIComponent(id)}`
-        })
-      })
+      ({ documentId: id, documentReference, reviewStatus }) => {
+        const displayReference =
+          typeof documentReference === 'string' ? documentReference.trim() : ''
+        return {
+          id,
+          text: displayReference || id,
+          ...(reviewStatus && { reviewStatus: formatLabel(reviewStatus) }),
+          ...(key === 'CATCH_CERTIFICATE' && {
+            href: `/inspection/${encodeURIComponent(consignment.reference)}/evidence/catch-certificate/${encodeURIComponent(id)}`
+          })
+        }
+      }
     )
     const count = references.length
     return {

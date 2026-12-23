@@ -81,6 +81,110 @@ test('loads every page for the signed-in organisation before filtering', async (
   )
 })
 
+test('keeps commodities without species in the dashboard goods summary', async () => {
+  Wreck.get.mockResolvedValueOnce({
+    payload: {
+      items: [
+        {
+          ...item,
+          commodities: [
+            {
+              commodityCode: '0302',
+              totalNetWeightKg: 120,
+              species: [{ commonName: 'Cod', netWeightKg: 120 }]
+            },
+            { commodityCode: '0303', totalNetWeightKg: 250 }
+          ]
+        }
+      ],
+      total: 1,
+      offset: 0
+    }
+  })
+
+  const dashboard = buildInspectionDashboardViewModel(
+    await listConsignments('org-1'),
+    { query: {} }
+  )
+
+  expect(dashboard.active.rows[0].commoditySpeciesSummary).toMatchObject({
+    commodityCount: 2,
+    speciesCount: 1,
+    totalWeightDisplay: '370 kg',
+    initialGroup: {
+      commodityCode: '0302',
+      species: [{ species: 'Cod', weight: '120 kg' }]
+    },
+    remainingGroups: [
+      {
+        commodityCode: '0303',
+        species: [{ species: 'Not available', weight: '250 kg' }]
+      }
+    ]
+  })
+})
+
+test('preserves completion dates and filters consignments completed today', async () => {
+  const today = new Date('2026-11-18T12:00:00.000Z')
+  vi.useFakeTimers({ now: today })
+
+  try {
+    Wreck.get.mockResolvedValueOnce({
+      payload: {
+        items: [
+          {
+            reference: 'completed-today',
+            status: 'COMPLETED',
+            completedAt: '2026-11-18T23:00:00.000Z'
+          },
+          {
+            reference: 'completed-earlier',
+            status: 'COMPLETED',
+            completedAt: '2026-11-17T23:00:00.000Z'
+          },
+          { reference: 'incomplete', status: 'IN_PROGRESS' }
+        ],
+        total: 3,
+        offset: 0
+      }
+    })
+
+    const summaries = await listConsignments('org-1')
+
+    expect(summaries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          reference: 'completed-today',
+          completedAt: new Date('2026-11-18T23:00:00.000Z'),
+          isCompletedToday: true
+        }),
+        expect.objectContaining({
+          reference: 'completed-earlier',
+          completedAt: new Date('2026-11-17T23:00:00.000Z'),
+          isCompletedToday: false
+        }),
+        expect.objectContaining({
+          reference: 'incomplete',
+          completedAt: null,
+          isCompletedToday: false
+        })
+      ])
+    )
+
+    const dashboard = buildInspectionDashboardViewModel(summaries, {
+      today,
+      query: { 'quick-filter': 'completed-today' }
+    })
+
+    expect(dashboard.completedTodayCount).toBe(1)
+    expect(dashboard.completed.rows.map(({ reference }) => reference)).toEqual([
+      'completed-today'
+    ])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 test('shows scientific names in brackets on dashboard cards without repeating a fallback name', async () => {
   const commodities = [
     {
@@ -290,6 +394,37 @@ describe('inspection consignment view model', () => {
       status: 'Not provided',
       details: 'None supplied',
       references: []
+    })
+  })
+
+  test('trims document references and falls back to IDs when they are blank', async () => {
+    Wreck.get.mockResolvedValueOnce({
+      payload: {
+        ...item,
+        documents: [
+          {
+            ...item.documents[0],
+            documentReference: '  CC-ES-21002-01  '
+          },
+          {
+            documentType: 'CATCH_CERTIFICATE',
+            documentId: 'doc-blank',
+            documentReference: ' \t '
+          }
+        ]
+      }
+    })
+
+    const consignment = buildInspectionConsignmentViewModel(
+      await getConsignment('org-2', item.reference)
+    )
+
+    expect(consignment.evidenceRows[0]).toMatchObject({
+      details: 'CC-ES-21002-01, doc-blank',
+      references: [
+        { id: 'doc-1', text: 'CC-ES-21002-01' },
+        { id: 'doc-blank', text: 'doc-blank' }
+      ]
     })
   })
 })

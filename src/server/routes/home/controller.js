@@ -357,13 +357,13 @@ export const catchCertificatePdfController = {
   async handler(request, h) {
     const user = request.auth.credentials
     const consignment = await loadConsignment(request)
-    const evidence = consignment.evidenceRows.find(
+    const hasEvidence = consignment.evidenceRows.some(
       ({ type, references }) =>
         type === CATCH_CERTIFICATES_EVIDENCE_TYPE &&
         references.some(({ id }) => id === request.params.id)
     )
 
-    if (!evidence) {
+    if (!hasEvidence) {
       throw Boom.notFound()
     }
 
