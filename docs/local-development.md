@@ -34,6 +34,16 @@ Sign-in uses Defra ID. The configuration defaults point at a local [Defra ID stu
 
 The stub's users sign in with a CRN and a shared password, then choose an organisation. The frontend sends the chosen organisation's ID to the backend, which decides which consignments are returned (see [inspection dashboard](inspection-dashboard.md#data-and-tabs)). Tests do not need the stub: `.vite/setup-files.js` mocks the discovery document.
 
+## Running without Docker
+
+Start the fish backend on `http://localhost:8085` and the [Defra ID stub](#signing-in-locally) on `http://localhost:3007`, then run:
+
+```bash
+npm run local
+```
+
+Open [http://localhost:3000](http://localhost:3000). `npm run local` runs `npm run dev` with `FISH_API_URL` set to `http://localhost:8085`, overriding any value in the shell or `.env` for this run only. Use `npm run dev` directly to connect to a different backend.
+
 ## Loading consignments locally
 
 Run the fish backend separately on port 8085 to load the dashboard and consignment pages. The frontend uses `http://localhost:8085` when run directly and `http://host.docker.internal:8085` in Docker Compose. Set `FISH_API_URL` to override the [backend URL](configuration.md#fish-backend). The frontend has no built-in seed data, so without a reachable backend the dashboard and consignment pages return an error.

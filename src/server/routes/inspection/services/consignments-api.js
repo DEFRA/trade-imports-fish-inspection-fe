@@ -12,17 +12,96 @@ const arrivalTime = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC'
 })
 
-async function requestConsignments(organisationId, suffix) {
+function getRequestOptions(organisationId) {
   if (!organisationId) {
     throw Boom.forbidden()
   }
+  return {
+    headers: { Authorization: organisationId },
+    timeout: 5000
+  }
+}
+
+function encodePathSegment(value) {
+  if (typeof value !== 'string' || !value || value === '.' || value === '..') {
+    throw Boom.notFound()
+  }
+  return encodeURIComponent(value)
+}
+
+async function requestConsignments(organisationId, suffix) {
   const url = `${config.get('fishApiUrl')}/consignments${suffix}`
   const { payload } = await Wreck.get(url, {
-    headers: { Authorization: organisationId },
-    json: 'strict',
-    timeout: 5000
+    ...getRequestOptions(organisationId),
+    json: 'strict'
   })
   return payload
+}
+
+async function getConsignmentDocument(organisationId, reference, documentId) {
+  const path = `/consignments/${encodePathSegment(reference)}/documents/${encodePathSegment(documentId)}`
+  const { payload } = await Wreck.get(`${config.get('fishApiUrl')}${path}`, {
+    ...getRequestOptions(organisationId),
+    json: 'strict'
+  })
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw Boom.badGateway('Invalid document response')
+  }
+  return payload
+}
+
+async function getConsignmentDocumentContent(
+  organisationId,
+  reference,
+  documentId
+) {
+  const path = `/consignments/${encodePathSegment(reference)}/documents/${encodePathSegment(documentId)}/content`
+  const response = await Wreck.request(
+    'GET',
+    `${config.get('fishApiUrl')}${path}`,
+    getRequestOptions(organisationId)
+  )
+
+  if (response.statusCode !== 200) {
+    response.resume()
+    if (response.statusCode >= 400 && response.statusCode <= 599) {
+      throw Boom.boomify(new Error('Document content request failed'), {
+        statusCode: response.statusCode,
+        data: { isResponseError: true, headers: response.headers }
+      })
+    }
+    throw Boom.badGateway('Unexpected document content response')
+  }
+
+  const contentType = response.headers?.['content-type']
+  const mimeType =
+    typeof contentType === 'string'
+      ? contentType.split(';')[0].trim().toLowerCase()
+      : ''
+  if (mimeType !== 'application/pdf') {
+    response.resume()
+    throw Boom.badGateway('Invalid document content response')
+  }
+
+  const headers = {
+    'content-type': 'application/pdf',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff'
+  }
+  const contentDisposition = response.headers?.['content-disposition']
+  if (
+    typeof contentDisposition === 'string' &&
+    !/[\r\n]/.test(contentDisposition) &&
+    /^inline(?:;|$)/i.test(contentDisposition)
+  ) {
+    headers['content-disposition'] = contentDisposition
+  }
+  const contentLength = response.headers?.['content-length']
+  if (typeof contentLength === 'string' && /^\d+$/.test(contentLength)) {
+    headers['content-length'] = contentLength
+  }
+
+  return { stream: response, headers }
 }
 
 function mapConsignment(item, today) {
@@ -136,4 +215,9 @@ async function getConsignment(organisationId, reference) {
   }
 }
 
-export { getConsignment, listConsignments }
+export {
+  getConsignment,
+  getConsignmentDocument,
+  getConsignmentDocumentContent,
+  listConsignments
+}

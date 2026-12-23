@@ -2,6 +2,11 @@ import { createServer } from '#/server/server.js'
 import { AUTH_STRATEGIES } from '#/server/common/constants/auth-strategies.js'
 import { ROLES } from '#/server/common/constants/roles.js'
 import { beginActionFlashScope } from './action-flash.js'
+import Boom from '@hapi/boom'
+import {
+  getConsignmentDocument,
+  getConsignmentDocumentContent
+} from '../inspection/services/consignments-api.js'
 import * as cheerio from 'cheerio'
 
 vi.mock('../inspection/services/consignments-api.js', async () => {
@@ -17,49 +22,105 @@ vi.mock('../inspection/services/consignments-api.js', async () => {
     }
     throw Boom.forbidden()
   }
+  const getConsignment = (organisationId, reference) => {
+    const item = listConsignments(organisationId).find(
+      (entry) => entry.reference === reference
+    )
+    if (!item) {
+      throw Boom.notFound()
+    }
+    return {
+      ...item,
+      submittedAt: '2026-10-26T15:52:00Z',
+      importerEori: 'GB123456789012',
+      transportMode: 'VESSEL',
+      commodities: [
+        {
+          commodityCode: '0302',
+          description: 'Fresh tuna',
+          totalNetWeightKg: 100,
+          totalNetFisheryProductWeightKg: 95,
+          species: [
+            {
+              commonName: 'Skipjack tuna',
+              scientificName: 'Katsuwonus pelamis',
+              speciesCode: 'SKJ',
+              netWeightKg: 100,
+              netFisheryProductWeightKg: 95
+            }
+          ]
+        }
+      ],
+      vesselName: 'PENDRUC',
+      imoNumber: '9741102',
+      containerNumber: 'MSCU2205101',
+      documents: {
+        CATCH_CERTIFICATE: Array.from(
+          { length: item.catchCertificateCount },
+          (_, index) => ({
+            documentId: `CC-${reference}-${index + 1}`,
+            documentReference: `CC ${reference} ${index + 1}`,
+            reviewStatus: 'COMPLETE'
+          })
+        )
+      }
+    }
+  }
   return {
     listConsignments,
-    getConsignment(organisationId, reference) {
-      const item = listConsignments(organisationId).find(
-        (entry) => entry.reference === reference
+    getConsignment,
+    getConsignmentDocument: vi.fn((organisationId, reference, documentId) => {
+      const consignment = getConsignment(organisationId, reference)
+      const document = consignment.documents.CATCH_CERTIFICATE.find(
+        ({ documentId: id }) => id === documentId
       )
-      if (!item) {
+      if (!document) {
         throw Boom.notFound()
       }
       return {
-        ...item,
-        submittedAt: '2026-10-26T15:52:00Z',
-        importerEori: 'GB123456789012',
-        transportMode: 'VESSEL',
-        commodities: [
-          {
-            commodityCode: '0302',
-            description: 'Fresh tuna',
-            totalNetWeightKg: 100,
-            species: [
-              {
-                commonName: 'Skipjack tuna',
-                scientificName: 'Katsuwonus pelamis',
-                speciesCode: 'SKJ',
-                netWeightKg: 100
-              }
-            ]
-          }
-        ],
-        vesselName: 'PENDRUC',
-        imoNumber: '9741102',
-        containerNumber: 'MSCU2205101',
-        documents: {
-          CATCH_CERTIFICATE: Array.from(
-            { length: item.catchCertificateCount },
-            (_, index) => ({
-              documentId: `CC-${reference}-${index + 1}`,
-              reviewStatus: 'COMPLETE'
-            })
-          )
+        reference,
+        documentId,
+        documentType: 'CATCH_CERTIFICATE',
+        documentReference: document.documentReference,
+        reviewStatus: document.reviewStatus,
+        arrival: {
+          portOfEntry: 'Grimsby',
+          expectedArrivalDate: '2026-11-30'
+        },
+        transport: {
+          mode: consignment.transportMode,
+          vesselName: consignment.vesselName,
+          imoNumber: consignment.imoNumber,
+          containerNumbers: [consignment.containerNumber],
+          transportDocumentReference: 'BL-0318'
+        },
+        countryOfExport: consignment.originCountry,
+        exporter: {
+          name: 'Example Exporter',
+          address: { townOrCity: 'Akureyri', countryCode: 'Iceland' }
+        },
+        importer: {
+          name: consignment.importer,
+          eori: consignment.importerEori,
+          email: 'imports@example.org'
+        },
+        commodities: consignment.commodities
+      }
+    }),
+    getConsignmentDocumentContent: vi.fn(async () => {
+      const { Readable } = await import('node:stream')
+      const bytes = Buffer.from('%PDF-backend-document')
+      return {
+        stream: Readable.from([bytes], { objectMode: false }),
+        headers: {
+          'content-type': 'application/pdf',
+          'content-disposition': 'inline; filename="Catch certificate.pdf"',
+          'content-length': String(bytes.length),
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff'
         }
       }
-    }
+    })
   }
 })
 
@@ -715,7 +776,8 @@ describe('#homeController', () => {
     expect(response.statusCode).toBe(404)
   })
 
-  test('shows schema-backed references and unavailable certificate details', async () => {
+  test('shows backend certificate details and keeps display references separate from document IDs', async () => {
+    getConsignmentDocumentContent.mockClear()
     const overviewResponse = await getDashboardAs(
       'grimsby-test',
       '/inspection/GB-IUU-2026-11002'
@@ -727,9 +789,10 @@ describe('#homeController', () => {
       'None supplied'
     )
     const certificateReference = certificateLink.text()
+    const documentId = certificateLink.attr('href').split('/').at(-1)
 
     expect(certificateLink.attr('href')).toBe(
-      `/inspection/GB-IUU-2026-11002/evidence/catch-certificate/${certificateReference}`
+      `/inspection/GB-IUU-2026-11002/evidence/catch-certificate/${documentId}`
     )
 
     const response = await getDashboardAs(
@@ -741,31 +804,23 @@ describe('#homeController', () => {
     expect(response.statusCode).toBe(200)
     expect($('h1').text()).toBe(certificateReference)
     expect($('.govuk-caption-l').text()).toBe('Catch certificate')
-    expect($('.govuk-summary-list__row').eq(2).find('dd').text().trim()).toBe(
-      'GB-IUU-2026-11002'
-    )
-    expect($('.govuk-summary-list').text()).toContain('Certificate status')
-    expect($('.govuk-summary-list').text()).toContain('Processing status')
-    expect($('.govuk-summary-list').text()).toContain('Validation status')
-    expect($('.govuk-summary-list').text()).toContain('Issued by')
-    expect($('body').text()).not.toContain('Not available yet')
+    expect($('.govuk-summary-list').text()).toContain('Review status')
+    expect($('.govuk-summary-list').text()).toContain('Complete')
+    expect($('.govuk-summary-list').text()).toContain('GB-IUU-2026-11002')
+    expect($('.govuk-summary-list').text()).not.toContain('Certificate status')
+    expect($('.govuk-summary-list').text()).not.toContain('Validation status')
+    expect($('.govuk-summary-list').text()).not.toContain('Issued by')
     expect(
       $('.govuk-heading-l, .govuk-summary-card__title')
         .map((_, heading) => $(heading).text())
         .get()
     ).toEqual([
       'Species',
-      'Catch certificate number',
-      'Catch area',
-      'Fishing gear',
-      'Weight/quantity',
-      'Vessel ID and flag state',
-      'Vessel',
+      'Arrival',
+      'Transport details',
       'Exporter details',
       'Importer details',
-      'Importer agent details',
-      'Importer declaration',
-      'Transport details'
+      'Fresh tuna (0302)'
     ])
     const sectionFields = (title) =>
       $('.govuk-summary-card')
@@ -777,51 +832,29 @@ describe('#homeController', () => {
         .map((_, label) => $(label).text().trim())
         .get()
     const expectedFieldsBySection = {
-      'Catch certificate number': [
-        'Document number',
-        'Validating authority name',
-        'Validating authority address'
-      ],
-      'Catch area': ['Catch area', 'Catch date from', 'Catch date to'],
-      'Fishing gear': ['Fishing license no.', 'Fishing gear'],
-      'Vessel ID and flag state': [
+      Arrival: ['Port of entry', 'Expected arrival date'],
+      'Transport details': [
+        'Means of transport',
         'Vessel name',
-        'Flag - home port and registration number',
-        'Call sign',
-        'IMO number or other unique identifier'
+        'IMO number',
+        'Container numbers',
+        'Transport document reference'
       ],
-      Vessel: ['Vessel licence validity end date'],
-      'Exporter details': ['Name of exporter', 'Exporter address'],
+      'Exporter details': [
+        'Name of exporter',
+        'Exporter address',
+        'Country of export'
+      ],
       'Importer details': [
         'Importer company',
-        'Importer name',
-        'Importer address',
         'Importer EORI number',
-        'Importer contact details'
+        'Importer contact email'
       ],
-      'Importer agent details': [
-        'Importer representative company',
-        'Importer representative name',
-        'Importer representative address',
-        'Importer representative EORI number',
-        'Importer representative contact details'
-      ],
-      'Importer declaration': [
+      'Fresh tuna (0302)': [
+        'Commodity code',
         'Product description',
-        'CN code',
-        'Net weight in kg',
-        'Net fishery product weight in kg'
-      ],
-      'Transport details': [
-        'Port of landing',
-        'Date of landing',
-        'Name',
-        'Address',
-        'Means of transport upon arrival',
-        'Transport document reference',
-        'Country of exportation port/airport/other point of departure',
-        'Point of destination',
-        'Container numbers'
+        'Net weight',
+        'Net fishery product weight'
       ]
     }
 
@@ -830,69 +863,83 @@ describe('#homeController', () => {
     )) {
       expect(sectionFields(section)).toEqual(expectedFields)
     }
-    const speciesCount = $('.govuk-table__body tr').length
     expect(
       $('thead .govuk-table__header')
         .map((_, label) => $(label).text().trim())
         .get()
-    ).toEqual(['Species', 'Product code'])
-    expect(sectionFields('Weight/quantity')).toEqual([
-      'Estimated weight to be landed in kg',
-      'Net catch weight in kg',
-      'Verified weight landed in kg',
-      ...Array(speciesCount).fill('Total declared volume per species'),
-      ...Array(speciesCount).fill('Declared volume per species per trip'),
-      'Species per trip'
+    ).toEqual([
+      'Species',
+      'Scientific name',
+      'Species code',
+      'Product code',
+      'Net weight',
+      'Net fishery product weight'
     ])
-    expect(
-      $('.govuk-summary-card')
-        .filter(
-          (_, card) =>
-            $(card).find('.govuk-summary-card__title').text().trim() ===
-            'Catch certificate number'
-        )
-        .find('.govuk-summary-list__value')
-        .first()
-        .text()
-        .trim()
-    ).toBe(certificateReference)
-    expect(
-      $('.govuk-summary-card')
-        .filter(
-          (_, card) =>
-            $(card).find('.govuk-summary-card__title').text().trim() ===
-            'Importer details'
-        )
-        .text()
-    ).toContain('Importer EORI number')
-    expect(speciesCount).toBeGreaterThan(0)
+    expect($('.govuk-table__body').text()).toContain('Skipjack tuna')
+    expect($('.govuk-table__body').text()).toContain('Katsuwonus pelamis')
+    expect($('.govuk-table__body').text()).toContain('SKJ')
+    expect($('.govuk-table__body').text()).toContain('100 kg')
+    expect(getConsignmentDocumentContent).not.toHaveBeenCalled()
     expect($('a.govuk-button').attr('href')).toBe(
-      `/inspection/GB-IUU-2026-11002/evidence/catch-certificate/${encodeURIComponent(certificateReference)}/file`
+      `/inspection/GB-IUU-2026-11002/evidence/catch-certificate/${encodeURIComponent(documentId)}/file`
     )
+    expect($('a.govuk-button').attr('target')).toBe('_blank')
+    expect($('a.govuk-button').attr('rel')).toBe('noopener noreferrer')
 
     const pdfResponse = await getDashboardAs(
       'grimsby-test',
       $('a.govuk-button').attr('href')
     )
     expect(pdfResponse.statusCode).toBe(200)
-    expect(pdfResponse.headers['content-type']).toContain('application/pdf')
+    expect(pdfResponse.headers['content-type']).toBe('application/pdf')
     expect(pdfResponse.headers['content-disposition']).toBe(
-      `inline; filename=${encodeURIComponent(`${certificateReference}.pdf`)}`
+      'inline; filename="Catch certificate.pdf"'
     )
-    expect(pdfResponse.payload.slice(0, 4)).toBe('%PDF')
+    expect(pdfResponse.headers['content-length']).toBe(
+      String(Buffer.byteLength('%PDF-backend-document'))
+    )
+    expect(pdfResponse.headers['cache-control']).toBe('no-store')
+    expect(pdfResponse.headers['x-content-type-options']).toBe('nosniff')
+    expect(pdfResponse.payload).toBe('%PDF-backend-document')
+    expect(getConsignmentDocumentContent).toHaveBeenCalledWith(
+      testUsers['grimsby-test'].organisationId,
+      'GB-IUU-2026-11002',
+      documentId
+    )
   })
 
-  test('does not serve a catch certificate PDF outside its consignment scope', async () => {
-    const invalidPdfUrls = [
-      '/inspection/GB-IUU-2026-11002/evidence/catch-certificate/CC-ES-21002-01/file',
-      '/inspection/GB-IUU-2026-99999/evidence/catch-certificate/CC-FR-11002-01/file'
-    ]
+  test('omits certificate sections that are not returned by the backend', async () => {
+    const [certificateHref] = await getCertificateLinks('GB-IUU-2026-11004')
+    const response = await getDashboardAs('grimsby-test', certificateHref)
+    const $ = cheerio.load(response.payload)
 
-    for (const url of invalidPdfUrls) {
-      const response = await getDashboardAs('grimsby-test', url)
+    expect(response.statusCode).toBe(200)
+    expect($('.govuk-table__body tr')).toHaveLength(1)
+    expect($('body').text()).not.toContain('Catch area')
+    expect($('body').text()).not.toContain('Fishing gear')
+    expect($('body').text()).not.toContain('Validation status')
+  })
 
-      expect(response.statusCode).toBe(404)
-    }
+  test('rejects certificate details returned for a different consignment', async () => {
+    const [certificateHref] = await getCertificateLinks('GB-IUU-2026-11002')
+    getConsignmentDocument.mockImplementationOnce(() => ({
+      reference: 'GB-IUU-2026-99999',
+      documentId: 'unexpected-document',
+      documentType: 'CATCH_CERTIFICATE'
+    }))
+
+    const response = await getDashboardAs('grimsby-test', certificateHref)
+
+    expect(response.statusCode).toBe(502)
+  })
+
+  test('returns not found for an evidence reference outside the consignment', async () => {
+    const response = await getDashboardAs(
+      'grimsby-test',
+      '/inspection/GB-IUU-2026-11002/evidence/catch-certificate/CC-ES-21002-01'
+    )
+
+    expect(response.statusCode).toBe(404)
   })
 
   test('provides previous and next links between catch certificates', async () => {
@@ -904,11 +951,11 @@ describe('#homeController', () => {
     expect(response.statusCode).toBe(200)
     expect($('.govuk-pagination__prev a').text()).toContain('Previous')
     expect($('.govuk-pagination__prev a').text()).toContain(
-      certificateLinks[0].split('/').at(-1)
+      'CC GB-IUU-2026-11003 1'
     )
     expect($('.govuk-pagination__next a').text()).toContain('Next')
     expect($('.govuk-pagination__next a').text()).toContain(
-      certificateLinks[2].split('/').at(-1)
+      'CC GB-IUU-2026-11003 3'
     )
     expect($('.govuk-pagination__prev a').attr('href')).toBe(
       certificateLinks[0]
@@ -918,65 +965,46 @@ describe('#homeController', () => {
     )
   })
 
-  test('shows mock species rows for catch certificates', async () => {
-    const [certificateHref] = await getCertificateLinks('GB-IUU-2026-11004')
-    const response = await getDashboardAs('grimsby-test', certificateHref)
-    const $ = cheerio.load(response.payload)
-    const rows = $('.govuk-table__body tr')
+  test('does not serve a catch certificate PDF outside its consignment scope', async () => {
+    getConsignmentDocumentContent.mockClear()
+    const invalidPdfUrls = [
+      '/inspection/GB-IUU-2026-11002/evidence/catch-certificate/CC-ES-21002-01/file',
+      '/inspection/GB-IUU-2026-99999/evidence/catch-certificate/CC-FR-11002-01/file'
+    ]
 
-    expect(response.statusCode).toBe(200)
-    expect(rows.length).toBeGreaterThan(0)
-    expect(rows.find('th').first().text().trim()).not.toBe('')
-    expect($('body').text()).not.toContain('Not available yet')
-  })
+    for (const url of invalidPdfUrls) {
+      const response = await getDashboardAs('grimsby-test', url)
 
-  test('gives each catch certificate in a consignment its own mock validation status', async () => {
-    const certificateLinks = await getCertificateLinks('GB-IUU-2026-11003')
-    const validationStatuses = []
-    for (const href of certificateLinks.slice(0, 2)) {
-      const $ = cheerio.load(
-        (await getDashboardAs('grimsby-test', href)).payload
-      )
-      validationStatuses.push(
-        $('.govuk-summary-list__row')
-          .filter(
-            (_, row) => $(row).find('dt').text().trim() === 'Validation status'
-          )
-          .find('dd')
-          .text()
-          .trim()
-      )
+      expect(response.statusCode).toBe(404)
     }
-
-    expect(validationStatuses).toHaveLength(2)
-    expect(validationStatuses).not.toContain('')
-    expect(validationStatuses[0]).not.toBe(validationStatuses[1])
+    expect(getConsignmentDocumentContent).not.toHaveBeenCalled()
   })
 
-  test('shows mock vessel details for catch certificates', async () => {
-    const [certificateHref] = await getCertificateLinks('GB-IUU-2026-11005')
-    const response = await getDashboardAs('grimsby-test', certificateHref)
-    const $ = cheerio.load(response.payload)
-    const vesselDetails = $('.govuk-summary-card')
-      .filter(
-        (_, card) =>
-          $(card).find('.govuk-summary-card__title').text().trim() ===
-          'Vessel ID and flag state'
-      )
-      .text()
+  test('returns the backend not-found response without falling back to a sample PDF', async () => {
+    getConsignmentDocumentContent.mockClear()
+    const [certificateHref] = await getCertificateLinks('GB-IUU-2026-11002')
+    const documentId = certificateHref.split('/').at(-1)
+    getConsignmentDocumentContent.mockRejectedValueOnce(Boom.notFound())
 
-    expect(response.statusCode).toBe(200)
-    expect(vesselDetails).toContain('Flag - home port and registration number')
-    expect(vesselDetails).not.toContain('Not available yet')
-  })
-
-  test('returns not found for an evidence reference outside the consignment', async () => {
+    const detailsResponse = await getDashboardAs(
+      'grimsby-test',
+      certificateHref
+    )
     const response = await getDashboardAs(
       'grimsby-test',
-      '/inspection/GB-IUU-2026-11002/evidence/catch-certificate/CC-ES-21002-01'
+      `${certificateHref}/file`
     )
 
+    expect(detailsResponse.statusCode).toBe(200)
+    expect(detailsResponse.payload).toContain('Review status')
+    expect(detailsResponse.payload).toContain('Complete')
     expect(response.statusCode).toBe(404)
+    expect(response.payload).not.toContain('%PDF')
+    expect(getConsignmentDocumentContent).toHaveBeenCalledWith(
+      testUsers['grimsby-test'].organisationId,
+      'GB-IUU-2026-11002',
+      documentId
+    )
   })
 
   test('enables the inspection action form with a CSRF token', async () => {

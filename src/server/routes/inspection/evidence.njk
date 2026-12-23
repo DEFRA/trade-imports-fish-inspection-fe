@@ -15,60 +15,64 @@
 
     <p class="govuk-body">
       <a class="govuk-button govuk-button--secondary"
-         href="{{ basePath }}/inspection/{{ consignment.reference }}/evidence/catch-certificate/{{ evidenceReference | urlencode }}/file"
+         href="{{ basePath }}/inspection/{{ consignment.reference }}/evidence/catch-certificate/{{ certificate.documentId | urlencode }}/file"
          target="_blank" rel="noopener noreferrer">View original document (opens in new tab)</a>
     </p>
 
     <dl class="govuk-summary-list govuk-!-margin-bottom-7">
+      {% if certificate.documentType %}
       <div class="govuk-summary-list__row">
         <dt class="govuk-summary-list__key">Document type</dt>
-        <dd class="govuk-summary-list__value">{{ evidenceType }}</dd>
+        <dd class="govuk-summary-list__value">{{ certificate.documentType }}</dd>
       </div>
+      {% endif %}
+      {% if evidenceReference %}
       <div class="govuk-summary-list__row">
         <dt class="govuk-summary-list__key">Document reference</dt>
         <dd class="govuk-summary-list__value">{{ evidenceReference }}</dd>
       </div>
+      {% endif %}
       <div class="govuk-summary-list__row">
         <dt class="govuk-summary-list__key">Consignment reference</dt>
         <dd class="govuk-summary-list__value">{{ consignment.reference }}</dd>
       </div>
+      {% if certificate.reviewStatus %}
       <div class="govuk-summary-list__row">
-        <dt class="govuk-summary-list__key">Certificate status</dt>
-        <dd class="govuk-summary-list__value">{{ certificate.certificateStatus }}</dd>
+        <dt class="govuk-summary-list__key">Review status</dt>
+        <dd class="govuk-summary-list__value">{{ certificate.reviewStatus }}</dd>
       </div>
-      <div class="govuk-summary-list__row">
-        <dt class="govuk-summary-list__key">Processing status</dt>
-        <dd class="govuk-summary-list__value">{{ certificate.processingStatus }}</dd>
-      </div>
-      <div class="govuk-summary-list__row">
-        <dt class="govuk-summary-list__key">Validation status</dt>
-        <dd class="govuk-summary-list__value"><strong class="govuk-tag {{ certificate.validationStatusTagClass }}">{{ certificate.validationStatus }}</strong></dd>
-      </div>
-      <div class="govuk-summary-list__row">
-        <dt class="govuk-summary-list__key">Issued by</dt>
-        <dd class="govuk-summary-list__value">{{ certificate.issuingAuthority }}</dd>
-      </div>
+      {% endif %}
     </dl>
 
+    {% if certificate.species.length %}
     <h2 class="govuk-heading-l">Species</h2>
     <div class="govuk-table__container" tabindex="0">
       <table class="govuk-table">
         <thead class="govuk-table__head">
           <tr class="govuk-table__row">
             <th scope="col" class="govuk-table__header">Species</th>
+            <th scope="col" class="govuk-table__header">Scientific name</th>
+            <th scope="col" class="govuk-table__header">Species code</th>
             <th scope="col" class="govuk-table__header">Product code</th>
+            <th scope="col" class="govuk-table__header">Net weight</th>
+            <th scope="col" class="govuk-table__header">Net fishery product weight</th>
           </tr>
         </thead>
         <tbody class="govuk-table__body">
           {% for item in certificate.species %}
             <tr class="govuk-table__row">
-              <th scope="row" class="govuk-table__header">{{ item.species }}</th>
+              <th scope="row" class="govuk-table__header">{{ item.name }}</th>
+              <td class="govuk-table__cell">{{ item.scientificName }}</td>
+              <td class="govuk-table__cell">{{ item.speciesCode }}</td>
               <td class="govuk-table__cell">{{ item.productCode }}</td>
+              <td class="govuk-table__cell">{{ item.netWeight }}</td>
+              <td class="govuk-table__cell">{{ item.netFisheryProductWeight }}</td>
             </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
+    {% endif %}
 
     {% for section in certificate.sections %}
       <div class="govuk-summary-card govuk-!-margin-bottom-6">
