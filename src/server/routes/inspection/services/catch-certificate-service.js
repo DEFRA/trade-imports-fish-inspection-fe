@@ -71,77 +71,123 @@ const buildSpecies = (commodities) =>
     )
   )
 
-const buildCommoditySections = (commodities) =>
-  commodities.flatMap((commodity, index) => {
-    const fields = createFields([
-      ['Commodity code', commodity.commodityCode],
-      ['Product description', commodity.description],
-      ['Net weight', formatWeight(commodity.totalNetWeightKg)],
-      [
-        'Net fishery product weight',
-        formatWeight(commodity.totalNetFisheryProductWeightKg)
-      ]
-    ])
-    const titleParts = [
-      commodity.description,
-      hasText(commodity.commodityCode) && `(${commodity.commodityCode})`
-    ].filter(hasText)
-    const title = hasText(commodity.description)
-      ? titleParts.join(' ')
-      : hasText(commodity.commodityCode)
-        ? commodity.commodityCode
-        : `Commodity ${index + 1}`
+const formatAddress = (address) =>
+  [
+    address?.addressLine1,
+    address?.addressLine2,
+    address?.townOrCity,
+    address?.county,
+    address?.postcode,
+    address?.countryCode
+  ]
+    .filter(hasText)
+    .join(', ')
 
-    return createSection(title, fields)
-  })
+const partyDetails = (party) =>
+  [party?.name, formatAddress(party?.address)].filter(hasText).join(', ')
+
+const buildAgentFields = (agent) =>
+  createFields([
+    ['Agent details', partyDetails(agent)],
+    ['Agent contact name', agent?.contactName],
+    ['Agent EORI number', agent?.eori],
+    ['Agent contact email', agent?.email],
+    ['Agent phone number', agent?.phone]
+  ])
+
+const weightLabelSuffix = (commodity, fallback) => {
+  const speciesName =
+    commodity.species?.length === 1
+      ? commodity.species[0].commonName
+      : undefined
+  const name = [
+    speciesName,
+    commodity.description,
+    commodity.commodityCode
+  ].find(hasText)
+  return name ? ` (${name})` : fallback
+}
 
 const buildSections = (document, commodities) => {
   const arrival = document.arrival ?? {}
   const transport = document.transport ?? {}
-  const exporter = document.exporter ?? {}
-  const importer = document.importer ?? {}
-  const address = [exporter.address?.townOrCity, exporter.address?.countryCode]
+  const productCodes = commodities
+    .map((commodity) => commodity.commodityCode)
     .filter(hasText)
-    .join(', ')
-  const containers = Array.isArray(transport.containerNumbers)
-    ? transport.containerNumbers.filter(hasText).join(', ')
-    : ''
+    .join('; ')
+  const documentFields = createFields([
+    [
+      'Document number',
+      hasText(document.documentReference)
+        ? document.documentReference
+        : 'Not available'
+    ],
+    ['Product code', productCodes]
+  ])
+  const weightFields = []
+  const cardCommodities = commodities.filter(
+    (commodity) =>
+      hasText(commodity.commodityCode) ||
+      hasText(commodity.description) ||
+      Number.isFinite(commodity.totalNetWeightKg) ||
+      Number.isFinite(commodity.totalNetFisheryProductWeightKg)
+  )
+  cardCommodities.forEach((commodity, index) => {
+    const suffix = cardCommodities.length > 1 ? ` (commodity ${index + 1})` : ''
+    const weightSuffix = weightLabelSuffix(commodity, suffix)
+    weightFields.push(
+      ...createFields([
+        [`Net weight${weightSuffix}`, formatWeight(commodity.totalNetWeightKg)],
+        [
+          `Net fishery product weight${weightSuffix}`,
+          formatWeight(commodity.totalNetFisheryProductWeightKg)
+        ]
+      ])
+    )
+  })
+  const totalNetWeight =
+    commodities.length &&
+    commodities.every((commodity) =>
+      Number.isFinite(commodity.totalNetWeightKg)
+    )
+      ? formatWeight(
+          commodities.reduce(
+            (sum, commodity) => sum + commodity.totalNetWeightKg,
+            0
+          )
+        )
+      : undefined
 
   return [
+    ...createSection('Document details', documentFields),
+    ...createSection(
+      'Vessel details',
+      createFields([
+        ['Transport vessel name', transport.vesselName],
+        ['Transport vessel IMO number', transport.imoNumber]
+      ])
+    ),
+    ...createSection(
+      'Exporter and importer details',
+      createFields([
+        ['Exporter details', partyDetails(document.exporter)],
+        ['Importer details', partyDetails(document.importer)]
+      ])
+    ),
+    ...createSection(
+      'Importer agent details',
+      buildAgentFields(document.agent)
+    ),
+    ...(weightFields.length
+      ? [{ title: 'Weight data', weightRows: weightFields, totalNetWeight }]
+      : []),
     ...createSection(
       'Arrival',
       createFields([
         ['Port of entry', arrival.portOfEntry],
         ['Expected arrival date', formatDate(arrival.expectedArrivalDate)]
       ])
-    ),
-    ...createSection(
-      'Transport details',
-      createFields([
-        ['Means of transport', formatLabel(transport.mode)],
-        ['Vessel name', transport.vesselName],
-        ['IMO number', transport.imoNumber],
-        ['Container numbers', containers],
-        ['Transport document reference', transport.transportDocumentReference]
-      ])
-    ),
-    ...createSection(
-      'Exporter details',
-      createFields([
-        ['Name of exporter', exporter.name],
-        ['Exporter address', address],
-        ['Country of export', document.countryOfExport]
-      ])
-    ),
-    ...createSection(
-      'Importer details',
-      createFields([
-        ['Importer company', importer.name],
-        ['Importer EORI number', importer.eori],
-        ['Importer contact email', importer.email]
-      ])
-    ),
-    ...buildCommoditySections(commodities)
+    )
   ]
 }
 

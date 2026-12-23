@@ -67,48 +67,45 @@ describe('buildCatchCertificateViewModel', () => {
       ],
       sections: [
         {
-          title: 'Arrival',
+          title: 'Document details',
           fields: [
-            { label: 'Port of entry', value: 'Grimsby' },
-            { label: 'Expected arrival date', value: '30 Nov 2026' }
+            { label: 'Document number', value: 'ISL 2026 CC 004417' },
+            { label: 'Product code', value: '03024400' }
           ]
         },
         {
-          title: 'Transport details',
+          title: 'Vessel details',
           fields: [
-            { label: 'Means of transport', value: 'Vessel' },
-            { label: 'Vessel name', value: 'NORDIC STAR' },
-            { label: 'IMO number', value: '9876543' },
-            { label: 'Container numbers', value: 'MSCU1102101' },
+            { label: 'Transport vessel name', value: 'NORDIC STAR' },
+            { label: 'Transport vessel IMO number', value: '9876543' }
+          ]
+        },
+        {
+          title: 'Exporter and importer details',
+          fields: [
             {
-              label: 'Transport document reference',
-              value: 'BL-0318'
+              label: 'Exporter details',
+              value: 'Example Exporter, Akureyri, Iceland'
+            },
+            { label: 'Importer details', value: 'Example Imports' }
+          ]
+        },
+        {
+          title: 'Weight data',
+          totalNetWeight: '1,200 kg',
+          weightRows: [
+            { label: 'Net weight (Atlantic mackerel)', value: '1,200 kg' },
+            {
+              label: 'Net fishery product weight (Atlantic mackerel)',
+              value: '1,150 kg'
             }
           ]
         },
         {
-          title: 'Exporter details',
+          title: 'Arrival',
           fields: [
-            { label: 'Name of exporter', value: 'Example Exporter' },
-            { label: 'Exporter address', value: 'Akureyri, Iceland' },
-            { label: 'Country of export', value: 'Iceland' }
-          ]
-        },
-        {
-          title: 'Importer details',
-          fields: [
-            { label: 'Importer company', value: 'Example Imports' },
-            { label: 'Importer EORI number', value: 'GB123456789012' },
-            { label: 'Importer contact email', value: 'imports@example.org' }
-          ]
-        },
-        {
-          title: 'Mackerel (03024400)',
-          fields: [
-            { label: 'Commodity code', value: '03024400' },
-            { label: 'Product description', value: 'Mackerel' },
-            { label: 'Net weight', value: '1,200 kg' },
-            { label: 'Net fishery product weight', value: '1,150 kg' }
+            { label: 'Port of entry', value: 'Grimsby' },
+            { label: 'Expected arrival date', value: '30 Nov 2026' }
           ]
         }
       ]
@@ -126,6 +123,7 @@ describe('buildCatchCertificateViewModel', () => {
         {
           commodityCode: '03024500',
           description: 'Horse mackerel',
+          totalNetWeightKg: 50,
           species: [{ commonName: 'Atlantic horse mackerel', netWeightKg: 50 }]
         }
       ]
@@ -146,8 +144,16 @@ describe('buildCatchCertificateViewModel', () => {
       }
     ])
     expect(viewModel.sections.map(({ title }) => title)).toEqual([
-      'Mackerel (03024400)',
-      'Horse mackerel (03024500)'
+      'Document details',
+      'Weight data'
+    ])
+    expect(viewModel.sections[0].fields).toEqual([
+      { label: 'Document number', value: 'Not available' },
+      { label: 'Product code', value: '03024400; 03024500' }
+    ])
+    expect(viewModel.sections[1].totalNetWeight).toBeUndefined()
+    expect(viewModel.sections[1].weightRows).toEqual([
+      { label: 'Net weight (Atlantic horse mackerel)', value: '50 kg' }
     ])
   })
 
@@ -156,7 +162,7 @@ describe('buildCatchCertificateViewModel', () => {
       documentType: 'CATCH_CERTIFICATE',
       reviewStatus: 'COMPLETE',
       arrival: { expectedArrivalDate: 'not-a-date' },
-      transport: null,
+      transport: { mode: 'VESSEL', containerNumbers: ['MSCU1102101'] },
       exporter: null,
       importer: null,
       commodities: [
@@ -175,22 +181,34 @@ describe('buildCatchCertificateViewModel', () => {
       species: [{ productCode: '03024400' }],
       sections: [
         {
-          title: '03024400',
-          fields: [{ label: 'Commodity code', value: '03024400' }]
+          title: 'Document details',
+          fields: [
+            { label: 'Document number', value: 'Not available' },
+            { label: 'Product code', value: '03024400' }
+          ]
         }
       ]
     })
   })
 
-  test('returns empty collections for a valid document with no optional details', () => {
+  test('keeps the document number row even without optional details', () => {
     expect(
       buildCatchCertificateViewModel({
+        documentReference: '   ',
         arrival: null,
         transport: null,
         exporter: null,
         importer: null,
         commodities: []
       })
-    ).toEqual({ species: [], sections: [] })
+    ).toEqual({
+      species: [],
+      sections: [
+        {
+          title: 'Document details',
+          fields: [{ label: 'Document number', value: 'Not available' }]
+        }
+      ]
+    })
   })
 })

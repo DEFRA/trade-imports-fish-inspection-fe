@@ -13,25 +13,17 @@
     <span class="govuk-caption-l">{{ evidenceType }}</span>
     <h1 class="govuk-heading-xl">{{ evidenceReference }}</h1>
 
-    <p class="govuk-body">
-      <a class="govuk-button govuk-button--secondary"
-         href="{{ basePath }}/inspection/{{ consignment.reference }}/evidence/catch-certificate/{{ certificate.documentId | urlencode }}/file"
-         target="_blank" rel="noopener noreferrer">View original document (opens in new tab)</a>
-    </p>
+    <p class="govuk-body"><a class="govuk-button govuk-button--secondary" href="{{ basePath }}/inspection/{{ consignment.reference }}/evidence/catch-certificate/{{ certificate.documentId | urlencode }}/file" target="_blank" rel="noopener noreferrer">View original document (opens in new tab)</a></p>
 
     <dl class="govuk-summary-list govuk-!-margin-bottom-7">
-      {% if certificate.documentType %}
       <div class="govuk-summary-list__row">
         <dt class="govuk-summary-list__key">Document type</dt>
-        <dd class="govuk-summary-list__value">{{ certificate.documentType }}</dd>
+        <dd class="govuk-summary-list__value">{{ evidenceType }}</dd>
       </div>
-      {% endif %}
-      {% if evidenceReference %}
       <div class="govuk-summary-list__row">
         <dt class="govuk-summary-list__key">Document reference</dt>
         <dd class="govuk-summary-list__value">{{ evidenceReference }}</dd>
       </div>
-      {% endif %}
       <div class="govuk-summary-list__row">
         <dt class="govuk-summary-list__key">Consignment reference</dt>
         <dd class="govuk-summary-list__value">{{ consignment.reference }}</dd>
@@ -54,19 +46,19 @@
             <th scope="col" class="govuk-table__header">Scientific name</th>
             <th scope="col" class="govuk-table__header">Species code</th>
             <th scope="col" class="govuk-table__header">Product code</th>
-            <th scope="col" class="govuk-table__header">Net weight</th>
-            <th scope="col" class="govuk-table__header">Net fishery product weight</th>
+            <th scope="col" class="govuk-table__header govuk-table__header--numeric">Net weight</th>
+            <th scope="col" class="govuk-table__header govuk-table__header--numeric">Net fishery product weight</th>
           </tr>
         </thead>
         <tbody class="govuk-table__body">
           {% for item in certificate.species %}
             <tr class="govuk-table__row">
               <th scope="row" class="govuk-table__header">{{ item.name }}</th>
-              <td class="govuk-table__cell">{{ item.scientificName }}</td>
+              <td class="govuk-table__cell"><em>{{ item.scientificName }}</em></td>
               <td class="govuk-table__cell">{{ item.speciesCode }}</td>
               <td class="govuk-table__cell">{{ item.productCode }}</td>
-              <td class="govuk-table__cell">{{ item.netWeight }}</td>
-              <td class="govuk-table__cell">{{ item.netFisheryProductWeight }}</td>
+              <td class="govuk-table__cell govuk-table__cell--numeric">{{ item.netWeight }}</td>
+              <td class="govuk-table__cell govuk-table__cell--numeric">{{ item.netFisheryProductWeight }}</td>
             </tr>
           {% endfor %}
         </tbody>
@@ -76,10 +68,29 @@
 
     {% for section in certificate.sections %}
       <div class="govuk-summary-card govuk-!-margin-bottom-6">
-        <div class="govuk-summary-card__title-wrapper">
-          <h2 class="govuk-summary-card__title">{{ section.title }}</h2>
-        </div>
+        <div class="govuk-summary-card__title-wrapper"><h2 class="govuk-summary-card__title">{{ section.title }}</h2></div>
         <div class="govuk-summary-card__content">
+          {% if section.weightRows %}
+          <table class="govuk-table govuk-!-margin-bottom-0">
+            <caption class="govuk-visually-hidden">{{ section.title }}</caption>
+            <tbody class="govuk-table__body">
+              {% for row in section.weightRows %}
+              <tr class="govuk-table__row">
+                <th scope="row" class="govuk-table__header govuk-!-font-weight-regular">{{ row.label }}</th>
+                <td class="govuk-table__cell govuk-table__cell--numeric">{{ row.value }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+            {% if section.totalNetWeight %}
+            <tfoot>
+              <tr class="govuk-table__row">
+                <th scope="row" class="govuk-table__header">Total net weight</th>
+                <td class="govuk-table__cell govuk-table__cell--numeric govuk-!-font-weight-bold">{{ section.totalNetWeight }}</td>
+              </tr>
+            </tfoot>
+            {% endif %}
+          </table>
+          {% else %}
           <dl class="govuk-summary-list govuk-!-margin-bottom-0">
             {% for field in section.fields %}
               <div class="govuk-summary-list__row">
@@ -88,6 +99,7 @@
               </div>
             {% endfor %}
           </dl>
+          {% endif %}
         </div>
       </div>
     {% endfor %}
@@ -101,9 +113,7 @@
       }) }}
     {% endif %}
 
-    <p class="govuk-body">
-      <a class="govuk-link" href="{{ basePath }}/inspection/{{ consignment.reference }}">Return to consignment overview</a>
-    </p>
+      <p class="govuk-body"><a class="govuk-link" href="{{ basePath }}/inspection/{{ consignment.reference }}">Return to consignment overview</a></p>
   </div>
 </div>
 {% endblock %}

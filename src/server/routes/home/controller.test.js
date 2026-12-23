@@ -816,11 +816,11 @@ describe('#homeController', () => {
         .get()
     ).toEqual([
       'Species',
-      'Arrival',
-      'Transport details',
-      'Exporter details',
-      'Importer details',
-      'Fresh tuna (0302)'
+      'Document details',
+      'Vessel details',
+      'Exporter and importer details',
+      'Weight data',
+      'Arrival'
     ])
     const sectionFields = (title) =>
       $('.govuk-summary-card')
@@ -833,29 +833,12 @@ describe('#homeController', () => {
         .get()
     const expectedFieldsBySection = {
       Arrival: ['Port of entry', 'Expected arrival date'],
-      'Transport details': [
-        'Means of transport',
-        'Vessel name',
-        'IMO number',
-        'Container numbers',
-        'Transport document reference'
+      'Document details': ['Document number', 'Product code'],
+      'Vessel details': [
+        'Transport vessel name',
+        'Transport vessel IMO number'
       ],
-      'Exporter details': [
-        'Name of exporter',
-        'Exporter address',
-        'Country of export'
-      ],
-      'Importer details': [
-        'Importer company',
-        'Importer EORI number',
-        'Importer contact email'
-      ],
-      'Fresh tuna (0302)': [
-        'Commodity code',
-        'Product description',
-        'Net weight',
-        'Net fishery product weight'
-      ]
+      'Exporter and importer details': ['Exporter details', 'Importer details']
     }
 
     for (const [section, expectedFields] of Object.entries(
@@ -908,13 +891,120 @@ describe('#homeController', () => {
     )
   })
 
+  test('shows notification net weights by species and sums commodity totals once', async () => {
+    const reference = 'GB-IUU-2026-11002'
+    const [href] = await getCertificateLinks(reference)
+    getConsignmentDocument.mockImplementationOnce(() => ({
+      reference,
+      documentId: decodeURIComponent(href.split('/').at(-1)),
+      documentType: 'CATCH_CERTIFICATE',
+      commodities: [
+        {
+          commodityCode: '03022110',
+          totalNetWeightKg: 234.87,
+          species: [{ commonName: 'Greenland halibut', netWeightKg: 234.87 }]
+        },
+        {
+          commodityCode: '03022200',
+          totalNetWeightKg: 2450,
+          species: [{ commonName: 'European plaice', netWeightKg: 2450 }]
+        }
+      ]
+    }))
+    const response = await getDashboardAs('grimsby-test', href)
+    const $ = cheerio.load(response.payload)
+    const details = $('.govuk-summary-card').first()
+    expect(details.find('dt').first().text()).toBe('Document number')
+    expect(details.find('dd').first().text()).toBe('Not available')
+    expect(details.find('dt').last().text()).toBe('Product code')
+    expect(details.find('dd').last().text()).toBe('03022110; 03022200')
+    const table = $('.govuk-summary-card table')
+    expect(
+      table
+        .find('tbody th, tbody td')
+        .map((_, cell) => $(cell).text())
+        .get()
+    ).toEqual([
+      'Net weight (Greenland halibut)',
+      '234.87 kg',
+      'Net weight (European plaice)',
+      '2,450 kg'
+    ])
+    expect(table.find('tfoot th').text()).toBe('Total net weight')
+    expect(table.find('tfoot td').text()).toBe('2,684.87 kg')
+  })
+
+  test('combines company and address in each party row and keeps agent contacts separate', async () => {
+    const reference = 'GB-IUU-2026-11002'
+    const [href] = await getCertificateLinks(reference)
+    getConsignmentDocument.mockImplementationOnce(() => ({
+      reference,
+      documentId: decodeURIComponent(href.split('/').at(-1)),
+      documentType: 'CATCH_CERTIFICATE',
+      exporter: {
+        address: {
+          addressLine1: '1 Harbour Road',
+          addressLine2: 'Unit 4',
+          townOrCity: 'Grimsby',
+          county: 'Lincolnshire',
+          postcode: 'DN31 1AA',
+          countryCode: 'United Kingdom'
+        }
+      },
+      importer: {
+        name: 'Example Imports',
+        contactName: 'Alex Smith',
+        address: {
+          addressLine1: '2 Dock Street',
+          county: ' ',
+          townOrCity: 'Hull'
+        },
+        phone: '01234 567890'
+      },
+      agent: {
+        name: 'Example Agents',
+        contactName: 'Sam Jones',
+        address: { postcode: 'HU1 1AA' },
+        eori: 'GB123456789012',
+        email: 'agent@example.org',
+        phone: '01234 567891'
+      }
+    }))
+
+    const response = await getDashboardAs('grimsby-test', href)
+    const $ = cheerio.load(response.payload)
+    const cards = $('.govuk-summary-card')
+    expect(cards.map((_, card) => $(card).find('h2').text()).get()).toEqual([
+      'Document details',
+      'Exporter and importer details',
+      'Importer agent details'
+    ])
+    const values = (index) =>
+      cards
+        .eq(index)
+        .find('dd')
+        .map((_, field) => $(field).text().trim())
+        .get()
+    expect(values(1)).toEqual([
+      '1 Harbour Road, Unit 4, Grimsby, Lincolnshire, DN31 1AA, United Kingdom',
+      'Example Imports, 2 Dock Street, Hull'
+    ])
+    expect(values(2)).toEqual([
+      'Example Agents, HU1 1AA',
+      'Sam Jones',
+      'GB123456789012',
+      'agent@example.org',
+      '01234 567891'
+    ])
+  })
+
   test('omits certificate sections that are not returned by the backend', async () => {
     const [certificateHref] = await getCertificateLinks('GB-IUU-2026-11004')
     const response = await getDashboardAs('grimsby-test', certificateHref)
     const $ = cheerio.load(response.payload)
 
     expect(response.statusCode).toBe(200)
-    expect($('.govuk-table__body tr')).toHaveLength(1)
+    expect($('.govuk-table__container tbody tr')).toHaveLength(1)
     expect($('body').text()).not.toContain('Catch area')
     expect($('body').text()).not.toContain('Fishing gear')
     expect($('body').text()).not.toContain('Validation status')
