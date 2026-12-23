@@ -21,7 +21,7 @@ Defaults marked "production" depend on `NODE_ENV === 'production'`.
 
 ## Fish backend
 
-`fishApiUrl` (`FISH_API_URL`) defaults to `http://localhost:8085`. Set it to the backend base URL without a trailing slash. The [inspection dashboard](inspection-dashboard.md#data-and-tabs) appends the consignment paths.
+`fishApiUrl` (`TRADE_IMPORTS_FISH_BACKEND_URL`) defaults to `http://localhost:8085`. Set it to the backend base URL without a trailing slash. The [inspection dashboard](inspection-dashboard.md#data-and-tabs) appends the consignment paths.
 
 ## Authentication
 

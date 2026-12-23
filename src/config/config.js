@@ -160,7 +160,7 @@ export const config = convict({
     doc: 'Base URL of the fish backend',
     format: String,
     default: 'http://localhost:8085',
-    env: 'FISH_API_URL'
+    env: 'TRADE_IMPORTS_FISH_BACKEND_URL'
   },
   defraId: {
     wellKnownUrl: {
