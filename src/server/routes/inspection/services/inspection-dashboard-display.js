@@ -8,10 +8,6 @@ import {
   STATUS_LABELS,
   STATUS_TAG_CLASSES
 } from './inspection-dashboard-constants.js'
-import {
-  RISK_FLAG_CODES,
-  STATUS_CODES
-} from '../mock-api/consignment-summaries-api.js'
 
 const DATE_INPUT_PATTERN = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/
 
@@ -37,7 +33,9 @@ const formatArrivalDateHeading = (isoDate) =>
   }).format(new Date(`${isoDate}T00:00:00Z`))
 
 const formatWeightKg = (value) =>
-  new Intl.NumberFormat('en-GB').format(value) + ' kg'
+  value == null
+    ? 'Not available'
+    : new Intl.NumberFormat('en-GB').format(value) + ' kg'
 
 const parseIsoDateInput = (value) => {
   const normalizedValue = String(value || '').trim()
@@ -147,12 +145,21 @@ const buildCommoditySpeciesSummary = (consignment) => {
         species: []
       })
     }
-    groupsByCode.get(item.commodityCode).species.push(item)
+    const { species, scientificName } = item
+    groupsByCode.get(item.commodityCode).species.push({
+      ...item,
+      species:
+        scientificName && scientificName !== species
+          ? `${species} (${scientificName})`
+          : species
+    })
   }
   const groups = Array.from(groupsByCode.values())
 
   return {
-    speciesCount: commoditySpecies.length,
+    speciesCount: commoditySpecies.filter(
+      ({ isSpeciesUnavailable }) => !isSpeciesUnavailable
+    ).length,
     commodityCount: groups.length,
     totalWeightDisplay: formatWeightKg(consignment.declaredWeightKg),
     initialGroup: groups[0],
@@ -162,17 +169,17 @@ const buildCommoditySpeciesSummary = (consignment) => {
 
 const buildStatusOptions = () => [
   { value: ALL_FILTER_VALUE, text: 'All statuses' },
-  ...STATUS_CODES.filter((statusCode) => statusCode !== 'COMPLETED').map(
-    (statusCode) => ({
+  ...Object.keys(STATUS_LABELS)
+    .filter((statusCode) => statusCode !== 'COMPLETED')
+    .map((statusCode) => ({
       value: statusCode,
       text: STATUS_LABELS[statusCode]
-    })
-  )
+    }))
 ]
 
 const buildRiskOptions = () => [
   { value: ALL_FILTER_VALUE, text: 'All risk indicators' },
-  ...RISK_FLAG_CODES.map((riskCode) => ({
+  ...Object.keys(RISK_FLAG_LABELS).map((riskCode) => ({
     value: riskCode,
     text: RISK_FLAG_LABELS[riskCode]
   }))
@@ -188,14 +195,22 @@ const mapConsignmentForView = (consignment) => ({
   reference: consignment.reference,
   originCountry: consignment.originCountry,
   importer: consignment.importer,
-  estimatedArrivalDateDisplay: formatShortDate(consignment.estimatedArrival),
+  estimatedArrivalDateDisplay: consignment.estimatedArrival
+    ? formatShortDate(consignment.estimatedArrival)
+    : 'Not available',
   estimatedArrivalTimeDisplay: consignment.arrivalTime,
-  estimatedArrivalIsoDate: toIsoDate(consignment.estimatedArrival),
+  estimatedArrivalIsoDate: consignment.estimatedArrival
+    ? toIsoDate(consignment.estimatedArrival)
+    : null,
   daysUntilArrival: consignment.daysUntilArrival,
-  arrivalTimingLabel: formatArrivalTiming(consignment.daysUntilArrival),
-  daysUntilArrivalTagClass: mapDaysUntilArrivalTagClass(
-    consignment.daysUntilArrival
-  ),
+  arrivalTimingLabel:
+    consignment.daysUntilArrival == null
+      ? 'Arrival unknown'
+      : formatArrivalTiming(consignment.daysUntilArrival),
+  daysUntilArrivalTagClass:
+    consignment.daysUntilArrival == null
+      ? 'govuk-tag--grey'
+      : mapDaysUntilArrivalTagClass(consignment.daysUntilArrival),
   commodityCodes: consignment.commodityCodes,
   commoditySpeciesSummary: buildCommoditySpeciesSummary(consignment),
   species: consignment.species,
@@ -217,6 +232,7 @@ export {
   buildRiskOptions,
   buildStatusOptions,
   formatArrivalDateHeading,
+  formatWeightKg,
   mapConsignmentForView,
   parseIsoDateInput,
   toUtcDate

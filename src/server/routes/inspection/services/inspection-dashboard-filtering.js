@@ -26,6 +26,9 @@ const matchesSelectedValue = (selectedValue, value) =>
   selectedValue === ALL_FILTER_VALUE || selectedValue === value
 
 const matchesArrivalDateRange = (consignment, filters) => {
+  if (!consignment.estimatedArrival) {
+    return !filters.arrivalFromDate && !filters.arrivalToDate
+  }
   const arrivalDate = toUtcDate(consignment.estimatedArrival)
 
   return (

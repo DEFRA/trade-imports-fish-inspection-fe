@@ -7,6 +7,8 @@ import {
   sortConsignments
 } from './inspection-dashboard-service.js'
 
+import { grimsbyConsignmentSummaries } from '#/test-helpers/consignments.js'
+
 const today = new Date('2026-11-18T12:00:00.000Z')
 
 const syntheticConsignments = [
@@ -85,22 +87,29 @@ const withTimeZone = (timeZone, callback) => {
 
 describe('inspection dashboard view model', () => {
   test('builds a grouped commodity and document summary for a multi-species consignment', () => {
-    const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+    const dashboard = buildInspectionDashboardViewModel([
       {
-        today,
-        query: {
-          search: 'GB-IUU-2026-11021'
-        }
+        ...grimsbyConsignmentSummaries[0],
+        daysUntilArrival: 2,
+        declaredWeightKg: 8170,
+        commoditySpecies: [
+          { commodityCode: '03024400', species: 'Atlantic mackerel' },
+          { commodityCode: '03024400', species: 'Pacific chub mackerel' },
+          { commodityCode: '0302', species: 'Cod' }
+        ],
+        catchCertificateCount: 5,
+        processingStatementCount: 3,
+        nmdCount: 2,
+        additionalDocumentCount: 2
       }
-    )
+    ])
     const [row] = dashboard.active.rows
 
     expect(dashboard.active.filteredTotalCount).toBe(1)
     expect(row.arrivalTimingLabel).toBe('Arrival in 2 days')
     expect(row.commoditySpeciesSummary).toMatchObject({
-      speciesCount: 12,
-      commodityCount: 5,
+      speciesCount: 3,
+      commodityCount: 2,
       totalWeightDisplay: '8,170 kg'
     })
     expect(row.commoditySpeciesSummary.initialGroup).toMatchObject({
@@ -110,7 +119,7 @@ describe('inspection dashboard view model', () => {
         expect.objectContaining({ species: 'Pacific chub mackerel' })
       ]
     })
-    expect(row.commoditySpeciesSummary.remainingGroups).toHaveLength(4)
+    expect(row.commoditySpeciesSummary.remainingGroups).toHaveLength(1)
     expect(row.documentsProvidedLines).toEqual([
       'Catch certificates (5)',
       'Processing statements (3)',
@@ -121,7 +130,7 @@ describe('inspection dashboard view model', () => {
 
   test('applies filters, sorts results, and creates reset links for active filters', () => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         basePath: '/trade',
@@ -167,7 +176,7 @@ describe('inspection dashboard view model', () => {
 
   test('clears status from the completed queue while retaining its other filters', () => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         query: {
@@ -204,7 +213,7 @@ describe('inspection dashboard view model', () => {
     ['status', 'statusLabel']
   ])('groups rows when sorting by %s', (sortBy, groupField) => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         query: { 'sort-by': sortBy }
@@ -224,7 +233,7 @@ describe('inspection dashboard view model', () => {
 
   test('orders arrivals on the same day by time of day', () => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         query: { tab: 'active' }
@@ -260,7 +269,7 @@ describe('inspection dashboard view model', () => {
 
   test('does not group rows when sorting by consignment reference', () => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         query: { 'sort-by': 'reference' }
@@ -272,7 +281,7 @@ describe('inspection dashboard view model', () => {
 
   test('provides navigable tab variants and a removable chip for mismatches', () => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         basePath: '/trade',
@@ -307,7 +316,7 @@ describe('inspection dashboard view model', () => {
 
   test('provides tab-specific remove links for active summary filters', () => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         basePath: '/trade',
@@ -347,7 +356,7 @@ describe('inspection dashboard view model', () => {
     'applying %s replaces the existing card and keeps the other filters and sort',
     (key, tab, expected) => {
       const dashboard = buildInspectionDashboardViewModel(
-        '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        grimsbyConsignmentSummaries,
         {
           today,
           basePath: '/trade',
@@ -389,7 +398,7 @@ describe('inspection dashboard view model', () => {
 
   test('treats a card matching the selected status as already applied', () => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         basePath: '/trade',
@@ -413,7 +422,7 @@ describe('inspection dashboard view model', () => {
 
   test('applying a card replaces a previously applied card', () => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         basePath: '/trade',
@@ -425,7 +434,7 @@ describe('inspection dashboard view model', () => {
     )
     const cardParams = new URL(card.href, 'http://example.test').searchParams
     const applied = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         basePath: '/trade',
@@ -450,7 +459,7 @@ describe('inspection dashboard view model', () => {
 
   test('applying a card replaces a card applied through the status filter', () => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         basePath: '/trade',
@@ -487,7 +496,7 @@ describe('inspection dashboard view model', () => {
     ]
   ])('resolves %o to one status filter', (query, status) => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         query
@@ -504,14 +513,14 @@ describe('inspection dashboard view model', () => {
     'does not apply an invalid arrival date filter (%s)',
     (arrivalFrom) => {
       const dashboard = buildInspectionDashboardViewModel(
-        '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        grimsbyConsignmentSummaries,
         {
           today,
           query: { 'filter-arrival-from': arrivalFrom }
         }
       )
       const unfiltered = buildInspectionDashboardViewModel(
-        '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        grimsbyConsignmentSummaries,
         {
           today
         }
@@ -529,7 +538,7 @@ describe('inspection dashboard view model', () => {
   test('filters consignments by UTC arrival date in a negative-offset timezone', () => {
     withTimeZone('America/Los_Angeles', () => {
       const dashboard = buildInspectionDashboardViewModel(
-        '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        grimsbyConsignmentSummaries,
         {
           today,
           query: {
@@ -553,11 +562,11 @@ describe('inspection dashboard view model', () => {
   test('recognizes UTC-midnight completion overrides in a negative-offset timezone', () => {
     withTimeZone('America/Los_Angeles', () => {
       const baselineDashboard = buildInspectionDashboardViewModel(
-        '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        grimsbyConsignmentSummaries,
         { today }
       )
       const dashboard = buildInspectionDashboardViewModel(
-        '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        grimsbyConsignmentSummaries,
         {
           today,
           statusOverrides: {
@@ -577,7 +586,7 @@ describe('inspection dashboard view model', () => {
 
   test('applies status overrides to active and completed dashboard counts', () => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         query: {
@@ -626,7 +635,7 @@ describe('inspection dashboard view model', () => {
 
   test('returns empty pagination details when the selected filters match no consignments', () => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         query: {
@@ -687,7 +696,7 @@ describe('inspection dashboard view model', () => {
 
   test('reads legacy search parameters but generates links with only combined search', () => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         basePath: '/trade',
         today,
@@ -721,7 +730,7 @@ describe('inspection dashboard view model', () => {
     ).toEqual(['to'])
 
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         basePath: '/trade',
         today,
@@ -754,14 +763,14 @@ describe('inspection dashboard view model', () => {
   test('limits suggestions to values from each tab current listing', () => {
     const query = { 'quick-filter': 'awaiting-inspection' }
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         query
       }
     )
     const fullListing = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         query: { ...query, page: '999' }
@@ -864,7 +873,7 @@ describe('inspection dashboard view model', () => {
       'filter-arrival-to': '2026-11-23'
     }
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         query,
@@ -872,7 +881,7 @@ describe('inspection dashboard view model', () => {
       }
     )
     const previousDashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         query: appliedQuery
@@ -903,20 +912,17 @@ describe('inspection dashboard view model', () => {
     const query = { tab: 'active', 'filter-origin': 'France' }
 
     expect(
-      buildInspectionDashboardViewModel(
-        '7c9e6679-7425-40de-944b-e07fc1f90ae7',
-        {
-          today,
-          query,
-          appliedQuery: { search: 'stale' }
-        }
-      ).appliedDashboardQuery
+      buildInspectionDashboardViewModel(grimsbyConsignmentSummaries, {
+        today,
+        query,
+        appliedQuery: { search: 'stale' }
+      }).appliedDashboardQuery
     ).toBe(query)
   })
 
   test('removing a workload card preserves other cards, filters, sorting, and unrelated query parameters', () => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         basePath: '/trade',
         today,
@@ -970,7 +976,7 @@ describe('inspection dashboard view model', () => {
 
   test('provides a removable search chip when no rows match', () => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         basePath: '/trade',
         today,
@@ -998,7 +1004,7 @@ describe('inspection dashboard view model', () => {
 
   test('builds one removable chip per selected workload card and ordinary filter', () => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         query: {
@@ -1033,7 +1039,7 @@ describe('inspection dashboard view model', () => {
 
   test('removing each ordinary filter preserves repeated cards, search, and sorting', () => {
     const dashboard = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         basePath: '/trade',
         today,
@@ -1129,7 +1135,7 @@ describe('inspection dashboard view model', () => {
 
   test('shows ten notifications initially and keeps the selected results when showing more', () => {
     const firstPage = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         basePath: '/trade',
@@ -1142,7 +1148,7 @@ describe('inspection dashboard view model', () => {
       }
     )
     const nextPage = buildInspectionDashboardViewModel(
-      '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      grimsbyConsignmentSummaries,
       {
         today,
         basePath: '/trade',

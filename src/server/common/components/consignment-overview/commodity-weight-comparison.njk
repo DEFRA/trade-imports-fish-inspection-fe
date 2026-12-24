@@ -30,7 +30,8 @@
                 </tr>
               {% endfor %}
               <tr class="govuk-table__row">
-                <th class="govuk-table__header" scope="row"><span class="govuk-visually-hidden">Total for {{ group.code }}</span></th>
+                {% if not group.species.length %}<th class="govuk-table__header" scope="row">{{ group.code }}</th>{% endif %}
+                <th class="govuk-table__header" scope="row">Total<span class="govuk-visually-hidden"> for {{ group.code }}</span></th>
                 <td class="govuk-table__cell govuk-table__cell--numeric govuk-body-s"><em>{{ group.subtotals.notificationWeight }}</em></td>
                 <td class="govuk-table__cell govuk-table__cell--numeric govuk-body-s"><em>{{ group.subtotals.catchCertificateWeight }}</em></td>
                 <td class="govuk-table__cell govuk-table__cell--numeric govuk-body-s"><em>{{ group.subtotals.processingStatementWeight }}</em></td>

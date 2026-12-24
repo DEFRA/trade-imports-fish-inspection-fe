@@ -38,6 +38,7 @@ services:
       PORT: 3000
       NODE_ENV: production
       REDIS_HOST: redis
+      TRADE_IMPORTS_FISH_BACKEND_URL: ${TRADE_IMPORTS_FISH_BACKEND_URL:-http://host.docker.internal:8085}
       LOG_FORMAT: pino-pretty
       SESSION_COOKIE_SECURE: false
       USE_SINGLE_INSTANCE_CACHE: true

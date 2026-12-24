@@ -1,20 +1,23 @@
+{% macro renderEvidenceReferences(row) %}
+  {% for reference in row.references %}
+    {% if reference.href %}
+      <a class="govuk-link" href="{{ reference.href }}">{{ reference.text }}</a>
+    {% else %}
+      {{ reference.text }}
+    {% endif -%}
+    {% if not loop.last %}, {% endif %}
+  {% else %}
+    {{ row.details }}
+  {% endfor %}
+{% endmacro %}
+
 {% macro renderEvidenceSummaryList(rows) %}
   <dl class="govuk-summary-list">
     {% for row in rows %}
       <div class="govuk-summary-list__row">
         <dt class="govuk-summary-list__key">{{ row.type }} ({{ row.count }})</dt>
         <dd class="govuk-summary-list__value">
-          {% if row.references.length %}
-            {% for reference in row.references %}
-              {% if reference.href %}
-                <a class="govuk-link" href="{{ reference.href }}">{{ reference.id }}</a>
-              {% else %}
-                {{ reference.id }}
-              {% endif %}{% if not loop.last %}, {% endif %}
-            {% endfor %}
-          {% else %}
-            {{ row.details }}
-          {% endif %}
+          {{ renderEvidenceReferences(row) }}
         </dd>
       </div>
     {% endfor %}
