@@ -4,7 +4,10 @@ import {
   buildInspectionDashboardViewModel,
   getClearFiltersQuery
 } from '../inspection/services/inspection-dashboard-service.js'
-import { buildInspectionConsignmentViewModel } from '../inspection/services/inspection-consignment-service.js'
+import {
+  buildInspectionConsignmentViewModel,
+  getDocumentLabel
+} from '../inspection/services/inspection-consignment-service.js'
 import {
   getConsignmentDocumentContent,
   getConsignmentDocument,
@@ -334,7 +337,7 @@ export const evidenceController = {
       throw Boom.badGateway('Unexpected catch certificate response')
     }
     const certificate = buildCatchCertificateViewModel(document)
-    const evidenceReference = certificate.documentReference || request.params.id
+    const evidenceReference = getDocumentLabel(document)
 
     return h.view('inspection/evidence', {
       pageTitle: evidenceReference,

@@ -18,23 +18,27 @@ const NOT_AVAILABLE = 'Not available'
 const formatLabel = (value) =>
   value && value[0] + value.slice(1).toLowerCase().replaceAll('_', ' ')
 
+function getDocumentLabel({ documentName, documentReference, documentId }) {
+  const label = [documentName, documentReference].find(
+    (value) => typeof value === 'string' && value.trim()
+  )
+  return label?.trim() || documentId
+}
+
 const buildEvidenceRows = (consignment) =>
   EVIDENCE_TYPES.map(({ type, key }) => {
     const documents = consignment.documents[key] ?? []
-    const references = documents.map(
-      ({ documentId: id, documentReference, reviewStatus }) => {
-        const displayReference =
-          typeof documentReference === 'string' ? documentReference.trim() : ''
-        return {
-          id,
-          text: displayReference || id,
-          ...(reviewStatus && { reviewStatus: formatLabel(reviewStatus) }),
-          ...(key === 'CATCH_CERTIFICATE' && {
-            href: `/inspection/${encodeURIComponent(consignment.reference)}/evidence/catch-certificate/${encodeURIComponent(id)}`
-          })
-        }
+    const references = documents.map((document) => {
+      const { documentId: id, reviewStatus } = document
+      return {
+        id,
+        text: getDocumentLabel(document),
+        ...(reviewStatus && { reviewStatus: formatLabel(reviewStatus) }),
+        ...(key === 'CATCH_CERTIFICATE' && {
+          href: `/inspection/${encodeURIComponent(consignment.reference)}/evidence/catch-certificate/${encodeURIComponent(id)}`
+        })
       }
-    )
+    })
     const count = references.length
     return {
       type,
@@ -170,4 +174,4 @@ const buildInspectionConsignmentViewModel = (consignment) => {
   }
 }
 
-export { buildInspectionConsignmentViewModel }
+export { buildInspectionConsignmentViewModel, getDocumentLabel }

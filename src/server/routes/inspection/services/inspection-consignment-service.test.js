@@ -397,13 +397,19 @@ describe('inspection consignment view model', () => {
     })
   })
 
-  test('trims document references and falls back to IDs when they are blank', async () => {
+  test('prefers trimmed document names, then references, then IDs', async () => {
     Wreck.get.mockResolvedValueOnce({
       payload: {
         ...item,
         documents: [
           {
             ...item.documents[0],
+            documentId: 'doc-named',
+            documentName: '  FR-CC-2026-BL-018452.pdf  '
+          },
+          {
+            ...item.documents[0],
+            documentName: '   ',
             documentReference: '  CC-ES-21002-01  '
           },
           {
@@ -420,8 +426,13 @@ describe('inspection consignment view model', () => {
     )
 
     expect(consignment.evidenceRows[0]).toMatchObject({
-      details: 'CC-ES-21002-01, doc-blank',
+      details: 'FR-CC-2026-BL-018452.pdf, CC-ES-21002-01, doc-blank',
       references: [
+        {
+          id: 'doc-named',
+          text: 'FR-CC-2026-BL-018452.pdf',
+          href: `/inspection/${item.reference}/evidence/catch-certificate/doc-named`
+        },
         { id: 'doc-1', text: 'CC-ES-21002-01' },
         { id: 'doc-blank', text: 'doc-blank' }
       ]

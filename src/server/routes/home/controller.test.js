@@ -891,6 +891,25 @@ describe('#homeController', () => {
     )
   })
 
+  test('uses the document name for the title and heading but not the number or URL', async () => {
+    const reference = 'GB-IUU-2026-11002'
+    const [href] = await getCertificateLinks(reference)
+    const documentName = 'FR-CC-2026-BL-018452.pdf'
+    getConsignmentDocument.mockResolvedValueOnce({
+      reference,
+      documentId: decodeURIComponent(href.split('/').at(-1)),
+      documentName,
+      documentType: 'CATCH_CERTIFICATE'
+    })
+
+    const response = await getDashboardAs('grimsby-test', href)
+    const $ = cheerio.load(response.payload)
+    expect($('title').text()).toContain(documentName)
+    expect($('h1').text()).toBe(documentName)
+    expect($('.govuk-summary-card dd').first().text()).toBe('Not available')
+    expect($(`a[href="${href}/file"]`)).toHaveLength(1)
+  })
+
   test('shows notification net weights by species and sums commodity totals once', async () => {
     const reference = 'GB-IUU-2026-11002'
     const [href] = await getCertificateLinks(reference)
